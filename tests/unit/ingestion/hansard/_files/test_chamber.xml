@@ -1,0 +1,174 @@
+<hansard noNamespaceSchemaLocation="../../hansard.xsd" version="2.2">
+  <session.header>
+    <date>2025-09-04</date>
+    <parliament.no>3</parliament.no>
+    <session.no>1</session.no>
+    <period.no>0</period.no>
+    <chamber>House of Reps</chamber>
+    <page.no>0</page.no>
+    <proof>1</proof>
+  </session.header>
+  <chamber.xscript>
+    <business.start>
+      <body>
+        <p class="HPS-SODJobDate" style="direction:ltr;unicode-bidi:normal;">
+          <span class="HPS-SODJobDate">
+            <span style="font-weight:bold;" />
+            <a href="Chamber" type="">Thursday, 4 September 2025</a>
+          </span>
+        </p>
+        <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+          <span class="HPS-Normal">
+            <span style="font-weight:bold;">The SPEAKER (</span>
+            <span style="font-weight:bold;">Hon.</span>
+            <span
+              style="font-weight:bold;">
+            </span>
+            <span style="font-weight:bold;">Milton Dick</span>
+            <span
+              style="font-weight:bold;">) </span>took the chair at 09:00, made an acknowledgement of
+            country and read prayers.</span>
+        </p>
+      </body>
+    </business.start>
+    <debate>
+      <debateinfo>
+        <title>BILLS</title>
+        <page.no>1</page.no>
+        <type>BILLS</type>
+      </debateinfo>
+      <debate.text>
+        <body>
+          <p class="HPS-Debate" style="direction:ltr;unicode-bidi:normal;">
+            <span class="HPS-Debate">BILLS</span>
+          </p>
+        </body>
+      </debate.text>
+      <subdebate.1>
+        <subdebateinfo>
+          <title>Aged Care and Other Legislation Amendment Bill 2025</title>
+          <page.no>10</page.no>
+        </subdebateinfo>
+        <subdebate.text>
+          <body background="" style="" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:wx="http://schemas.microsoft.com/office/word/2003/auxHint" xmlns:aml="http://schemas.microsoft.com/aml/2001/core" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture" xmlns:w10="urn:schemas-microsoft-com:office:word" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+            <a href="r7343" type="Bill">
+              <p class="HPS-SubDebate" style="direction:ltr;unicode-bidi:normal;">
+                <span class="HPS-SubDebate">Aged Care and Other Legislation Amendment Bill 2025</span>
+              </p>
+            </a>
+          </body>
+        </subdebate.text>
+        <speech>
+          <talk.start>
+            <talker>
+              <page.no>1</page.no>
+              <time.stamp />
+              <name role="metadata">Burke, Tony MP</name>
+              <name.id>DYW</name.id>
+              <electorate>Watson</electorate>
+              <party>ALP</party>
+              <in.gov />
+              <first.speech />
+            </talker>
+          </talk.start>
+          <talk.text>
+            <body>
+              <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                <span class="HPS-Normal">First speech.</span>
+              </p>
+            </body>
+          </talk.text>
+        </speech>
+        <speech>
+          <talk.start>
+            <talker>
+              <page.no>2</page.no>
+              <time.stamp />
+              <name role="metadata">Hastie, Andrew MP</name>
+              <name.id>260805</name.id>
+              <electorate>Canning</electorate>
+              <party>LP</party>
+              <in.gov />
+              <first.speech />
+            </talker>
+          </talk.start>
+          <talk.text>
+            <body>
+              <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                <span class="HPS-Normal">Second speech.</span>
+              </p>
+            </body>
+          </talk.text>
+        </speech>
+        <subdebate.2>
+          <subdebateinfo>
+            <title>Reference to Federation Chamber</title>
+            <page.no>2</page.no>
+          </subdebateinfo>
+          <subdebate.text>
+            <body>
+              <p class="HPS-SubSubDebate" style="direction:ltr;unicode-bidi:normal;">
+                <span class="HPS-SubSubDebate">Reference to Federation Chamber</span>
+              </p>
+            </body>
+          </subdebate.text>
+          <speech>
+            <talk.start>
+              <talker>
+                <page.no>2</page.no>
+                <time.stamp />
+                <name role="metadata">Burke, Tony MP</name>
+                <name.id>DYW</name.id>
+                <electorate>Watson</electorate>
+                <party>ALP</party>
+                <in.gov />
+                <first.speech />
+              </talker>
+            </talk.start>
+            <talk.text>
+              <body>
+                <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                  <span class="HPS-Normal">Third speech.</span>
+                </p>
+              </body>
+            </talk.text>
+          </speech>
+        </subdebate.2>
+        <subdebate.2>
+          <subdebateinfo>
+            <title>Reference to Federation Chamber</title>
+            <page.no>2</page.no>
+          </subdebateinfo>
+          <subdebate.text>
+            <body>
+              <p class="HPS-SubSubDebate" style="direction:ltr;unicode-bidi:normal;">
+                <span class="HPS-SubSubDebate">Reference to Federation Chamber</span>
+              </p>
+            </body>
+          </subdebate.text>
+          <speech>
+            <talk.start>
+              <talker>
+                <page.no>2</page.no>
+                <time.stamp />
+                <name role="metadata">Burke, Tony MP</name>
+                <name.id>DYW</name.id>
+                <electorate>Watson</electorate>
+                <party>ALP</party>
+                <in.gov />
+                <first.speech />
+              </talker>
+            </talk.start>
+            <talk.text>
+              <body>
+                <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                  <span class="HPS-Normal">Fourth speech.</span>
+                </p>
+              </body>
+            </talk.text>
+          </speech>
+        </subdebate.2>
+      </subdebate.1>
+    </debate>
+  </chamber.xscript>
+</hansard>

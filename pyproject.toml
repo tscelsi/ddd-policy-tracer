@@ -37,6 +37,7 @@ dependencies = [
     "python-dotenv>=1.2.4",
     "openai>=2.54.0",
     "spacy>=3.8.18",
+    "lxml>=6.2.0",
 ]
 
 [dependency-groups]

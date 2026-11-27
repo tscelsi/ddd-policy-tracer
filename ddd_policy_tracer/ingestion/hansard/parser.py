@@ -8,8 +8,9 @@ from typing import Literal, cast
 
 from bs4 import BeautifulSoup
 from bs4.element import Tag
-from hansard.division import map_initials_to_ids
-from ingestion.hansard.models import (
+from pydantic import ValidationError
+
+from ddd_policy_tracer.ingestion.hansard.models import (
     CHAMBER_MAP,
     Bill,
     ChamberType,
@@ -21,19 +22,37 @@ from ingestion.hansard.models import (
     SpeechPartType,
     Talker,
 )
-from ingestion.hansard.talker_repository import AbstractTalkerRepository
-from pydantic import ValidationError
+from ddd_policy_tracer.ingestion.hansard.service_layer import find_talker_id_from_name
+from ddd_policy_tracer.ingestion.hansard.talker_repository import AbstractTalkerRepository
 
 logger = logging.getLogger(__name__)
 
 PATTERN = re.compile(r".*?(?:\(\d{2}:\d{2}\))?:")
 WHITESPACE_PATTERN = re.compile(r"\s+")
+BRACKETS = re.compile(r"\s*\([^)]*\)")
 
 
-def is_interjection(tag: Tag) -> str | None:
-    member_interjection = tag.find("a", {"type": "MemberInterjecting"})
-    office_interjection = tag.find("span", {"class": "HPS-OfficeInterjecting"})
-    general_interjection = tag.find(
+async def resolve_talker_names(
+    names: list[str],
+    talker_repo: AbstractTalkerRepository,
+) -> tuple[list[str], list[str]]:
+    """Resolve division names into talker IDs and preserve unresolved original names."""
+    talker_ids: list[str] = []
+    unknown_names: list[str] = []
+    for name in names:
+        talker_id = await find_talker_id_from_name(name, talker_repo)
+        if talker_id is None:
+            unknown_names.append(name)
+        else:
+            talker_ids.append(talker_id)
+    return talker_ids, unknown_names
+
+
+def is_interjection(speech: Tag) -> str | None:
+    """Check if speech is an interjection."""
+    member_interjection = speech.find("a", {"type": "MemberInterjecting"})
+    office_interjection = speech.find("span", {"class": "HPS-OfficeInterjecting"})
+    general_interjection = speech.find(
         "span",
         {"class": "HPS-GeneralIInterjecting"},
     )
@@ -46,15 +65,16 @@ def is_interjection(tag: Tag) -> str | None:
     return None
 
 
-def is_continuation(tag: Tag) -> bool:
-    member_continuation = tag.find("a", {"type": "MemberContinuation"})
+def is_continuation(speech: Tag) -> bool:
+    """Check if speech is a continuation part."""
+    member_continuation = speech.find("a", {"type": "MemberContinuation"})
     if member_continuation:
         return True
     return False
 
 
-def extract_name(line: str, house: HouseType):
-    BRACKETS = re.compile(r"\s*\([^)]*\)")
+def extract_name(line: str, house: HouseType) -> tuple[str, str]:
+    """Extract talker name."""
     patterns = {
         HouseType.HOR: re.compile(
             r"(?P<last_name>.*), (?P<first_names>.*) MP",
@@ -66,8 +86,8 @@ def extract_name(line: str, house: HouseType):
         ),
     }
     cleaned = BRACKETS.sub("", line).strip()
-    RE = patterns[house]
-    m = RE.match(cleaned)
+    pattern = patterns[house]
+    m = pattern.match(cleaned)
     if not m:
         return "", ""
     first = str(m.group("first_names").strip())
@@ -76,7 +96,9 @@ def extract_name(line: str, house: HouseType):
 
 
 def extract_bill(bill_tag: Tag) -> Bill | None:
-    """<a href="r7349" type="Bill">
+    """Extract Bill object from tag.
+
+    <a href="r7349" type="Bill">
         <p class="HPS-SubDebate" style="direction:ltr;unicode-bidi:normal;">
             <span class="HPS-SubDebate">Commonwealth Workplace Protection Orders Bill 2025</span>
         </p>
@@ -101,7 +123,9 @@ def extract_talker(
     house: HouseType,
     should_raise: bool = False,
 ) -> Talker | None:
-    """<talker>
+    """Extract talker object from tag.
+
+    <talker>
         <page.no>30</page.no>
         <time.stamp/>
         <name role="metadata">Wilson, Tim MP</name>
@@ -144,6 +168,7 @@ def extract_talker(
 
 
 def extract_debate_category(debate_tag: Tag) -> str | None:
+    """Extract debate category from tag."""
     debateinfo_tag = debate_tag.find("debateinfo")
     if not debateinfo_tag:
         return None
@@ -157,6 +182,7 @@ def extract_debate_title(
     debate_tag: Tag,
     type: Literal["debate", "subdebate"],
 ) -> str | None:
+    """Extract debate title from tag."""
     debateinfo_tag = debate_tag.find(
         "subdebateinfo" if type == "subdebate" else "debateinfo",
     )
@@ -172,6 +198,7 @@ def extract_debate_info(
     debate_tag: Tag,
     type: Literal["debate", "subdebate"],
 ) -> str | None:
+    """Extract debate info from tag."""
     debatetext_tag = debate_tag.find(
         "subdebate.text" if type == "subdebate" else "debate.text",
     )
@@ -184,6 +211,7 @@ def extract_debate_info(
 
 
 def extract_bill_ids(debate_tag: Tag) -> list[str] | None:
+    """Extact bill ids from tag."""
     a_tags = debate_tag.find_all("a", {"type": "Bill"})
     if a_tags:
         return [a_tag["href"].strip() for a_tag in a_tags]
@@ -191,12 +219,15 @@ def extract_bill_ids(debate_tag: Tag) -> list[str] | None:
 
 
 class Parser:
+    """Parser class to parse hansard xml files."""
+
     def __init__(
         self,
         house: HouseType,
         filepath: str | Path,
         talker_repo: AbstractTalkerRepository | None = None,
-    ):
+    ) -> None:
+        """Initialise the Parser class."""
         self.filepath = filepath
         self.house = house
         self.soup = self._load_soup()
@@ -225,32 +256,34 @@ class Parser:
         return soup
 
     def parse_bills(self) -> list[Bill]:
+        """Extract bill ids from the xml."""
         bills: list[Bill] = []
         bill_anchors = self.soup.find_all("a", {"type": "Bill"})
         for bill_anchor in bill_anchors:
-            bill = extract_bill(cast(Tag, bill_anchor))
+            bill = extract_bill(bill_anchor)
             if bill is not None:
                 bills.append(bill)
         return bills
 
     def parse_talkers(self) -> list[Talker]:
+        """Extract talkers from the xml."""
         talkers: list[Talker] = []
         for talker_tag in self.soup.find_all("talker"):
-            talker = extract_talker(cast(Tag, talker_tag), self.house)
+            talker = extract_talker(talker_tag, self.house)
             if talker is not None:
                 talkers.append(talker)
         return list(set(talkers))
 
     async def parse(self) -> None:
-        """Entry point for parsing the hansard XML file."""
+        """Extract speeches from the xml."""
         logger.debug(f"[{self.filepath}] starting parse")
         chamber_tag = self.soup.find("chamber.xscript")
         fed_chamber_tag = self.soup.find("fedchamb.xscript")
         chambers: list[Tag] = []
         if chamber_tag:
-            chambers.append(cast(Tag, chamber_tag))
+            chambers.append(chamber_tag)
         if fed_chamber_tag:
-            chambers.append(cast(Tag, fed_chamber_tag))
+            chambers.append(fed_chamber_tag)
         if len(chambers) == 0:
             logger.warning("No chamber found in hansard")
         for chamber in chambers:
@@ -259,6 +292,7 @@ class Parser:
         logger.debug(f"[{self.filepath}] completed parse")
 
     async def parse_chamber(self, chamber: Tag) -> list[Part]:
+        """Extract speeches from a chamber of government."""
         for tag in chamber.children:
             if not isinstance(tag, Tag):
                 continue
@@ -301,11 +335,12 @@ class Parser:
         subdebate_tag: Tag,
         subdebate_seq: int,
         type: Literal["1", "2"],
-    ):
+    ) -> None:
         """Parse the contents of a subdebate.
 
         Args:
             subdebate_tag (Tag): The subdebate XML
+            subdebate_seq (int): The sequence number of this subdebate.
             type (Literal["1", "2"]): The type of subdebate.
 
         Raises:
@@ -379,7 +414,7 @@ class Parser:
         setattr(self, f"subdebate_{type}_info", None)
         setattr(self, f"subdebate_{type}_seq", None)
 
-    async def parse_division(self, seq: int, division_tag: Tag):
+    async def parse_division(self, seq: int, division_tag: Tag) -> None:
         """Parse a division tag and add a DivisionPart to self.parts.
 
         NOTE: will be skipped when no talker_repo available.
@@ -396,10 +431,9 @@ class Parser:
         aye_names = [str(x.text) for x in ayes.find_all("name")]
         noe_names = [str(x.text) for x in noes.find_all("name")]
         pair_names = [str(x.text) for x in pairs.find_all("name")]
-        talkerlist = await self.talker_repo.list_talkers()
-        aye_ids, unknown_ayes = map_initials_to_ids(aye_names, talkerlist)
-        noe_ids, unknown_noes = map_initials_to_ids(noe_names, talkerlist)
-        pair_ids, unknown_pairs = map_initials_to_ids(pair_names, talkerlist)
+        aye_ids, unknown_ayes = await resolve_talker_names(aye_names, self.talker_repo)
+        noe_ids, unknown_noes = await resolve_talker_names(noe_names, self.talker_repo)
+        pair_ids, unknown_pairs = await resolve_talker_names(pair_names, self.talker_repo)
         self.parts.append(
             DivisionPart(
                 date=self.date,
@@ -432,6 +466,7 @@ class Parser:
         )
 
     def parse_speech(self, seq: int, speech_tag: Tag) -> list[SpeechPart]:
+        """Extract ordered speech parts from xml."""
         part_seq = 0
         interjections = [
             extract_talker(x.find("talker"), self.house)

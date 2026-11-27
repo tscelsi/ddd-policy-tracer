@@ -100,7 +100,14 @@ async def find_talker_from_name(
         return None
 
     best_score = max(score for score, _ in candidates)
-    best_matches = {
-        talker.id: talker for score, talker in candidates if score == best_score
-    }
+    best_matches = {talker.id: talker for score, talker in candidates if score == best_score}
     return next(iter(best_matches.values())) if len(best_matches) == 1 else None
+
+
+async def find_talker_id_from_name(
+    name: str,
+    talker_repo: AbstractTalkerRepository,
+) -> str | None:
+    """Resolve a division name to its most likely talker id when the evidence is unique."""
+    talker = await find_talker_from_name(name, talker_repo)
+    return talker.id if talker else None

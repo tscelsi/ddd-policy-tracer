@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from hashlib import sha256
 from typing import Any, Protocol, TypedDict
 
 import spacy
-import spacy.tokens
 from langchain_text_splitters import MarkdownHeaderTextSplitter, RecursiveCharacterTextSplitter
 
 from ddd_policy_tracer.enrichment.embedding import EmbeddingService
@@ -15,24 +13,12 @@ from ddd_policy_tracer.ingestion.domain import SourceDocument
 
 from .models import ChunkingConfig, DocumentChunk
 
-_NLP = spacy.blank("en")
-if "sentencizer" not in _NLP.pipe_names:
-    _NLP.add_pipe("sentencizer")
-
 MD_SPLIT_HEADERS = [
     ("#", "h1"),
     ("##", "h2"),
     ("###", "h3"),
 ]
 MAX_CHUNK_SIZE_CHARS = 1500
-
-
-@dataclass(frozen=True)
-class _SentenceSpan:
-    """Represent one sentence span within normalized document text."""
-
-    start_char: int
-    end_char: int
 
 
 class _ChunkProvenance(TypedDict):
@@ -89,71 +75,6 @@ class Chunker(Protocol):
         ...
 
 
-# class SpacyChunker(Chunker):
-#     """Chunk one source document version into text spans for claim extraction using spaCy."""
-
-#     def chunk_document(
-#         self,
-#         *,
-#         doc: SourceDocument,
-#     ) -> list[DocumentChunk]:
-#         """Split one document into stable sentence-based chunks."""
-#         _validate_chunking_config(self.config)
-
-#         normalized_text = doc.normalized_text.strip()
-#         if not normalized_text:
-#             return []
-
-#         sentences = _segment_sentences(normalized_text)
-#         chunks: list[DocumentChunk] = []
-#         index = 0
-#         start_sentence_index = 0
-
-#         while start_sentence_index < len(sentences):
-#             end_sentence_index = _select_chunk_end_sentence(
-#                 sentences=sentences,
-#                 start_sentence_index=start_sentence_index,
-#                 chunk_size_chars=self.config.chunk_size_chars,
-#             )
-#             start_char = sentences[start_sentence_index].start_char
-#             end_char = sentences[end_sentence_index - 1].end_char
-#             chunk_text = normalized_text[start_char:end_char]
-#             chunk_id = build_chunk_id(
-#                 source_id=doc.source_id,
-#                 source_document_id=doc.source_document_id,
-#                 checksum=doc.checksum,
-#                 chunk_index=index,
-#                 start_char=start_char,
-#                 end_char=end_char,
-#             )
-#             chunks.append(
-#                 DocumentChunk(
-#                     chunk_id=chunk_id,
-#                     source_id=doc.source_id,
-#                     source_document_id=doc.source_document_id,
-#                     document_checksum=doc.checksum,
-#                     chunk_index=index,
-#                     start_char=start_char,
-#                     end_char=end_char,
-#                     chunk_text=chunk_text,
-#                     **_chunk_provenance(doc),
-#                 ),
-#             )
-#             index += 1
-
-#             if end_sentence_index >= len(sentences):
-#                 break
-
-#             start_sentence_index = _select_next_chunk_start_sentence(
-#                 sentences=sentences,
-#                 current_start_sentence_index=start_sentence_index,
-#                 current_end_sentence_index=end_sentence_index,
-#                 chunk_overlap_chars=self.config.chunk_overlap_chars,
-#             )
-
-#         return chunks
-
-
 class MarkdownChunker(Chunker):
     """Chunk one source document version into markdown-based chunks using header structure."""
 
@@ -166,6 +87,7 @@ class MarkdownChunker(Chunker):
         """Initialise one MarkdownChunker with a max chunk size."""
         super().__init__()
         self.max_chunk_size_chars = max_chunk_size_chars
+        self._separators = separators or ["\n\n", "\n", " ", ""]
         self._splitter = MarkdownHeaderTextSplitter(
             headers_to_split_on=headers_to_split_on or MD_SPLIT_HEADERS,
             strip_headers=False,
@@ -173,7 +95,18 @@ class MarkdownChunker(Chunker):
         self._char_splitter = RecursiveCharacterTextSplitter(
             chunk_size=self.max_chunk_size_chars,
             chunk_overlap=0,
-            separators=separators or ["\n\n", "\n", " ", ""],
+            separators=self._separators,
+        )
+
+    def set_config(self, config: ChunkingConfig) -> None:
+        """Apply character size and overlap settings to markdown chunks."""
+        _validate_chunking_config(config)
+        super().set_config(config)
+        self.max_chunk_size_chars = config.chunk_size_chars
+        self._char_splitter = RecursiveCharacterTextSplitter(
+            chunk_size=config.chunk_size_chars,
+            chunk_overlap=config.chunk_overlap_chars,
+            separators=self._separators,
         )
 
     def chunk_document(
@@ -182,83 +115,34 @@ class MarkdownChunker(Chunker):
         doc: SourceDocument,
     ) -> list[DocumentChunk]:
         """Chunk one document into markdown-based chunks."""
-        chunks = self._splitter.split_text(doc.normalized_text)
+        _validate_chunking_config(self.config)
+        normalized_text = doc.normalized_text.strip()
+        if not normalized_text:
+            return []
+
+        sections = self._splitter.split_text(normalized_text)
         chunk_objs: list[DocumentChunk] = []
-        start_char = 0  # 30
-        for i, chunk in enumerate(chunks):
-            if len(chunk.page_content) > self.max_chunk_size_chars:
-                # split into equal-ish smaller parts to avoid OOM errors with embedding model
-                n_sections = len(chunk.page_content) // self.max_chunk_size_chars + 1
-                rough_char_split_size = len(chunk.page_content) // n_sections
-                spacy_doc = _NLP(chunk.page_content)
-                curr_span: spacy.tokens.Span | None = None
-                for sent in spacy_doc.sents:
-                    if curr_span is None:
-                        curr_span = sent
-                        continue
-                    elif sent.end_char - curr_span.start_char >= rough_char_split_size:
-                        end_char = start_char + curr_span.end_char
-                        chunk_id = build_chunk_id(
-                            source_id=doc.source_id,
-                            source_document_id=doc.source_document_id,
-                            checksum=doc.checksum,
-                            chunk_index=i,
-                            start_char=start_char,
-                            end_char=end_char,
-                        )
-                        chunk_objs.append(
-                            DocumentChunk(
-                                chunk_id=chunk_id,
-                                source_id=doc.source_id,
-                                source_document_id=doc.source_document_id,
-                                document_checksum=doc.checksum,
-                                chunk_index=i,
-                                start_char=start_char,
-                                end_char=end_char,
-                                chunk_text=curr_span.text.strip(),
-                                **_chunk_provenance(doc),
-                            ),
-                        )
-                        start_char = end_char + 1
-                        curr_span = sent
-                    else:
-                        curr_span = spacy.tokens.Span(
-                            spacy_doc,
-                            start=curr_span.start,
-                            end=sent.end,
-                        )
-                if curr_span is not None and curr_span.text.strip():
-                    end_char = start_char + curr_span.end_char
-                    chunk_id = build_chunk_id(
-                        source_id=doc.source_id,
-                        source_document_id=doc.source_document_id,
-                        checksum=doc.checksum,
-                        chunk_index=i,
-                        start_char=start_char,
-                        end_char=end_char,
-                    )
-                    chunk_objs.append(
-                        DocumentChunk(
-                            chunk_id=chunk_id,
-                            source_id=doc.source_id,
-                            source_document_id=doc.source_document_id,
-                            document_checksum=doc.checksum,
-                            chunk_index=i,
-                            start_char=start_char,
-                            end_char=end_char,
-                            chunk_text=curr_span.text.strip(),
-                            **_chunk_provenance(doc),
-                        ),
-                    )
-                start_char = end_char + 1
-                continue
-            else:
-                end_char = start_char + len(chunk.page_content)
+        search_from = 0
+
+        for section in sections:
+            section_chunks = self._char_splitter.split_text(section.page_content)
+            for piece in section_chunks:
+                chunk_text = piece.strip()
+                if not chunk_text:
+                    continue
+
+                start_char = normalized_text.find(chunk_text, search_from)
+                if start_char < 0:
+                    start_char = normalized_text.find(chunk_text)
+                if start_char < 0:
+                    start_char = search_from
+                end_char = start_char + len(chunk_text)
+                chunk_index = len(chunk_objs)
                 chunk_id = build_chunk_id(
                     source_id=doc.source_id,
                     source_document_id=doc.source_document_id,
                     checksum=doc.checksum,
-                    chunk_index=i,
+                    chunk_index=chunk_index,
                     start_char=start_char,
                     end_char=end_char,
                 )
@@ -268,14 +152,15 @@ class MarkdownChunker(Chunker):
                         source_id=doc.source_id,
                         source_document_id=doc.source_document_id,
                         document_checksum=doc.checksum,
-                        chunk_index=i,
+                        chunk_index=chunk_index,
                         start_char=start_char,
                         end_char=end_char,
-                        chunk_text=chunk.page_content.strip(),
+                        chunk_text=chunk_text,
                         **_chunk_provenance(doc),
                     ),
                 )
-                start_char = end_char + 1
+                search_from = max(start_char + 1, end_char - self.config.chunk_overlap_chars)
+
         return chunk_objs
 
 
@@ -394,20 +279,6 @@ class SemanticChunker(Chunker):
             sims.append(similarity)
         return sims
 
-
-def _segment_sentences(normalized_text: str) -> list[_SentenceSpan]:
-    """Segment normalized text into sentence spans with stable offsets."""
-    doc = _NLP(normalized_text)
-    sentences = [
-        _SentenceSpan(start_char=sent.start_char, end_char=sent.end_char)
-        for sent in doc.sents
-        if sent.text.strip()
-    ]
-    if sentences:
-        return sentences
-    return [_SentenceSpan(start_char=0, end_char=len(normalized_text))]
-
-
 def _chunk_provenance(doc: SourceDocument) -> _ChunkProvenance:
     """Map source provenance into explicit chunk fields while retaining source metadata."""
     metadata = doc.metadata or {}
@@ -441,57 +312,6 @@ def _string_list(value: object) -> list[str] | None:
     if not isinstance(value, list):
         return None
     return [item for item in value if isinstance(item, str)]
-
-
-def _select_chunk_end_sentence(
-    *,
-    sentences: list[_SentenceSpan],
-    start_sentence_index: int,
-    chunk_size_chars: int,
-) -> int:
-    """Return the exclusive end sentence index for one chunk window."""
-    chunk_start_char = sentences[start_sentence_index].start_char
-    end_sentence_index = start_sentence_index + 1
-
-    while end_sentence_index < len(sentences):
-        candidate_end_char = sentences[end_sentence_index].end_char
-        candidate_size = candidate_end_char - chunk_start_char
-        if candidate_size > chunk_size_chars:
-            break
-        end_sentence_index += 1
-
-    return end_sentence_index
-
-
-def _select_next_chunk_start_sentence(
-    *,
-    sentences: list[_SentenceSpan],
-    current_start_sentence_index: int,
-    current_end_sentence_index: int,
-    chunk_overlap_chars: int,
-) -> int:
-    """Return the next start sentence index using sentence-level overlap."""
-    if chunk_overlap_chars <= 0:
-        return current_end_sentence_index
-
-    overlap_start_index = current_end_sentence_index
-    retained_chars = 0
-
-    for sentence_index in range(
-        current_end_sentence_index - 1,
-        current_start_sentence_index,
-        -1,
-    ):
-        sentence = sentences[sentence_index]
-        sentence_size = sentence.end_char - sentence.start_char
-        if retained_chars + sentence_size > chunk_overlap_chars:
-            if overlap_start_index == current_end_sentence_index:
-                overlap_start_index = sentence_index
-            break
-        retained_chars += sentence_size
-        overlap_start_index = sentence_index
-
-    return overlap_start_index
 
 
 def _validate_chunking_config(config: ChunkingConfig) -> None:

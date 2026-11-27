@@ -1,0 +1,921 @@
+<hansard noNamespaceSchemaLocation="../../hansard.xsd" version="2.2">
+    <session.header>
+        <date>2025-02-06</date>
+        <parliament.no>2</parliament.no>
+        <session.no>1</session.no>
+        <period.no>0</period.no>
+        <chamber>House of Reps</chamber>
+        <page.no>0</page.no>
+        <proof>0</proof>
+    </session.header>
+    <chamber.xscript>
+        <business.start>
+            <body background="" style=""
+                xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+                xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+                xmlns:o="urn:schemas-microsoft-com:office:office"
+                xmlns:v="urn:schemas-microsoft-com:vml"
+                xmlns:WX="http://schemas.microsoft.com/office/word/2003/auxHint"
+                xmlns:aml="http://schemas.microsoft.com/aml/2001/core"
+                xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"
+                xmlns:w10="urn:schemas-microsoft-com:office:word"
+                xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+                xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+                <p class="HPS-SODJobDate" style="direction:ltr;unicode-bidi:normal;">
+                    <span class="HPS-SODJobDate">
+                        <span style="font-weight:bold;" />
+                        <a href="Chamber" type="">Thursday, 6 February 2025</a>
+                    </span>
+                </p>
+                <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                    <span class="HPS-Normal">
+                        <span style="font-weight:bold;">The SPEAKER (</span>
+            <span
+                            style="font-weight:bold;">Hon.</span>
+            <span style="font-weight:bold;">
+                        </span>
+            <span style="font-weight:bold;">Milton Dick</span>
+            <span
+                            style="font-weight:bold;">) </span>took the chair at 09:00, made an
+                        acknowledgement of country and read prayers.</span>
+                </p>
+                <p class="HPS-Line" style="direction:ltr;unicode-bidi:normal;">
+                    <span class="HPS-Line"> </span>
+                </p>
+            </body>
+        </business.start>
+        <debate>
+            <debateinfo>
+                <title>BILLS</title>
+                <page.no>282</page.no>
+                <type>BILLS</type>
+            </debateinfo>
+            <subdebate.1>
+                <subdebateinfo>
+                    <title>Repeal Net Zero Bill 2025</title>
+                    <page.no>282</page.no>
+                </subdebateinfo>
+                <subdebate.text>
+                    <body background="" style=""
+                        xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+                        xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+                        xmlns:o="urn:schemas-microsoft-com:office:office"
+                        xmlns:v="urn:schemas-microsoft-com:vml"
+                        xmlns:wx="http://schemas.microsoft.com/office/word/2003/auxHint"
+                        xmlns:aml="http://schemas.microsoft.com/aml/2001/core"
+                        xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"
+                        xmlns:w10="urn:schemas-microsoft-com:office:word"
+                        xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+                        xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+                        <a href="r7346" type="Bill">
+                            <p class="HPS-SubDebate" style="direction:ltr;unicode-bidi:normal;">
+                                <span class="HPS-SubDebate">Repeal Net Zero Bill 2025</span>
+                            </p>
+                        </a>
+                    </body>
+                </subdebate.text>
+                <subdebate.2>
+                    <subdebateinfo>
+                        <title>First Reading</title>
+                        <page.no>282</page.no>
+                    </subdebateinfo>
+                    <subdebate.text>
+                        <body background="" style=""
+                            xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+                            xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+                            xmlns:o="urn:schemas-microsoft-com:office:office"
+                            xmlns:v="urn:schemas-microsoft-com:vml"
+                            xmlns:wx="http://schemas.microsoft.com/office/word/2003/auxHint"
+                            xmlns:aml="http://schemas.microsoft.com/aml/2001/core"
+                            xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"
+                            xmlns:w10="urn:schemas-microsoft-com:office:word"
+                            xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+                            xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+                            <p class="HPS-SubSubDebate" style="direction:ltr;unicode-bidi:normal;">
+                                <span class="HPS-SubSubDebate">First Reading</span>
+                            </p>
+                            <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                                <span class="HPS-Normal">Bill and explanatory memorandum presented
+                                    by <span
+                                        style="font-weight:bold;">Mr Joyce</span>.</span>
+                            </p>
+                            <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                                <span class="HPS-Normal">Bill read a first time.</span>
+                            </p>
+                        </body>
+                    </subdebate.text>
+                </subdebate.2>
+                <subdebate.2>
+                    <subdebateinfo>
+                        <title>Second Reading</title>
+                        <page.no>282</page.no>
+                    </subdebateinfo>
+                    <subdebate.text>
+                        <body background="" style=""
+                            xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+                            xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+                            xmlns:o="urn:schemas-microsoft-com:office:office"
+                            xmlns:v="urn:schemas-microsoft-com:vml"
+                            xmlns:wx="http://schemas.microsoft.com/office/word/2003/auxHint"
+                            xmlns:aml="http://schemas.microsoft.com/aml/2001/core"
+                            xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"
+                            xmlns:w10="urn:schemas-microsoft-com:office:word"
+                            xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+                            xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+                            <p class="HPS-SubSubDebate" style="direction:ltr;unicode-bidi:normal;">
+                                <span class="HPS-SubSubDebate">Second Reading</span>
+                            </p>
+                        </body>
+                    </subdebate.text>
+                    <speech>
+                        <talk.start>
+                            <talker>
+                                <page.no>282</page.no>
+                                <time.stamp />
+                                <name role="metadata">Joyce, Barnaby MP</name>
+                                <name.id>e5d</name.id>
+                                <electorate>New England</electorate>
+                                <party>NATS</party>
+                                <in.gov />
+                                <first.speech />
+                            </talker>
+                        </talk.start>
+                        <talk.text>
+                            <body background="" style=""
+                                xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+                                xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+                                xmlns:o="urn:schemas-microsoft-com:office:office"
+                                xmlns:v="urn:schemas-microsoft-com:vml"
+                                xmlns:wx="http://schemas.microsoft.com/office/word/2003/auxHint"
+                                xmlns:aml="http://schemas.microsoft.com/aml/2001/core"
+                                xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"
+                                xmlns:w10="urn:schemas-microsoft-com:office:word"
+                                xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+                                xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+                                <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Normal">
+                                        <a href="e5d" type="MemberSpeech">
+                                            <span class="HPS-MemberSpeech">Mr JOYCE</span>
+                                        </a>
+                                        (<span class="HPS-Electorate">New England</span>) (<span
+                                            class="HPS-Time">10:07</span>): I move:</span>
+                                </p>
+                                <p class="HPS-Small" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Small">That this bill be now read a second
+                                        time.</span>
+                                </p>
+                                <p class="HPS-Normal"
+                                    style="direction:ltr;unicode-bidi:normal;&#xA;          text-indent:0pt;&#xA;        ">
+                                    <span class="HPS-Normal">I'll start by saying that net zero is
+                                        going
+                                        to
+                                        have absolutely no effect on the climate whatsoever. Why is
+                                        that
+                                        the
+                                        case? Because the vast majority of the globe, in both
+                                        population
+                                        and
+                                        GDP, are not participating in it. China is not participating
+                                        in
+                                        it
+                                        in a real form—neither is India, neither is Indonesia,
+                                        neither
+                                        is
+                                        the United States of America, and neither is most of
+                                        South-East
+                                        Asia
+                                        nor Africa nor the Middle East. So why are we doing this to
+                                        ourselves? What is the purpose of this?</span>
+                                </p>
+                                <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Normal">What I do say is that it has changed
+                                        the
+                                        standard of living for so many Australians. Our GDP per
+                                        person
+                                        is
+                                        going down. People are becoming poorer. If you go into
+                                        shops,
+                                        they
+                                        talk about 30 to 40 per cent of their costs being energy.
+                                        Whether
+                                        it's pie shops or hairdressers, it doesn't matter. It's
+                                        hurting
+                                        Australians. In a more pronounced way, it's hurting the
+                                        poorest,
+                                        because it's the poorest who need the power to keep
+                                        themselves
+                                        warm
+                                        at a time of the year like this in areas such as mine. It is
+                                        putting
+                                        people—and it genuinely is—out of their house, because it's
+                                        not
+                                        only
+                                        the price of power but also the price of groceries. It
+                                        filters
+                                        through.</span>
+                                </p>
+                                <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Normal">Why are we doing this? Why are we doing
+                                        this to
+                                        these people? When you look at it, you have to say, 'What
+                                        else
+                                        is it
+                                        doing?' It's dividing our communities—not down the
+                                        middle—into
+                                        the
+                                        90 per cent who are either furious or just angry and the 10
+                                        per
+                                        cent
+                                        who feel intimidated. It is driving out, from our nation,
+                                        manufacturing. We are losing manufacturing—our plastics, our
+                                        fertiliser and our glass—and other industries such as
+                                        aluminium
+                                        are
+                                        just holding on by their fingernails, only with government
+                                        subsidies.</span>
+                                </p>
+                                <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Normal">In a time when we have 35,000 troops in
+                                        Talisman Sabre from 19 countries, this is actually making us
+                                        weaker.
+                                        It is shelling out our capacity to defend ourselves in what
+                                        is
+                                        acknowledged by both sides of the chamber as the most
+                                        precarious
+                                        time since the Second World War. We have a duty to
+                                        absolutely
+                                        make
+                                        sure we get our priorities right: the defence of our nation
+                                        and
+                                        the
+                                        protection of the poor. When we say, 'Oh, well, it's going
+                                        to
+                                        bring
+                                        the price of power down,' you know it hasn't. Here is your
+                                        review:
+                                        the power bill. It has been going through the roof, and we
+                                        are
+                                        told
+                                        we are now at 42 per cent intermittence. They're not
+                                        renewable;
+                                        they're future landfill. They're the desecration of the
+                                        landscape.
+                                        The more intermittence, the higher the power bill, without a
+                                        shadow
+                                        of a doubt. No-one can argue against that correlation.</span>
+                                </p>
+                                <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Normal">If there was virtue in this—I'll give
+                                        one
+                                        example—the government would underwrite the decommissioning
+                                        and
+                                        rehabilitation of the land at the time of obsolescence of
+                                        wind
+                                        towers and solar panels. They don't. Senator Murray Watt was
+                                        very
+                                        honest in his Senate committee when they said, 'Who's going
+                                        to
+                                        pay
+                                        for this decommissioning?' and he said, 'That is an
+                                        agreement
+                                        that
+                                        the farmer has to enter into with the proponent.' Andrew
+                                        Dyer,
+                                        who
+                                        was the ombudsman appointed by Labor two years ago, said the
+                                        cost of
+                                        decommissioning one tower, if it's structurally sound, would
+                                        be
+                                        $600,000. If it's not structurally sound, it would be over
+                                        $1½
+                                        million dollars. The farmers won't have that money. They'll
+                                        be
+                                        sitting there.</span>
+                                </p>
+                                <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Normal">Do you know that now, under LPA
+                                        guideline
+                                        2.8,
+                                        I am not allowed to graze stock around them. I have to show
+                                        my
+                                        management plan to keep stock away from wind towers. I
+                                        imagine
+                                        it's
+                                        because of microplastics and bisphenol A. You're not allowed
+                                        to
+                                        have
+                                        them around solar panels due to cadmium and lead. This is
+                                        nothing
+                                        environmental. You pose this question, as you have to: qui
+                                        bono—who
+                                        benefits? If it's not our nation, if it's not manufacturing,
+                                        if
+                                        it's
+                                        not the cost of living, if it's not the pensioners, if it's
+                                        not
+                                        rural Australia and if it doesn't change the weather, who
+                                        benefits?
+                                        Billionaires, both domestic and international, benefit. The
+                                        thought
+                                        that they would have a scheme underwritten by you, the
+                                        taxpayer,
+                                        with borrowed money from overseas, in secret agreements
+                                        called
+                                        capacity investment schemes so that you, as the Australian
+                                        people,
+                                        can't see the details—who devised this? who dreamt this
+                                        up?—is
+                                        amazing!</span>
+                                </p>
+                                <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Normal">I tell the fourth estate: look under
+                                        the
+                                        bonnet
+                                        on this! It's not an issue of whether you believe in climate
+                                        change
+                                        or not. It's about net zero. It's about how we're getting
+                                        done
+                                        over,
+                                        and we have got to stop! There has got to be an epiphany,
+                                        and it
+                                        cannot wait. Every time—and I'm thinking of the person—you
+                                        say
+                                        to
+                                        the lady who's been kicked out of that very poor house into
+                                        her
+                                        pretty poor car, 'You have to wait.' Wait for what? Us?
+                                        We're on
+                                        between $200,000 and $500,000 a year. Why has she got to
+                                        wait
+                                        for
+                                        us? It's got to happen now!</span>
+                                </p>
+                                <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Normal">I put this to the chamber. Of course, I
+                                        can
+                                        say
+                                        it now because I'm not bound by cabinet solidarity; I
+                                        acknowledge
+                                        that. Maybe it was cowardly of me in the past; I acknowledge
+                                        that.
+                                        But I've got to do it now, and others are going to do it as
+                                        well. I
+                                        commend this bill to the House, and now I'll let the
+                                        seconder
+                                        speak.</span>
+                                </p>
+                                <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Normal">
+                                        <a href="53517" type="MemberInterjecting">
+                                            <span class="HPS-MemberInterjecting">The SPEAKER:</span>
+                                        </a>
+                                        Is the motion seconded?</span>
+                                </p>
+                            </body>
+                        </talk.text>
+                        <interjection>
+                            <talk.start>
+                                <talker>
+                                    <page.no>283</page.no>
+                                    <time.stamp />
+                                    <name role="metadata">Dick, Milton MP (The SPEAKER)</name>
+                                    <name.id>53517</name.id>
+                                    <electorate>Oxley</electorate>
+                                    <party>ALP</party>
+                                    <in.gov />
+                                    <first.speech />
+                                </talker>
+                            </talk.start>
+                            <talk.text>
+                            </talk.text>
+                        </interjection>
+                    </speech>
+                </subdebate.2>
+            </subdebate.1>
+            <subdebate.1>
+                <subdebateinfo>
+                    <title>Criminal Code Amendment (Using Technology to Generate Child Abuse
+                        Material)
+                        Bill
+                        2025</title>
+                    <page.no>284</page.no>
+                </subdebateinfo>
+                <subdebate.text>
+                    <body background="" style=""
+                        xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+                        xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+                        xmlns:o="urn:schemas-microsoft-com:office:office"
+                        xmlns:v="urn:schemas-microsoft-com:vml"
+                        xmlns:wx="http://schemas.microsoft.com/office/word/2003/auxHint"
+                        xmlns:aml="http://schemas.microsoft.com/aml/2001/core"
+                        xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"
+                        xmlns:w10="urn:schemas-microsoft-com:office:word"
+                        xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+                        xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+                        <a href="r7347" type="Bill">
+                            <p class="HPS-SubDebate" style="direction:ltr;unicode-bidi:normal;">
+                                <span class="HPS-SubDebate">Criminal Code Amendment (Using
+                                    Technology to
+                                    Generate Child Abuse Material) Bill 2025</span>
+                            </p>
+                        </a>
+                    </body>
+                </subdebate.text>
+                <subdebate.2>
+                    <subdebateinfo>
+                        <title>First Reading</title>
+                        <page.no>284</page.no>
+                    </subdebateinfo>
+                    <subdebate.text>
+                        <body background="" style=""
+                            xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+                            xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+                            xmlns:o="urn:schemas-microsoft-com:office:office"
+                            xmlns:v="urn:schemas-microsoft-com:vml"
+                            xmlns:wx="http://schemas.microsoft.com/office/word/2003/auxHint"
+                            xmlns:aml="http://schemas.microsoft.com/aml/2001/core"
+                            xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"
+                            xmlns:w10="urn:schemas-microsoft-com:office:word"
+                            xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+                            xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+                            <p class="HPS-SubSubDebate" style="direction:ltr;unicode-bidi:normal;">
+                                <span class="HPS-SubSubDebate">First Reading</span>
+                            </p>
+                            <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                                <span class="HPS-Normal">Bill and explanatory memorandum presented
+                                    by <span
+                                        style="font-weight:bold;">Ms </span><span
+                                        style="font-weight:bold;">
+                                        Chaney</span>.</span>
+                            </p>
+                            <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                                <span class="HPS-Normal">Bill read a first time.</span>
+                            </p>
+                        </body>
+                    </subdebate.text>
+                </subdebate.2>
+                <subdebate.2>
+                    <subdebateinfo>
+                        <title>Second Reading</title>
+                        <page.no>284</page.no>
+                    </subdebateinfo>
+                    <subdebate.text>
+                        <body background="" style=""
+                            xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+                            xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+                            xmlns:o="urn:schemas-microsoft-com:office:office"
+                            xmlns:v="urn:schemas-microsoft-com:vml"
+                            xmlns:wx="http://schemas.microsoft.com/office/word/2003/auxHint"
+                            xmlns:aml="http://schemas.microsoft.com/aml/2001/core"
+                            xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"
+                            xmlns:w10="urn:schemas-microsoft-com:office:word"
+                            xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+                            xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+                            <p class="HPS-SubSubDebate" style="direction:ltr;unicode-bidi:normal;">
+                                <span class="HPS-SubSubDebate">Second Reading</span>
+                            </p>
+                        </body>
+                    </subdebate.text>
+                    <speech>
+                        <talk.start>
+                            <talker>
+                                <page.no>284</page.no>
+                                <time.stamp />
+                                <name role="metadata">Chaney, Kate MP</name>
+                                <name.id>300006</name.id>
+                                <electorate>Curtin</electorate>
+                                <party>IND</party>
+                                <in.gov />
+                                <first.speech />
+                            </talker>
+                        </talk.start>
+                        <talk.text>
+                            <body background="" style=""
+                                xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+                                xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+                                xmlns:o="urn:schemas-microsoft-com:office:office"
+                                xmlns:v="urn:schemas-microsoft-com:vml"
+                                xmlns:wx="http://schemas.microsoft.com/office/word/2003/auxHint"
+                                xmlns:aml="http://schemas.microsoft.com/aml/2001/core"
+                                xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"
+                                xmlns:w10="urn:schemas-microsoft-com:office:word"
+                                xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+                                xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+                                <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Normal">
+                                        <a href="300006" type="MemberSpeech">
+                                            <span class="HPS-MemberSpeech">Ms CHANEY</span>
+                                        </a>
+                                        (<span class="HPS-Electorate">Curtin</span>) (<span
+                                            class="HPS-Time">
+                                            10:18</span>): I move:</span>
+                                </p>
+                                <p class="HPS-Small" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Small">That this bill be now read a second
+                                        time.</span>
+                                </p>
+                                <p class="HPS-Normal"
+                                    style="direction:ltr;unicode-bidi:normal;&#xA;          text-indent:0pt;&#xA;        ">
+                                    <span class="HPS-Normal">
+                                        <span style="font-weight:bold;">
+                                        </span>
+                                        <span style="font-weight:bold;">Overview</span>
+                                    </span>
+                                </p>
+                                <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Normal">This is a bill to make it an offence to
+                                        download child-sexual-abuse-material generators.</span>
+                                </p>
+                                <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Normal">Right now, it is possible to access and
+                                        download these sickening technologies from websites, app
+                                        stores
+                                        and
+                                        the dark web.</span>
+                                </p>
+                                <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Normal">The bill focuses on this particular
+                                        type of
+                                        artificial intelligence tool that's designed for the purpose
+                                        of
+                                        creating unlimited, on-demand material depicting the sexual
+                                        abuse or
+                                        exploitation of children, often tailored to specific
+                                        preferences.
+                                        Images can be deleted before detection, and the
+                                        proliferation of
+                                        this material makes it harder for law enforcement to
+                                        identify
+                                        actual
+                                        child victims.</span>
+                                </p>
+                                <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Normal">Possessing a single image is already
+                                        illegal.
+                                        But the capacity to infinitely produce, delete and reproduce
+                                        abusive
+                                        images through AI tools represents a new and urgent threat.</span>
+                                </p>
+                                <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Normal">This is by no means the only
+                                        legislation
+                                        that
+                                        needs to be passed on this topic, but it would plug an
+                                        immediate
+                                        hole in the Criminal Code.</span>
+                                </p>
+                                <p class="HPS-Normal"
+                                    style="direction:ltr;unicode-bidi:normal;&#xA;          text-indent:0pt;&#xA;        ">
+                                    <span class="HPS-Normal">
+                                        <span style="font-weight:bold;">
+                                        </span>
+                                        <span style="font-weight:bold;">Context–AI Generally</span>
+                                    </span>
+                                </p>
+                                <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Normal">Artificial intelligence has many
+                                        potential
+                                        benefits—for much needed productivity, innovation and
+                                        efficiency,
+                                        and no doubt benefits that we can't even begin to imagine.</span>
+                                </p>
+                                <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Normal">Even within the sphere of child safety,
+                                        AI
+                                        can
+                                        enhance monitoring and reporting tools, ease the burden on
+                                        frontline
+                                        responders and help to locate child victims faster.</span>
+                                </p>
+                                <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Normal">But, like any new technology, those
+                                        benefits
+                                        are accompanied by new risks.</span>
+                                </p>
+                                <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Normal">Some of the risks are about
+                                        exacerbating
+                                        harms
+                                        we already understand—about privacy, scams, disinformation
+                                        and
+                                        enabling further harm on issues like child sexual
+                                        exploitation
+                                        and
+                                        abuse.</span>
+                                </p>
+                                <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Normal">Beyond the risks we already understand,
+                                        AI
+                                        potentially opens up new categories of harm that we are only
+                                        just
+                                        beginning to get our heads around.</span>
+                                </p>
+                                <p class="HPS-Normal"
+                                    style="direction:ltr;unicode-bidi:normal;&#xA;          text-indent:0pt;&#xA;        ">
+                                    <span class="HPS-Normal">
+                                        <span style="font-weight:bold;">
+                                        </span>
+                                        <span style="font-weight:bold;">Regulating AI</span>
+                                    </span>
+                                </p>
+                                <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Normal">Regulating artificial intelligence is
+                                        very
+                                        challenging, and we're still working through what should be
+                                        policed,
+                                        how and by whom. Technology is developing at such an
+                                        accelerating
+                                        rate that it's hard to find a workable current definition of
+                                        AI
+                                        for
+                                        regulatory purposes.</span>
+                                </p>
+                                <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Normal">Assigning responsibility between
+                                        developers,
+                                        deployers and users is complex, and AI is a global issue—it
+                                        crosses
+                                        jurisdictional borders.</span>
+                                </p>
+                                <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Normal">In the coming years, we will need to
+                                        legislate
+                                        more broadly for transparency, safety and responsibility, to
+                                        ensure
+                                        we can reap the benefits of AI without blindly accepting the
+                                        downsides, and this requires a holistic approach and must be
+                                        an
+                                        urgent priority for this parliament.</span>
+                                </p>
+                                <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Normal">In the meantime, when so many parents
+                                        are
+                                        concerned about what role government should be playing to
+                                        protect
+                                        their children, we must plug the most urgent holes in our
+                                        existing
+                                        legislative framework as they emerge.</span>
+                                </p>
+                                <p class="HPS-Normal"
+                                    style="direction:ltr;unicode-bidi:normal;&#xA;          text-indent:0pt;&#xA;        ">
+                                    <span class="HPS-Normal">
+                                        <span style="font-weight:bold;">
+                                        </span>
+                                        <span style="font-weight:bold;">Purpose of the bill</span>
+                                    </span>
+                                </p>
+                                <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Normal">This bill plugs an urgent and alarming
+                                        hole—AI
+                                        technologies designed specifically to generate child abuse
+                                        material.</span>
+                                </p>
+                                <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Normal">They're available on the dark web and
+                                        on
+                                        app
+                                        stores, and, as ABC reported:</span>
+                                </p>
+                                <p class="HPS-Small"
+                                    style="direction:ltr;unicode-bidi:normal;&#xA;          text-indent:0pt;&#xA;        ">
+                                    <span class="HPS-Small">Intelligence company Graphika reported
+                                        late
+                                        in
+                                        2023 that non-consensual explicit generative AI tools had
+                                        moved
+                                        from
+                                        being available on niche internet forums into a "scaled"
+                                        online
+                                        and
+                                        monetised business.</span>
+                                </p>
+                                <p class="HPS-Small"
+                                    style="direction:ltr;unicode-bidi:normal;&#xA;          text-indent:0pt;&#xA;        ">
+                                    <span class="HPS-Small">It found there had been more than 24
+                                        million
+                                        unique visits to the websites of 34 of these tools, and
+                                        links to
+                                        access them had risen sharply across platforms like Reddit,
+                                        X
+                                        and
+                                        Telegram.</span>
+                                </p>
+                                <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Normal">This bill simply creates a new offence
+                                        under
+                                        the criminal code to prevent people from downloading these
+                                        tools. It
+                                        also creates an offence of downloading data for the purpose
+                                        of
+                                        generating child sexual abuse material using AI tools.</span>
+                                </p>
+                                <p class="HPS-Normal"
+                                    style="direction:ltr;unicode-bidi:normal;&#xA;          text-indent:0pt;&#xA;        ">
+                                    <span class="HPS-Normal">
+                                        <span style="font-weight:bold;">
+                                        </span>
+                                        <span style="font-weight:bold;">Rationale</span>
+                                    </span>
+                                </p>
+                                <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Normal">These tools need to be specifically
+                                        addressed
+                                        for a few reasons:</span>
+                                </p>
+                                <p class="HPS-Bullet" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Bullet">Every AI abuse image starts with photos
+                                        of
+                                        a
+                                        real child. For these tools to be able to create child abuse
+                                        material they must be trained on existing images—so a child
+                                        is
+                                        always harmed somewhere in the process.</span>
+                                </p>
+                                <p class="HPS-Bullet" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Bullet">These tools allow perpetrators to
+                                        generate
+                                        images, including with image or details of a particular
+                                        child,
+                                        and
+                                        then delete them before detection, meaning they can
+                                        continually
+                                        evade possession laws. They can then use the trained tools
+                                        to
+                                        generate illegal material with only word prompts.</span>
+                                </p>
+                                <p class="HPS-Bullet" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Bullet">AI generated child abuse material also
+                                        normalises, familiarises and desensitises behaviour, which
+                                        increases
+                                        the threshold for satisfaction, placing real children at
+                                        greater
+                                        future risk.</span>
+                                </p>
+                                <p class="HPS-Bullet" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Bullet">The proliferation of these AI images
+                                        undermines
+                                        law enforcement's ability to investigate offences, as it
+                                        becomes
+                                        harder to distinguish between synthetic and real material.
+                                        As
+                                        well
+                                        as deleting images before detection, perpetrators can also
+                                        put
+                                        photos of real children through AI generators so that they
+                                        appear to
+                                        be synthetic.</span>
+                                </p>
+                                <p class="HPS-Bullet"
+                                    style="direction:ltr;unicode-bidi:normal;&#xA;        margin-left:&#xA;      36pt;&#xA;        ">
+                                    <span class="HPS-Bullet">The identification task is occupying
+                                        valuable
+                                        law enforcement resources and delaying action. Victim
+                                        identification
+                                        analysts are dealing with 65,000 new reports to the
+                                        Australian
+                                        Centre to Counter Child Exploitation each year.</span>
+                                </p>
+                                <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Normal">There is no good reason for the
+                                        existence
+                                        of
+                                        these AI tools and plenty of good reasons that they should
+                                        not
+                                        be
+                                        downloaded by Australians. The only defences being proposed
+                                        in
+                                        the
+                                        legislation relate to the use of these tools by law
+                                        enforcement
+                                        officers and research.</span>
+                                </p>
+                                <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Normal">Similar legislation is being introduced
+                                        in
+                                        the
+                                        United Kingdom and the EU, as regulators struggle to keep up
+                                        with
+                                        technological developments.</span>
+                                </p>
+                                <p class="HPS-Normal"
+                                    style="direction:ltr;unicode-bidi:normal;&#xA;          text-indent:0pt;&#xA;        ">
+                                    <span class="HPS-Normal">
+                                        <span style="font-weight:bold;">Broader changes needed</span>
+                                    </span>
+                                </p>
+                                <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Normal">This issue has come to my attention
+                                        through
+                                        the
+                                        work for the International Centre for Missing and Exploited
+                                        Children
+                                        (or ICMEC) Australia, an organisation that strives to end
+                                        online
+                                        facilitated child exploitation and abuse.</span>
+                                </p>
+                                <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Normal">In the last couple of weeks, ICMEC
+                                        Australia
+                                        hosted a national roundtable on child safety in the age of
+                                        AI,
+                                        and,
+                                        as well as identifying this legislative gap, the roundtable
+                                        identified a range of reform priorities needed to 'keep
+                                        children
+                                        safe'.</span>
+                                </p>
+                                <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Normal">A whole-of-system response is required,
+                                        with
+                                        more work on prevention and education, and greater
+                                        responsibility on
+                                        technology companies for detection and prevention, backed by
+                                        safety
+                                        by design and the promised duty of care.</span>
+                                </p>
+                                <p class="HPS-Normal"
+                                    style="direction:ltr;unicode-bidi:normal;&#xA;          text-indent:0pt;&#xA;        ">
+                                    <span class="HPS-Normal">
+                                        <span style="font-weight:bold;">Government action</span>
+                                    </span>
+                                </p>
+                                <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Normal">We need an urgent response to this from
+                                        the
+                                        government—while a holistic view is important, we need to
+                                        plug
+                                        the
+                                        holes in the current legislation to deal with these emerging
+                                        harms.</span>
+                                </p>
+                                <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Normal">The government has not yet responded to
+                                        last
+                                        year's statutory review of the Online Safety Act, and the
+                                        government
+                                        acknowledged in 2023 that 'existing laws likely do not
+                                        adequately
+                                        prevent AI facilitated harms before they occur'. This is not
+                                        covered
+                                        under the current five-year action plan under the National
+                                        Strategy
+                                        to Prevent and Respond to Child Sexual Abuse, which expires
+                                        next
+                                        year.</span>
+                                </p>
+                                <p class="HPS-Normal"
+                                    style="direction:ltr;unicode-bidi:normal;&#xA;          text-indent:0pt;&#xA;        ">
+                                    <span class="HPS-Normal">
+                                        <span style="font-weight:bold;">
+                                        </span>
+                                        <span style="font-weight:bold;">Conclusion</span>
+                                    </span>
+                                </p>
+                                <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Normal">There is plenty of work to be done to
+                                        make
+                                        AI
+                                        take-up safe and consistent with our shared values.</span>
+                                </p>
+                                <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Normal">This bill addresses a very specific
+                                        harm
+                                        that
+                                        could easily be addressed within the framework of our
+                                        existing
+                                        Criminal Code. I urge the government to consider this
+                                        amendment
+                                        with
+                                        urgency to protect Australian children from harm.</span>
+                                </p>
+                                <p class="HPS-Normal" style="direction:ltr;unicode-bidi:normal;">
+                                    <span class="HPS-Normal">
+                                        <a href="53517" type="MemberInterjecting">
+                                            <span class="HPS-MemberInterjecting">The SPEAKER:</span>
+                                        </a>
+                                        Is the motion seconded?</span>
+                                </p>
+                            </body>
+                        </talk.text>
+                        <interjection>
+                            <talk.start>
+                                <talker>
+                                    <page.no>286</page.no>
+                                    <time.stamp />
+                                    <name role="metadata">Dick, Milton MP (The SPEAKER)</name>
+                                    <name.id>53517</name.id>
+                                    <electorate>Oxley</electorate>
+                                    <party>ALP</party>
+                                    <in.gov />
+                                    <first.speech />
+                                </talker>
+                            </talk.start>
+                            <talk.text>
+                            </talk.text>
+                        </interjection>
+                    </speech>
+                </subdebate.2>
+            </subdebate.1>
+        </debate>
+    </chamber.xscript>
+</hansard>

@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import pytest
 
-from ddd_policy_tracer.enrichment.chunking.chunking import MarkdownChunker, SpacyChunker
+from ddd_policy_tracer.enrichment.chunking.chunking import MarkdownChunker
 from ddd_policy_tracer.enrichment.chunking.models import ChunkingConfig
 from ddd_policy_tracer.ingestion.domain import SourceDocument
 
@@ -31,12 +31,12 @@ def _sample_version(
 
 
 @pytest.fixture
-def chunker() -> SpacyChunker:
-    """Build one SpacyChunker with default chunking settings for testing."""
-    return SpacyChunker()
+def chunker() -> MarkdownChunker:
+    """Build one MarkdownChunker with default chunking settings for testing."""
+    return MarkdownChunker()
 
 
-def test_chunk_document_version_returns_empty_for_blank_text(chunker: SpacyChunker) -> None:
+def test_chunk_document_version_returns_empty_for_blank_text(chunker: MarkdownChunker) -> None:
     """Return no chunks when version text is blank or whitespace-only."""
     version = _sample_version(text="   ")
 
@@ -45,8 +45,10 @@ def test_chunk_document_version_returns_empty_for_blank_text(chunker: SpacyChunk
     assert chunks == []
 
 
-def test_chunk_document_version_groups_sentences_with_overlap(chunker: SpacyChunker) -> None:
-    """Group sentences into character-budgeted chunks with sentence overlap."""
+def test_chunk_document_version_respects_character_budget_and_overlap(
+    chunker: MarkdownChunker,
+) -> None:
+    """Create deterministic character-budgeted chunks with overlap."""
     version = _sample_version(
         text=("One short sentence. Two short sentence. Three short sentence. Four short sentence."),
     )
@@ -54,34 +56,42 @@ def test_chunk_document_version_groups_sentences_with_overlap(chunker: SpacyChun
     chunker.set_config(config)
     chunks = chunker.chunk_document(doc=version)
 
-    assert len(chunks) == 3
-    assert [chunk.chunk_index for chunk in chunks] == [0, 1, 2]
-    assert [(chunk.start_char, chunk.end_char) for chunk in chunks] == [
-        (0, 39),
-        (20, 61),
-        (40, 82),
-    ]
-    assert [chunk.chunk_text for chunk in chunks] == [
-        "One short sentence. Two short sentence.",
-        "Two short sentence. Three short sentence.",
-        "Three short sentence. Four short sentence.",
-    ]
+    assert len(chunks) > 1
+    assert [chunk.chunk_index for chunk in chunks] == list(range(len(chunks)))
+    assert all(len(chunk.chunk_text) <= 45 for chunk in chunks)
+    assert chunks[0].start_char == 0
+    assert chunks[-1].end_char <= len(version.normalized_text)
 
 
-def test_chunk_document_version_keeps_long_sentence_as_one_chunk(chunker: SpacyChunker) -> None:
-    """A single long sentence remains intact even when above the char budget."""
+def test_chunk_document_version_preserves_markdown_sections(chunker: MarkdownChunker) -> None:
+    """Keep separate markdown header sections in separate chunks."""
+    version = _sample_version(
+        text="# Introduction\n\nFirst paragraph.\n\n## Details\n\nSecond paragraph.",
+    )
+
+    chunks = chunker.chunk_document(doc=version)
+
+    assert len(chunks) == 2
+    assert chunks[0].chunk_text.startswith("# Introduction")
+    assert chunks[1].chunk_text.startswith("## Details")
+
+
+def test_chunk_document_version_splits_long_sentence_by_character_budget(
+    chunker: MarkdownChunker,
+) -> None:
+    """Split a long sentence only when it exceeds the markdown char budget."""
     long_sentence = "A" * 80 + "."
     version = _sample_version(text=long_sentence)
     config = ChunkingConfig(chunk_size_chars=20, chunk_overlap_chars=5)
     chunker.set_config(config)
     chunks = chunker.chunk_document(doc=version)
 
-    assert len(chunks) == 1
-    assert chunks[0].chunk_text == long_sentence
-    assert (chunks[0].start_char, chunks[0].end_char) == (0, len(long_sentence))
+    assert len(chunks) > 1
+    assert all(len(chunk.chunk_text) <= 20 for chunk in chunks)
+    assert (chunks[0].start_char, chunks[-1].end_char) == (0, len(long_sentence))
 
 
-def test_chunk_document_version_is_deterministic_for_same_input(chunker: SpacyChunker) -> None:
+def test_chunk_document_version_is_deterministic_for_same_input(chunker: MarkdownChunker) -> None:
     """Produce identical chunk ids and offsets for repeated runs."""
     version = _sample_version(
         text="Alpha sentence. Beta sentence. Gamma sentence.",
@@ -96,7 +106,9 @@ def test_chunk_document_version_is_deterministic_for_same_input(chunker: SpacyCh
     assert [chunk.chunk_id for chunk in first] == [chunk.chunk_id for chunk in second]
 
 
-def test_chunk_document_version_binds_chunks_to_document_checksum(chunker: SpacyChunker) -> None:
+def test_chunk_document_version_binds_chunks_to_document_checksum(
+    chunker: MarkdownChunker,
+) -> None:
     """Change chunk identities when the source document checksum changes."""
     text = "Stable sentence. Another stable sentence."
     version_a = _sample_version(text=text, checksum="checksum-a")
@@ -115,21 +127,18 @@ def test_chunk_document_version_binds_chunks_to_document_checksum(chunker: Spacy
     assert [chunk.chunk_id for chunk in chunks_a] != [chunk.chunk_id for chunk in chunks_b]
 
 
-def test_chunk_document_version_rejects_invalid_chunking_config(chunker: SpacyChunker) -> None:
+def test_chunk_document_version_rejects_invalid_chunking_config(
+    chunker: MarkdownChunker,
+) -> None:
     """Raise clear errors for chunk size and overlap misconfiguration."""
-    version = _sample_version(text="valid text")
-
-    chunker.set_config(ChunkingConfig(chunk_size_chars=0, chunk_overlap_chars=0))
     with pytest.raises(ValueError, match="chunk_size_chars must be greater than zero"):
-        chunker.chunk_document(doc=version)
+        chunker.set_config(ChunkingConfig(chunk_size_chars=0, chunk_overlap_chars=0))
 
-    chunker.set_config(ChunkingConfig(chunk_size_chars=10, chunk_overlap_chars=-1))
     with pytest.raises(ValueError, match="chunk_overlap_chars must be zero or greater"):
-        chunker.chunk_document(doc=version)
+        chunker.set_config(ChunkingConfig(chunk_size_chars=10, chunk_overlap_chars=-1))
 
-    chunker.set_config(ChunkingConfig(chunk_size_chars=10, chunk_overlap_chars=10))
     with pytest.raises(ValueError, match="chunk_overlap_chars must be less than chunk_size_chars"):
-        chunker.chunk_document(doc=version)
+        chunker.set_config(ChunkingConfig(chunk_size_chars=10, chunk_overlap_chars=10))
 
 
 def test_chunkers_surface_hansard_metadata_as_typed_fields() -> None:

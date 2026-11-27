@@ -13,8 +13,17 @@ class AbstractTalkerRepository(Protocol):
     async def list_talkers(self) -> list[Talker]:  # type:ignore[return]
         """List all talkers in the repository."""
 
-    async def find_by_name(self, name: str) -> Talker | None:
-        """Find a talker by their name."""
+
+class InMemoryTalkerRepository(AbstractTalkerRepository):
+    """In-memory repository for talkers, useful for testing."""
+
+    def __init__(self, talkers: list[Talker] | None = None) -> None:
+        """Initialize the repository with a list of talkers."""
+        self.talkers = talkers or []
+
+    async def list_talkers(self) -> list[Talker]:
+        """List all talkers in the repository."""
+        return self.talkers
 
 
 class MongoTalkerRepository(AbstractTalkerRepository):
@@ -39,6 +48,3 @@ class MongoTalkerRepository(AbstractTalkerRepository):
             talker = Talker(**doc)
             talkers.append(talker)
         return talkers
-
-    async def find_by_name(self, name: str) -> Talker | None:
-        """"""

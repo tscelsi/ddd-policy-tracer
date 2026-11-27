@@ -4,6 +4,7 @@ import pytest
 
 from ddd_policy_tracer.ingestion.hansard.division import parse_name
 from ddd_policy_tracer.ingestion.hansard.models import Talker
+from ddd_policy_tracer.ingestion.hansard.parser import resolve_talker_names
 from ddd_policy_tracer.ingestion.hansard.service_layer import find_talker_from_name
 
 
@@ -74,3 +75,22 @@ async def test_find_talker_returns_none_for_ambiguous_or_unparseable_names() -> 
     assert ambiguous is None
     assert invalid is None
     assert unknown is None
+
+
+@pytest.mark.asyncio
+async def test_resolve_talker_names_builds_matched_and_unknown_lists() -> None:
+    """Keep resolved IDs separate from division names that could not be matched."""
+    repository = _TalkerRepository(
+        [
+            _talker("alex", "Alex Benjamin"),
+            _talker("jordan", "Jordan"),
+        ],
+    )
+
+    talker_ids, unknown_names = await resolve_talker_names(
+        ["Smith, A.B.", "Jones, J.", "Smith, J."],
+        repository,
+    )
+
+    assert talker_ids == ["alex", "jordan"]
+    assert unknown_names == ["Jones, J."]
