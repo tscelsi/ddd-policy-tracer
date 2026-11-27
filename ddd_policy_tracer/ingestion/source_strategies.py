@@ -59,12 +59,16 @@ class AbstractSourceStrategy(abc.ABC):
         published_since: datetime | None,
         limit: int | None,
     ) -> tuple[list[DiscoveredDocument], int]:
-        """Discover one or more document URLs from a source."""
+        """Discover one or more document URLs from a source.
+
+        Should be idempotent. That is, if called twice, it should only download
+        or extract the same documents one time. We don't want to do too much work.
+        """
         raise NotImplementedError
 
     @abc.abstractmethod
     def extract_document(self, *, source_url: str) -> ExtractedSourceDocument:
-        """Fetch and extract one document from a source-specific URL."""
+        """Fetch and extract documents from a source-specific URL."""
         raise NotImplementedError
 
 

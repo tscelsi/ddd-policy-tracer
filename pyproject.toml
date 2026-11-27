@@ -38,6 +38,7 @@ dependencies = [
     "openai>=2.54.0",
     "spacy>=3.8.18",
     "lxml>=6.2.0",
+    "selenium>=4.54.0",
 ]
 
 [dependency-groups]

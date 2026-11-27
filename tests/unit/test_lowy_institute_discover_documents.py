@@ -26,14 +26,8 @@ _BASE_URL = "https://www.lowyinstitute.org/publications"
 
 def _article_html(slug: str, date_iso: str | None = None) -> str:
     """Build one minimal Lowy publication article card."""
-    time_tag = (
-        f'<time datetime="{date_iso}">{date_iso}</time>'
-        if date_iso is not None
-        else ""
-    )
-    return (
-        f'<article><a href="/publications/{slug}">Title</a>{time_tag}</article>'
-    )
+    time_tag = f'<time datetime="{date_iso}">{date_iso}</time>' if date_iso is not None else ""
+    return f'<article><a href="/publications/{slug}">Title</a>{time_tag}</article>'
 
 
 def _listing_page(*articles: str) -> str:
@@ -428,11 +422,9 @@ def test_real_lowy_listing_html_inside_card_wrappers_is_parsed():
     assert pages_scanned == 1
     assert len(entries) == 5
     assert entries[0].source_url == (
-        "https://www.lowyinstitute.org/publications/"
-        "purging-generals-confirms-xi-s-absolute-power"
+        "https://www.lowyinstitute.org/publications/purging-generals-confirms-xi-s-absolute-power"
     )
     assert entries[2].source_url == (
-        "https://www.lowyinstitute.org/publications/"
-        "inflection-point-biden-trump-future-world-order"
+        "https://www.lowyinstitute.org/publications/inflection-point-biden-trump-future-world-order"
     )
     assert all(entry.published_at is None for entry in entries)

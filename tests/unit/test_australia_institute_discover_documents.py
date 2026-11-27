@@ -68,9 +68,7 @@ _EMPTY_URLSET = """\
 # Fake fetch helpers
 # ---------------------------------------------------------------------------
 
-_REPORT_SITEMAP_URL = (
-    "https://australiainstitute.org.au/tai_cpt_report-sitemap.xml"
-)
+_REPORT_SITEMAP_URL = "https://australiainstitute.org.au/tai_cpt_report-sitemap.xml"
 _INDEX_URL = "https://australiainstitute.org.au/sitemap_index.xml"
 
 
@@ -347,17 +345,9 @@ def test_discovered_entries_carry_correct_published_at():
     )
 
     by_url = {e.source_url: e.published_at for e in entries}
-    assert (
-        by_url["https://australiainstitute.org.au/report/alpha/"]
-        == "2024-06-15"
-    )
-    assert (
-        by_url["https://australiainstitute.org.au/report/beta/"] == "2024-03-10"
-    )
-    assert (
-        by_url["https://australiainstitute.org.au/report/gamma/"]
-        == "2023-11-01"
-    )
+    assert by_url["https://australiainstitute.org.au/report/alpha/"] == "2024-06-15"
+    assert by_url["https://australiainstitute.org.au/report/beta/"] == "2024-03-10"
+    assert by_url["https://australiainstitute.org.au/report/gamma/"] == "2023-11-01"
 
 
 def test_duplicate_urls_in_sitemap_are_deduplicated():
@@ -405,7 +395,4 @@ def test_combined_published_since_and_limit():
     )
 
     assert len(entries) == 1
-    assert (
-        entries[0].source_url
-        == "https://australiainstitute.org.au/report/alpha/"
-    )
+    assert entries[0].source_url == "https://australiainstitute.org.au/report/alpha/"

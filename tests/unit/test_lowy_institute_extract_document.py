@@ -44,21 +44,8 @@ def _article_html(
     body_text: str = _LONG_TEXT,
 ) -> str:
     """Build minimal Lowy publication page HTML."""
-    time_tag = (
-        f'<time datetime="{date_iso}">{date_iso}</time>'
-        if date_iso is not None
-        else ""
-    )
-    return (
-        "<html><body>"
-        "<main>"
-        "<article>"
-        f"{time_tag}"
-        f"<p>{body_text}</p>"
-        "</article>"
-        "</main>"
-        "</body></html>"
-    )
+    time_tag = f'<time datetime="{date_iso}">{date_iso}</time>' if date_iso is not None else ""
+    return f"<html><body><main><article>{time_tag}<p>{body_text}</p></article></main></body></html>"
 
 
 STRATEGY = LowyInstituteSourceStrategy()

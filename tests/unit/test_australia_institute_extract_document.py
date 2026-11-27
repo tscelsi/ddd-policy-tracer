@@ -61,9 +61,7 @@ def _build_pdf(text: str = "Policy content here.") -> bytes:
 
 def _report_html(pdf_href: str, link_text: str = "Full report") -> bytes:
     """Build minimal report HTML with one PDF anchor."""
-    return (
-        f'<html><body><a href="{pdf_href}">{link_text}</a></body></html>'
-    ).encode()
+    return (f'<html><body><a href="{pdf_href}">{link_text}</a></body></html>').encode()
 
 
 STRATEGY = AustraliaInstituteSourceStrategy()
@@ -128,9 +126,7 @@ def test_full_report_link_is_preferred_over_other_pdf(
 ) -> None:
     """An anchor with 'Full report' text takes priority over other PDF links."""
     other_pdf = "https://australiainstitute.org.au/wp-content/appendix.pdf"
-    html = (
-        f'<a href="{other_pdf}">Appendix</a><a href="{PDF_URL}">Full report</a>'
-    ).encode()
+    html = (f'<a href="{other_pdf}">Appendix</a><a href="{PDF_URL}">Full report</a>').encode()
 
     pdf_bytes = _build_pdf("Full report content.")
     httpx_mock.add_response(url=REPORT_URL, content=html)
@@ -232,7 +228,8 @@ def test_raises_skip_when_pdf_content_type_is_octet_stream(
     )
 
     with pytest.raises(
-        SkipSourceDocumentError, match="application/octet-stream",
+        SkipSourceDocumentError,
+        match="application/octet-stream",
     ):
         STRATEGY.extract_document(source_url=REPORT_URL)
 

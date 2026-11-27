@@ -30,7 +30,11 @@ def extract_document(self, *, source_url: str) -> ExtractedSourceDocument:
     download_tag = soup.find("a", {"class": "download-link", "href": True})
     pdf_download_link = download_tag.attrs["href"] if download_tag else None
     if pdf_download_link:
-        res = httpx.get(LOWY_BASE + pdf_download_link, headers={"User-Agent": USER_AGENT}, timeout=30)
+        res = httpx.get(
+            LOWY_BASE + pdf_download_link,
+            headers={"User-Agent": USER_AGENT},
+            timeout=30,
+        )
         pdf_bytes = res.content
         parser = PdfParser(min_font_size=8)
 

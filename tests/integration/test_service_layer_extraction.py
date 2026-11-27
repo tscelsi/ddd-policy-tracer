@@ -50,9 +50,7 @@ def _build_pdf(text: str = "Policy analysis content.") -> bytes:
 
 def _report_html(pdf_url: str, link_text: str = "Full report") -> bytes:
     """Build minimal Australia Institute report page HTML with one PDF link."""
-    return (
-        f'<html><body><a href="{pdf_url}">{link_text}</a></body></html>'
-    ).encode()
+    return (f'<html><body><a href="{pdf_url}">{link_text}</a></body></html>').encode()
 
 
 _LONG_BODY = "Word " * 400  # well above Lowy's 1500-char threshold
@@ -63,15 +61,9 @@ def _lowy_html(
     body_text: str = _LONG_BODY,
 ) -> bytes:
     """Build minimal Lowy publication page HTML."""
-    time_tag = (
-        f'<time datetime="{date_iso}">{date_iso}</time>'
-        if date_iso is not None
-        else ""
-    )
+    time_tag = f'<time datetime="{date_iso}">{date_iso}</time>' if date_iso is not None else ""
     return (
-        "<html><body><main><article>"
-        f"{time_tag}<p>{body_text}</p>"
-        "</article></main></body></html>"
+        f"<html><body><main><article>{time_tag}<p>{body_text}</p></article></main></body></html>"
     ).encode()
 
 
@@ -84,12 +76,14 @@ _AI_PDF_URL = "https://australiainstitute.org.au/wp-content/test.pdf"
 
 
 def test_ai_successful_extraction_ingests_one_document(
-    tmp_path: Path, httpx_mock: HTTPXMock,
+    tmp_path: Path,
+    httpx_mock: HTTPXMock,
 ) -> None:
     """A valid report page + PDF leads to one ingested document."""
     pdf_bytes = _build_pdf("Climate policy findings.")
     httpx_mock.add_response(
-        url=_AI_REPORT_URL, content=_report_html(_AI_PDF_URL),
+        url=_AI_REPORT_URL,
+        content=_report_html(_AI_PDF_URL),
     )
     httpx_mock.add_response(
         url=_AI_PDF_URL,
@@ -113,14 +107,16 @@ def test_ai_successful_extraction_ingests_one_document(
 
 
 def test_ai_extracted_text_is_persisted(
-    tmp_path: Path, httpx_mock: HTTPXMock,
+    tmp_path: Path,
+    httpx_mock: HTTPXMock,
 ) -> None:
     """Text extracted from the PDF is stored as normalized_text on the version."""
     from ddd_policy_tracer import get_source_document_versions
 
     pdf_bytes = _build_pdf("Energy transition report.")
     httpx_mock.add_response(
-        url=_AI_REPORT_URL, content=_report_html(_AI_PDF_URL),
+        url=_AI_REPORT_URL,
+        content=_report_html(_AI_PDF_URL),
     )
     httpx_mock.add_response(
         url=_AI_PDF_URL,
@@ -139,20 +135,23 @@ def test_ai_extracted_text_is_persisted(
     )
 
     versions = get_source_document_versions(
-        sqlite_path=state_path, source_id="australia_institute",
+        sqlite_path=state_path,
+        source_id="australia_institute",
     )
     assert len(versions) == 1
     assert "Energy transition report." in versions[0].normalized_text
 
 
 def test_ai_published_at_falls_back_to_discovered_entry_value(
-    tmp_path: Path, httpx_mock: HTTPXMock,
+    tmp_path: Path,
+    httpx_mock: HTTPXMock,
 ) -> None:
     """When strategy returns published_at=None, entry's published_at is used."""
     from ddd_policy_tracer import get_source_document_versions
 
     httpx_mock.add_response(
-        url=_AI_REPORT_URL, content=_report_html(_AI_PDF_URL),
+        url=_AI_REPORT_URL,
+        content=_report_html(_AI_PDF_URL),
     )
     httpx_mock.add_response(
         url=_AI_PDF_URL,
@@ -174,13 +173,15 @@ def test_ai_published_at_falls_back_to_discovered_entry_value(
     )
 
     versions = get_source_document_versions(
-        sqlite_path=state_path, source_id="australia_institute",
+        sqlite_path=state_path,
+        source_id="australia_institute",
     )
     assert versions[0].published_at == "2025-03-15T00:00:00+00:00"
 
 
 def test_ai_unchanged_checksum_is_idempotent(
-    tmp_path: Path, httpx_mock: HTTPXMock,
+    tmp_path: Path,
+    httpx_mock: HTTPXMock,
 ) -> None:
     """Re-ingesting the same content does not create a duplicate version."""
     from ddd_policy_tracer import get_source_document_versions
@@ -192,7 +193,8 @@ def test_ai_unchanged_checksum_is_idempotent(
 
     for _ in range(2):
         httpx_mock.add_response(
-            url=_AI_REPORT_URL, content=_report_html(_AI_PDF_URL),
+            url=_AI_REPORT_URL,
+            content=_report_html(_AI_PDF_URL),
         )
         httpx_mock.add_response(
             url=_AI_PDF_URL,
@@ -215,7 +217,8 @@ def test_ai_unchanged_checksum_is_idempotent(
 
     assert second_report.ingested_documents == 0
     versions = get_source_document_versions(
-        sqlite_path=state_path, source_id="australia_institute",
+        sqlite_path=state_path,
+        source_id="australia_institute",
     )
     assert len(versions) == 1
 
@@ -226,7 +229,8 @@ def test_ai_unchanged_checksum_is_idempotent(
 
 
 def test_ai_report_page_404_is_counted_as_skipped(
-    tmp_path: Path, httpx_mock: HTTPXMock,
+    tmp_path: Path,
+    httpx_mock: HTTPXMock,
 ) -> None:
     """A 404 on the report page increments skipped_urls, not failed_documents."""
     httpx_mock.add_response(url=_AI_REPORT_URL, status_code=404)
@@ -247,7 +251,8 @@ def test_ai_report_page_404_is_counted_as_skipped(
 
 
 def test_ai_report_page_500_is_counted_as_skipped(
-    tmp_path: Path, httpx_mock: HTTPXMock,
+    tmp_path: Path,
+    httpx_mock: HTTPXMock,
 ) -> None:
     """A 500 from the report page increments skipped_urls."""
     httpx_mock.add_response(url=_AI_REPORT_URL, status_code=500)
@@ -266,7 +271,8 @@ def test_ai_report_page_500_is_counted_as_skipped(
 
 
 def test_ai_no_pdf_links_on_page_is_counted_as_failed(
-    tmp_path: Path, httpx_mock: HTTPXMock,
+    tmp_path: Path,
+    httpx_mock: HTTPXMock,
 ) -> None:
     """No PDF links on the report page raises ValueError → failed_documents."""
     httpx_mock.add_response(
@@ -289,11 +295,13 @@ def test_ai_no_pdf_links_on_page_is_counted_as_failed(
 
 
 def test_ai_pdf_wrong_content_type_is_counted_as_skipped(
-    tmp_path: Path, httpx_mock: HTTPXMock,
+    tmp_path: Path,
+    httpx_mock: HTTPXMock,
 ) -> None:
     """PDF URL returning wrong Content-Type increments skipped_urls."""
     httpx_mock.add_response(
-        url=_AI_REPORT_URL, content=_report_html(_AI_PDF_URL),
+        url=_AI_REPORT_URL,
+        content=_report_html(_AI_PDF_URL),
     )
     httpx_mock.add_response(
         url=_AI_PDF_URL,
@@ -315,7 +323,8 @@ def test_ai_pdf_wrong_content_type_is_counted_as_skipped(
 
 
 def test_ai_mixed_outcomes_reflected_in_report(
-    tmp_path: Path, httpx_mock: HTTPXMock,
+    tmp_path: Path,
+    httpx_mock: HTTPXMock,
 ) -> None:
     """One success and one skip produce run_status completed."""
     ok_url = "https://australiainstitute.org.au/report/ok/"
@@ -353,7 +362,8 @@ _LOWY_URL = "https://www.lowyinstitute.org/publications/test-report"
 
 
 def test_lowy_successful_extraction_ingests_one_document(
-    tmp_path: Path, httpx_mock: HTTPXMock,
+    tmp_path: Path,
+    httpx_mock: HTTPXMock,
 ) -> None:
     """A valid Lowy page with date + sufficient text leads to one ingested doc."""
     httpx_mock.add_response(
@@ -378,7 +388,8 @@ def test_lowy_successful_extraction_ingests_one_document(
 
 
 def test_lowy_published_at_comes_from_html_datetime(
-    tmp_path: Path, httpx_mock: HTTPXMock,
+    tmp_path: Path,
+    httpx_mock: HTTPXMock,
 ) -> None:
     """published_at stored on the version reflects the HTML datetime attribute."""
     from ddd_policy_tracer import get_source_document_versions
@@ -400,13 +411,15 @@ def test_lowy_published_at_comes_from_html_datetime(
     )
 
     versions = get_source_document_versions(
-        sqlite_path=state_path, source_id="lowy_institute",
+        sqlite_path=state_path,
+        source_id="lowy_institute",
     )
     assert "2024-09-15" in versions[0].published_at
 
 
 def test_lowy_unchanged_checksum_is_idempotent(
-    tmp_path: Path, httpx_mock: HTTPXMock,
+    tmp_path: Path,
+    httpx_mock: HTTPXMock,
 ) -> None:
     """Re-ingesting the same Lowy page does not create a duplicate version."""
     from ddd_policy_tracer import get_source_document_versions
@@ -418,7 +431,9 @@ def test_lowy_unchanged_checksum_is_idempotent(
 
     for _ in range(2):
         httpx_mock.add_response(
-            url=_LOWY_URL, content=html, headers={"Content-Type": "text/html"},
+            url=_LOWY_URL,
+            content=html,
+            headers={"Content-Type": "text/html"},
         )
 
     ingest_source_documents(
@@ -436,7 +451,8 @@ def test_lowy_unchanged_checksum_is_idempotent(
 
     assert second_report.ingested_documents == 0
     versions = get_source_document_versions(
-        sqlite_path=state_path, source_id="lowy_institute",
+        sqlite_path=state_path,
+        source_id="lowy_institute",
     )
     assert len(versions) == 1
 
@@ -465,7 +481,8 @@ def test_lowy_non_publication_url_is_skipped(tmp_path: Path) -> None:
 
 
 def test_lowy_404_is_counted_as_skipped(
-    tmp_path: Path, httpx_mock: HTTPXMock,
+    tmp_path: Path,
+    httpx_mock: HTTPXMock,
 ) -> None:
     """A 404 response for a Lowy page increments skipped_urls."""
     httpx_mock.add_response(url=_LOWY_URL, status_code=404)
@@ -484,7 +501,8 @@ def test_lowy_404_is_counted_as_skipped(
 
 
 def test_lowy_non_html_content_type_is_skipped(
-    tmp_path: Path, httpx_mock: HTTPXMock,
+    tmp_path: Path,
+    httpx_mock: HTTPXMock,
 ) -> None:
     """A Lowy page returning non-HTML Content-Type is skipped."""
     httpx_mock.add_response(
@@ -506,7 +524,8 @@ def test_lowy_non_html_content_type_is_skipped(
 
 
 def test_lowy_missing_date_on_page_is_skipped(
-    tmp_path: Path, httpx_mock: HTTPXMock,
+    tmp_path: Path,
+    httpx_mock: HTTPXMock,
 ) -> None:
     """A Lowy page with no parseable date is skipped."""
     httpx_mock.add_response(
@@ -529,7 +548,8 @@ def test_lowy_missing_date_on_page_is_skipped(
 
 
 def test_lowy_short_content_below_threshold_is_skipped(
-    tmp_path: Path, httpx_mock: HTTPXMock,
+    tmp_path: Path,
+    httpx_mock: HTTPXMock,
 ) -> None:
     """A Lowy page whose extracted text is below 1500 chars is skipped."""
     httpx_mock.add_response(

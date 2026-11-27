@@ -65,9 +65,7 @@ def ingest_source_documents(
         documents = documents[: max(0, limit)]
 
     robots_checker = is_allowed_by_robots or (lambda _url, _ua: True)
-    published_lookup = {
-        document.source_url: document.published_at for document in documents
-    }
+    published_lookup = {document.source_url: document.published_at for document in documents}
     discovered_url_set = set(published_lookup)
     normalized_published_since = None
     if published_since is not None:
@@ -167,7 +165,8 @@ def _report_html_with_pdf_link(pdf_url: str) -> bytes:
 
 
 def test_ingest_from_sitemap_persists_first_source_document_version(
-    tmp_path: Path, httpx_mock: HTTPXMock,
+    tmp_path: Path,
+    httpx_mock: HTTPXMock,
 ) -> None:
     """Verify one sitemap URL is ingested and persisted with artifact data."""
     sqlite_path = tmp_path / "acquisition.db"
@@ -195,8 +194,7 @@ def test_ingest_from_sitemap_persists_first_source_document_version(
         artifact_dir=artifact_dir,
         discovered_documents=[
             DiscoveredDocument(
-                source_url=""
-                "https://australiainstitute.org.au/report-1?utm_source=newsletter",
+                source_url="https://australiainstitute.org.au/report-1?utm_source=newsletter",
                 published_at="2026-04-24T10:12:30+00:00",
             ),
         ],
@@ -215,10 +213,7 @@ def test_ingest_from_sitemap_persists_first_source_document_version(
 
     assert len(versions) == 1
     version = versions[0]
-    assert (
-        version.source_document_id
-        == "https://australiainstitute.org.au/report-1"
-    )
+    assert version.source_document_id == "https://australiainstitute.org.au/report-1"
     assert version.published_at == "2026-04-24T10:12:30+00:00"
     assert version.retrieved_at
     assert version.normalized_text == "This is a report about policy reform."
@@ -239,8 +234,7 @@ def test_ingest_rejects_unknown_source_id(tmp_path: Path) -> None:
             artifact_dir=artifact_dir,
             discovered_documents=[
                 DiscoveredDocument(
-                    source_url=""
-                    "https://australiainstitute.org.au/report-1?utm_source=newsletter",
+                    source_url="https://australiainstitute.org.au/report-1?utm_source=newsletter",
                     published_at="2026-04-24T10:12:30+00:00",
                 ),
             ],
@@ -253,7 +247,8 @@ def test_ingest_rejects_unknown_source_id(tmp_path: Path) -> None:
 
 
 def test_reprocessing_same_unchanged_url_is_idempotent(
-    tmp_path: Path, httpx_mock: HTTPXMock,
+    tmp_path: Path,
+    httpx_mock: HTTPXMock,
 ) -> None:
     """Ensure unchanged content does not create duplicate persisted versions."""
     sqlite_path = tmp_path / "acquisition.db"
@@ -281,8 +276,7 @@ def test_reprocessing_same_unchanged_url_is_idempotent(
         artifact_dir=artifact_dir,
         discovered_documents=[
             DiscoveredDocument(
-                source_url=""
-                "https://australiainstitute.org.au/report-1?utm_source=newsletter",
+                source_url="https://australiainstitute.org.au/report-1?utm_source=newsletter",
                 published_at="2026-04-24T10:12:30+00:00",
             ),
         ],
@@ -294,8 +288,7 @@ def test_reprocessing_same_unchanged_url_is_idempotent(
         artifact_dir=artifact_dir,
         discovered_documents=[
             DiscoveredDocument(
-                source_url=""
-                "https://australiainstitute.org.au/report-1?utm_source=newsletter",
+                source_url="https://australiainstitute.org.au/report-1?utm_source=newsletter",
                 published_at="2026-04-24T10:12:30+00:00",
             ),
         ],
@@ -306,7 +299,8 @@ def test_reprocessing_same_unchanged_url_is_idempotent(
     assert second_report.ingested_documents == 0
 
     versions = get_source_document_versions(
-        sqlite_path=sqlite_path, source_id="australia_institute",
+        sqlite_path=sqlite_path,
+        source_id="australia_institute",
     )
     assert len(versions) == 1
 
@@ -405,7 +399,8 @@ def test_checksum_change_appends_new_version(tmp_path: Path) -> None:
     assert second_report.ingested_documents == 1
 
     versions = get_source_document_versions(
-        sqlite_path=sqlite_path, source_id="australia_institute",
+        sqlite_path=sqlite_path,
+        source_id="australia_institute",
     )
     assert len(versions) == 2
     assert versions[0].checksum != versions[1].checksum
@@ -671,17 +666,9 @@ def test_domain_events_are_emitted_in_expected_lifecycle_sequence(
         "AcquisitionRunCompleted",
     ]
     assert all(event.run_id == report.run_id for event in report.events)
-    assert all(
-        event.source_id == "australia_institute" for event in report.events
-    )
-    assert (
-        report.events[1].source_url
-        == "https://australiainstitute.org.au/event-ok"
-    )
-    assert (
-        report.events[2].source_url
-        == "https://australiainstitute.org.au/event-fail"
-    )
+    assert all(event.source_id == "australia_institute" for event in report.events)
+    assert report.events[1].source_url == "https://australiainstitute.org.au/event-ok"
+    assert report.events[2].source_url == "https://australiainstitute.org.au/event-fail"
     assert report.events[3].run_status == "completed_with_failures"
 
 
@@ -1076,8 +1063,7 @@ def test_lowy_uses_normalized_page_identity_and_idempotent_html_versioning(
     entries = [
         DiscoveredDocument(
             source_url=(
-                "https://www.lowyinstitute.org/publications/"
-                "idempotent-check/?utm_source=newsletter"
+                "https://www.lowyinstitute.org/publications/idempotent-check/?utm_source=newsletter"
             ),
             published_at="2020-01-01T00:00:00+00:00",
         ),
@@ -1085,9 +1071,7 @@ def test_lowy_uses_normalized_page_identity_and_idempotent_html_versioning(
 
     html_bytes = (
         b"<html><main><time datetime='2025-08-19T00:00:00+00:00'></time>"
-        b"<h1>Title</h1><p>"
-        + (b"Stable Lowy HTML content. " * 120)
-        + b"</p></main></html>"
+        b"<h1>Title</h1><p>" + (b"Stable Lowy HTML content. " * 120) + b"</p></main></html>"
     )
 
     def fetch_document(url: str) -> tuple[str, bytes]:
@@ -1199,9 +1183,7 @@ def test_lowy_event_lifecycle_matches_existing_run_semantics(
 
     html_bytes = (
         b"<html><main><time datetime='2026-01-01T00:00:00+00:00'></time>"
-        b"<h1>Event parity</h1><p>"
-        + (b"Eventful Lowy content. " * 120)
-        + b"</p></main></html>"
+        b"<h1>Event parity</h1><p>" + (b"Eventful Lowy content. " * 120) + b"</p></main></html>"
     )
 
     def fetch_document(url: str) -> tuple[str, bytes]:

@@ -158,12 +158,10 @@ def run_cli(
     )
 
     source_strategy = get_source_strategy(args.source)
-    discovered_documents, discovery_scan_count = (
-        source_strategy.discover_documents(
-            fetch=fetch,
-            published_since=published_since,
-            limit=args.limit,
-        )
+    discovered_documents, discovery_scan_count = source_strategy.discover_documents(
+        fetch=fetch,
+        published_since=published_since,
+        limit=args.limit,
     )
     discovered_urls = [entry.source_url for entry in discovered_documents]
 
@@ -229,8 +227,7 @@ def run_cli(
         for failure in report.document_failures:
             cli_logger.error("document failure: %s", failure)
     cli_logger.info(
-        "cli acquire complete processed=%s ingested=%s "
-        "skipped=%s failed=%s status=%s",
+        "cli acquire complete processed=%s ingested=%s skipped=%s failed=%s status=%s",
         report.processed_urls,
         report.ingested_documents,
         report.skipped_urls,
@@ -251,8 +248,7 @@ def _resolve_published_since(
         parsed = _parse_datetime(published_since_raw)
         if parsed is None:
             raise ValueError(
-                "--published-since must be ISO-8601, "
-                "for example 2024-01-01T00:00:00+00:00",
+                "--published-since must be ISO-8601, for example 2024-01-01T00:00:00+00:00",
             )
         return parsed
 

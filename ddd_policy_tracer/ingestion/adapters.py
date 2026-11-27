@@ -22,7 +22,7 @@ from .domain import SourceDocument
 
 @dataclass(frozen=True)
 class DiscoveredDocument:
-    """Represent one document URL entry and optional source publication time."""
+    """Represent one source URL entry and optional source publication time."""
 
     source_url: str
     published_at: str | None
