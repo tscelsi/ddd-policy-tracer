@@ -6,6 +6,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
+from ddd_policy_tracer.ingestion.hansard.models import Talker
 from ddd_policy_tracer.ingestion.hansard.part_repository import (
     ChamberType,
     HouseType,
@@ -13,7 +14,6 @@ from ddd_policy_tracer.ingestion.hansard.part_repository import (
     SpeechPart,
     SpeechPartType,
 )
-from ddd_policy_tracer.ingestion.hansard.talker_repository import Talker
 from scripts.backfill_hansard_chunk_metadata import (
     _backfill_database,
     build_source_metadata,

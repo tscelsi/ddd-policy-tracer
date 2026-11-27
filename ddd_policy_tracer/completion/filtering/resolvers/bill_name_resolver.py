@@ -10,7 +10,8 @@ from dataclasses import dataclass
 from difflib import SequenceMatcher
 from typing import Protocol
 
-from ddd_policy_tracer.ingestion.hansard.bill_repository import AbstractBillRepository, Bill
+from ddd_policy_tracer.ingestion.hansard.bill_repository import AbstractBillRepository
+from ddd_policy_tracer.ingestion.hansard.models import Bill
 
 _WORD = re.compile(r"[^\W_]+", flags=re.UNICODE)
 _NON_INFORMATIVE_WORDS = {

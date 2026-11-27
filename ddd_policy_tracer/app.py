@@ -11,18 +11,19 @@ from dotenv import load_dotenv
 from fastapi import FastAPI
 from pymongo import AsyncMongoClient
 
+from ddd_policy_tracer.api.completion import router as completion_router
 from ddd_policy_tracer.completion._evaluation.query_variants import (
     OllamaQueryVariantDrafter,
     OpenAIQueryVariantDrafter,
     QueryVariantDrafter,
 )
-from ddd_policy_tracer.api.completion import router as completion_router
 from ddd_policy_tracer.completion.filtering.metadata_filter_extractor import (
     MetadataFilterExtractorConfig,
     OllamaMetadataFilterExtractor,
     OpenAIMetadataFilterExtractor,
 )
-from ddd_policy_tracer.completion.filtering.resolvers.speaker_name_resolver import (
+from ddd_policy_tracer.completion.filtering.resolvers import (
+    MongoBillNameResolver,
     MongoTalkerNameResolver,
 )
 from ddd_policy_tracer.completion.retrieval.sqlite_retrieval import SQLiteHybridRetriever
@@ -41,6 +42,7 @@ from ddd_policy_tracer.completion.synthesis.generators.openai_generator import (
 )
 from ddd_policy_tracer.enrichment.chunking.adapters import SQLiteDocumentChunkRepository
 from ddd_policy_tracer.enrichment.embedding import EmbeddingService
+from ddd_policy_tracer.ingestion.hansard.bill_repository import MongoBillRepository
 from ddd_policy_tracer.ingestion.hansard.talker_repository import MongoTalkerRepository
 from ddd_policy_tracer.paths import DATA_DIR
 from ddd_policy_tracer.utils.db_manager import DbManager, get_db_async
@@ -132,12 +134,17 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[dict[str, object], None]:
             mongo_client,
             os.environ.get("HANSARD_MONGO_DATABASE", "tmp"),
         )
+        bill_repository = MongoBillRepository(
+            mongo_client,
+            os.environ.get("HANSARD_MONGO_DATABASE", "tmp"),
+        )
         completion_service = RagCompletionService(
             retriever=retriever,
             embedding_service=embed_service,
             synthesizer=AnswerSynthesizer(create_answer_generator()),
             metadata_filter_extractor=create_metadata_filter_extractor(),
             speaker_name_resolver=MongoTalkerNameResolver(talker_repository),
+            bill_name_resolver=MongoBillNameResolver(bill_repository),
         )
         app_started = True
         yield {

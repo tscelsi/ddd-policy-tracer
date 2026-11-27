@@ -5,6 +5,7 @@ from pathlib import Path
 
 from ddd_policy_tracer.enrichment.chunking.chunking import MarkdownChunker
 from ddd_policy_tracer.ingestion.adapters import FilesystemSourceDocumentRepository
+from ddd_policy_tracer.ingestion.hansard.models import Talker
 from ddd_policy_tracer.ingestion.hansard.part_repository import (
     ChamberType,
     HouseType,
@@ -13,7 +14,6 @@ from ddd_policy_tracer.ingestion.hansard.part_repository import (
     SpeechPartType,
 )
 from ddd_policy_tracer.ingestion.hansard.service_layer import convert_speeches_to_documents
-from ddd_policy_tracer.ingestion.hansard.talker_repository import Talker
 from ddd_policy_tracer.utils.time_helpers import utc_isoformat
 
 

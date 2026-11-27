@@ -4,6 +4,8 @@ import logging
 
 from ddd_policy_tracer.ingestion.adapters import FilesystemSourceDocumentRepository
 from ddd_policy_tracer.ingestion.domain import SourceDocument, compute_checksum
+from ddd_policy_tracer.ingestion.hansard.division import parse_name
+from ddd_policy_tracer.ingestion.hansard.models import Talker
 from ddd_policy_tracer.ingestion.hansard.part_repository import AbstractPartRepository
 from ddd_policy_tracer.ingestion.hansard.talker_repository import AbstractTalkerRepository
 from ddd_policy_tracer.utils.time_helpers import utc_isoformat, utc_now_isoformat
@@ -67,3 +69,38 @@ async def convert_speeches_to_documents(
         ingested={ingested_documents},
         failed={failed_documents}""",
     )
+
+
+async def find_talker_from_name(
+    name: str,
+    talker_repo: AbstractTalkerRepository,
+) -> Talker | None:
+    """Resolve a division name to its most likely talker when the evidence is unique."""
+    parsed_name = parse_name(name)
+    if len(parsed_name) < 2:
+        return None
+
+    last_name, *initials = parsed_name
+    candidates: list[tuple[tuple[bool, int], Talker]] = []
+    for talker in await talker_repo.list_talkers():
+        if talker.id is None:
+            continue
+        if " ".join(talker.last_name.casefold().split()) != last_name:
+            continue
+
+        given_names = talker.first_name.split()
+        given_initials = [given_name[0].casefold() for given_name in given_names if given_name]
+        if len(given_initials) < len(initials) or given_initials[: len(initials)] != initials:
+            continue
+
+        score = (len(given_initials) == len(initials), -len(given_initials))
+        candidates.append((score, talker))
+
+    if not candidates:
+        return None
+
+    best_score = max(score for score, _ in candidates)
+    best_matches = {
+        talker.id: talker for score, talker in candidates if score == best_score
+    }
+    return next(iter(best_matches.values())) if len(best_matches) == 1 else None

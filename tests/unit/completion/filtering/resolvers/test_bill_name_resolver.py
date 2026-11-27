@@ -10,7 +10,7 @@ from ddd_policy_tracer.completion.filtering.resolvers.bill_name_resolver import 
     BillResolution,
     MongoBillNameResolver,
 )
-from ddd_policy_tracer.ingestion.hansard.bill_repository import Bill
+from ddd_policy_tracer.ingestion.hansard.models import Bill
 
 _UNIVERSITIES_BILL = Bill(
     id="r7311",

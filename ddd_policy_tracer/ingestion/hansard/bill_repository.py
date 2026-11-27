@@ -2,21 +2,10 @@
 
 from typing import Protocol
 
-from pydantic import BaseModel
 from pymongo import AsyncMongoClient
 from pymongo.operations import UpdateOne
 
-
-class Bill(BaseModel):
-    """<a href="r7349" type="Bill">
-        <p class="HPS-SubDebate" style="direction:ltr;unicode-bidi:normal;">
-            <span class="HPS-SubDebate">Commonwealth Workplace Protection Orders Bill 2025</span>
-        </p>
-    </a>
-    """
-
-    id: str
-    name: str
+from ddd_policy_tracer.ingestion.hansard.models import Bill
 
 
 class AbstractBillRepository(Protocol):

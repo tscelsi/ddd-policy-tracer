@@ -8,9 +8,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
+from ddd_policy_tracer.ingestion.hansard.models import Talker
 from ddd_policy_tracer.ingestion.hansard.talker_repository import (
     AbstractTalkerRepository,
-    Talker,
 )
 
 _WORD = re.compile(r"[^\W_]+", flags=re.UNICODE)
