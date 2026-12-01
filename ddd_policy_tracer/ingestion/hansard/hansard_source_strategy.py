@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from datetime import UTC, date, datetime, time, timedelta
-from urllib.parse import parse_qs, urljoin, urlparse
+from urllib.parse import parse_qs, urlencode, urljoin, urlparse, urlsplit, urlunsplit
 
 import httpx
 from bs4 import BeautifulSoup
@@ -14,7 +14,6 @@ from bs4.element import Tag
 from ddd_policy_tracer.ingestion.adapters import DiscoveredDocument
 from ddd_policy_tracer.ingestion.hansard.models import HouseType
 from ddd_policy_tracer.ingestion.source_strategies import (
-    USER_AGENT,
     AbstractSourceStrategy,
     ExtractedSourceDocument,
     SkipSourceDocumentError,
@@ -22,9 +21,17 @@ from ddd_policy_tracer.ingestion.source_strategies import (
 
 HANSARD_LISTING_URL = "https://www.aph.gov.au/Parliamentary_Business/Hansard"
 CORRECTION_LOOKBACK = timedelta(days=30)
+HANSARD_USER_AGENT = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:143.0) "
+    "Gecko/20100101 Firefox/143.0"
+)
 _DATE_PATTERN = re.compile(
     r"\b(?:(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),?\s+)?"
     r"(?P<day>\d{1,2})\s+(?P<month>[A-Za-z]+)\s+(?P<year>\d{4})\b",
+    flags=re.IGNORECASE,
+)
+_ARCHIVE_DATE_PATTERN = re.compile(
+    r"\b(?P<day>\d{1,2})-(?P<month>[A-Za-z]+)-(?P<year>\d{4})\b",
     flags=re.IGNORECASE,
 )
 _ISO_DATE_PATTERN = re.compile(r"\b(?P<date>\d{4}-\d{2}-\d{2})\b")
@@ -45,18 +52,24 @@ class HansardSourceStrategy(AbstractSourceStrategy):
             return [], 0
 
         cutoff = _normalize_cutoff(published_since)
-        next_url: str | None = HANSARD_LISTING_URL
+        pending_urls = [HANSARD_LISTING_URL]
         visited: set[str] = set()
         entries_by_url: dict[str, DiscoveredDocument] = {}
         pages_scanned = 0
 
-        while next_url is not None:
-            if next_url in visited:
-                raise ValueError(f"Hansard listing pagination loop detected at {next_url}")
-            visited.add(next_url)
-            page_html = fetch(next_url, USER_AGENT)
-            page_entries, next_url = _parse_listing_page(page_html, next_url)
+        while pending_urls:
+            page_url = pending_urls.pop(0)
+            if page_url in visited:
+                continue
+            visited.add(page_url)
+            page_html = fetch(page_url, HANSARD_USER_AGENT)
+            page_entries, next_url = _parse_listing_page(page_html, page_url)
             pages_scanned += 1
+
+            if page_url == HANSARD_LISTING_URL:
+                pending_urls.extend(_archive_listing_urls(page_html, page_url))
+            if next_url is not None:
+                pending_urls.append(next_url)
 
             for entry in page_entries:
                 if _is_on_or_after(entry.published_at, cutoff):
@@ -69,32 +82,21 @@ class HansardSourceStrategy(AbstractSourceStrategy):
         return list(entries_by_url.values()), pages_scanned
 
     def extract_document(self, *, source_url: str) -> ExtractedSourceDocument:
-        """Fetch a proceedings page, its XML, and plain text derived from that XML."""
+        """Fetch the APH XML API artifact and derive plain text from its transcript."""
         house = _house_from_url(source_url)
+        xml_url = _xml_api_url(source_url)
         response = httpx.get(
-            source_url,
-            headers={"User-Agent": USER_AGENT},
+            xml_url,
+            headers={"User-Agent": HANSARD_USER_AGENT},
             timeout=30,
+            follow_redirects=True,
         )
         if response.status_code != 200:
             raise SkipSourceDocumentError(
-                f"Hansard proceedings fetch failed with status {response.status_code}",
+                f"Hansard XML fetch failed with status {response.status_code}",
             )
 
         xml_content = response.content
-        if not _is_hansard_xml(xml_content):
-            xml_url = _find_xml_url(response.text, source_url)
-            xml_response = httpx.get(
-                xml_url,
-                headers={"User-Agent": USER_AGENT},
-                timeout=30,
-            )
-            if xml_response.status_code != 200:
-                raise SkipSourceDocumentError(
-                    f"Hansard XML fetch failed with status {xml_response.status_code}",
-                )
-            xml_content = xml_response.content
-
         if not _is_hansard_xml(xml_content):
             raise SkipSourceDocumentError("Hansard XML response did not contain a hansard root")
 
@@ -138,7 +140,7 @@ def _parse_listing_page(
     ]
 
     for anchor in hansard_links:
-        source_url = urljoin(page_url, str(anchor["href"]))
+        source_url = _canonical_record_url(urljoin(page_url, str(anchor["href"])))
         house = _house_from_url(source_url, fallback_text=_listing_context(anchor))
         sitting_date = _listing_date(anchor)
         if sitting_date is None:
@@ -159,6 +161,22 @@ def _parse_listing_page(
     return entries, _next_page_url(soup, page_url)
 
 
+def _archive_listing_urls(page_html: str, page_url: str) -> list[str]:
+    """Find official House and Senate archive pages linked from the Hansard landing page."""
+    soup = BeautifulSoup(page_html, "html.parser")
+    archive_urls: dict[str, None] = {}
+    for anchor in soup.find_all("a", href=True):
+        href = str(anchor["href"])
+        path = urlparse(href).path.casefold()
+        if path.endswith("/hansreps_2011") or path.endswith("/hanssen261110"):
+            archive_urls.setdefault(urljoin(page_url, href), None)
+    if len(archive_urls) != 2:
+        raise ValueError(
+            "APH Hansard landing page did not expose both House and Senate archive links",
+        )
+    return list(archive_urls)
+
+
 def _listing_context(anchor: Tag) -> str:
     """Read nearby listing text used to identify a chamber and sitting date."""
     container = anchor.find_parent(["tr", "li", "article"])
@@ -173,7 +191,30 @@ def _listing_context(anchor: Tag) -> str:
 def _listing_date(anchor: Tag) -> date | None:
     """Find a sitting date in the link text or its listing container."""
     context = _listing_context(anchor)
-    return _parse_date(f"{anchor.get_text(' ', strip=True)} {context}")
+    aria_label = anchor.get("aria-label", "")
+    date_from_label = _parse_date(
+        f"{aria_label} {anchor.get_text(' ', strip=True)} {context}",
+    )
+    if date_from_label is not None:
+        return date_from_label
+
+    table = anchor.find_parent("table")
+    row = anchor.find_parent("tr")
+    if table is None or row is None:
+        return None
+    year_heading = table.find_previous_sibling(["h2", "h3", "h4"])
+    month_cell = row.find("td")
+    day_text = anchor.get_text(" ", strip=True)
+    if year_heading is None or month_cell is None or not day_text.isdigit():
+        return None
+    try:
+        return datetime.strptime(
+            f"{day_text} {month_cell.get_text(' ', strip=True)} "
+            f"{year_heading.get_text(strip=True)}",
+            "%d %B %Y",
+        ).date()
+    except ValueError:
+        return None
 
 
 def _parse_date(value: str) -> date | None:
@@ -186,10 +227,16 @@ def _parse_date(value: str) -> date | None:
             return None
 
     match = _DATE_PATTERN.search(value)
-    if match is None:
-        return None
-    date_text = f"{match.group('day')} {match.group('month')} {match.group('year')}"
-    for date_format in ("%d %B %Y", "%d %b %Y"):
+    date_format_values = ("%d %B %Y", "%d %b %Y")
+    if match is not None:
+        date_text = f"{match.group('day')} {match.group('month')} {match.group('year')}"
+    else:
+        match = _ARCHIVE_DATE_PATTERN.search(value)
+        if match is None:
+            return None
+        date_text = f"{match.group('day')}-{match.group('month')}-{match.group('year')}"
+        date_format_values = ("%d-%B-%Y", "%d-%b-%Y")
+    for date_format in date_format_values:
         try:
             return datetime.strptime(date_text, date_format).date()
         except ValueError:
@@ -207,6 +254,12 @@ def _house_from_url(source_url: str, *, fallback_text: str = "") -> HouseType:
     if "hansards" in context or "senate" in context:
         return HouseType.SENATE
     raise ValueError(f"Could not identify House or Senate for Hansard URL {source_url}")
+
+
+def _canonical_record_url(source_url: str) -> str:
+    """Keep record identity stable when historical links use HTTP or omit www."""
+    parts = urlsplit(source_url)
+    return urlunsplit(("https", "www.aph.gov.au", parts.path, parts.query, ""))
 
 
 def _next_page_url(soup: BeautifulSoup, page_url: str) -> str | None:
@@ -231,14 +284,23 @@ def _next_page_url(soup: BeautifulSoup, page_url: str) -> str | None:
     return None
 
 
-def _find_xml_url(page_html: str, page_url: str) -> str:
-    """Resolve the View XML link on a Hansard proceedings page."""
-    soup = BeautifulSoup(page_html, "html.parser")
-    for anchor in soup.find_all("a", href=True):
-        label = anchor.get_text(" ", strip=True).casefold()
-        if "view xml" in label:
-            return urljoin(page_url, str(anchor["href"]))
-    raise SkipSourceDocumentError("Hansard proceedings page has no View XML link")
+def _xml_api_url(source_url: str) -> str:
+    """Build the official APH full-transcript XML endpoint from a record URL."""
+    query = parse_qs(urlparse(source_url).query)
+    bid = query.get("bid", [None])[0]
+    if bid is None or not bid.startswith("chamber/"):
+        raise SkipSourceDocumentError("Hansard record URL has no recognized bid")
+    api_query = urlencode(
+        {
+            "id": f"{bid.rstrip('/')}/toc",
+            "linktype": "xml",
+            "fulltranscript": "True",
+        },
+    )
+    parts = urlsplit(source_url)
+    return urlunsplit(
+        (parts.scheme, parts.netloc, "/api/hansard/link/", api_query, ""),
+    )
 
 
 def _is_hansard_xml(content: bytes) -> bool:

@@ -30,6 +30,9 @@ class _ChunkRepository:
     async def init(self) -> None:
         """Prepare the fake chunk repository."""
 
+    async def _ensure_schema(self) -> None:
+        """Keep the in-memory repository ready without a database schema."""
+
     async def list_chunks(
         self,
         *,
@@ -82,24 +85,26 @@ async def test_acquire_and_chunk_hansard_persists_source_and_speech_chunks(
         "?bid=chamber%2Fhansardr%2F29171%2F&sid=0000"
     )
     xml_content = HANSARD_XML.read_bytes()
-    responses = iter(
-        [
-            httpx.Response(
-                200,
-                text='<a href="/xml/proceedings.xml">View XML</a>',
-                request=httpx.Request("GET", record_url),
-            ),
-            httpx.Response(
-                200,
-                content=xml_content,
-                headers={"Content-Type": "application/xml"},
-                request=httpx.Request("GET", "https://www.aph.gov.au/xml/proceedings.xml"),
-            ),
-        ],
+    listing = (
+        "<html><table><tr>"
+        f'<td><a href="{record_url}">Thursday, 4 September 2025</a></td>'
+        "</tr></table></html>"
     )
+    landing = (
+        listing
+        + '<a href="/Parliamentary_Business/Hansard/Hansreps_2011">House archive</a>'
+        + '<a href="/Parliamentary_Business/Hansard/Hanssen261110">Senate archive</a>'
+    )
+    requested: list[str] = []
 
     def get(url: str, **_kwargs: object) -> httpx.Response:
-        return next(responses)
+        requested.append(url)
+        return httpx.Response(
+            200,
+            content=xml_content,
+            headers={"Content-Type": "application/xml"},
+            request=httpx.Request("GET", url),
+        )
 
     monkeypatch.setattr(
         "ddd_policy_tracer.ingestion.hansard.hansard_source_strategy.httpx.get",
@@ -109,9 +114,7 @@ async def test_acquire_and_chunk_hansard_persists_source_and_speech_chunks(
 
     report = await acquire_and_chunk_hansard_documents(
         fetch=lambda _url, _agent: (
-            "<html><table><tr>"
-            f'<td><a href="{record_url}">Thursday, 4 September 2025</a></td>'
-            "</tr></table></html>"
+            landing if _url.endswith("/Hansard") else listing
         ),
         artifact_dir=tmp_path / "artifacts",
         state_path=tmp_path / "source_versions.jsonl",
@@ -124,8 +127,13 @@ async def test_acquire_and_chunk_hansard_persists_source_and_speech_chunks(
         source_id="hansard",
     )
     assert report.acquisition.ingested_documents == 1
+    assert report.discovery_pages_scanned == 3
     assert report.chunked_documents == 1
     assert report.chunk_failures == ()
+    assert requested == [
+        "https://www.aph.gov.au/api/hansard/link/"
+        "?id=chamber%2Fhansardr%2F29171%2Ftoc&linktype=xml&fulltranscript=True",
+    ]
     assert len(versions) == 1
     assert versions[0].raw_content_ref is not None
     assert Path(versions[0].raw_content_ref).suffix == ".xml"

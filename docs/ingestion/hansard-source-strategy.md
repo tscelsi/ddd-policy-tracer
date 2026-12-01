@@ -34,9 +34,11 @@ Chunk persistence switches the current analysis version only after the new versi
 - Use `DiscoveredDocument` for listing candidates, `ExtractedSourceDocument` for fetched content, `SourceDocument` versions for acquired records, and `DocumentChunk` for persisted speech passages.
 - Keep enrichment outside acquisition and chunk persistence.
 
-## Validation still required
+## Live source verification
 
-The APH listing could not be inspected through the available browser/fetch access during design. Before finalizing the discovery adapter, verify the live listing's link shape, House/Senate grouping, date metadata, pagination, and the XML download link. Do not infer these from the example URL in the existing downloader.
+The official Hansard landing page and the linked House and Senate archive pages were fetched successfully with a Firefox user-agent. The landing page exposes dated House and Senate display links and both archive links. Archive rows include full `aria-label` dates in newer sections; older calendar rows provide only a day, so discovery combines the day with the row's month and the preceding year heading. Saved, trimmed HTML snapshots of the landing page, both archive pages, and a proceedings page are under `tests/unit/ingestion/hansard/_files/`; the strategy tests use these snapshots.
+
+The proceedings page's "View XML" control has no static `href`; the listing and the control's runtime binding both identify the APH `/api/hansard/link/` route. A live request to that route redirected to `parlinfo.aph.gov.au` and returned HTTP 403 with an Azure WAF challenge, even with the Firefox user-agent. Extraction therefore reports the non-success status rather than saving the challenge page as Hansard content. Listing discovery is live-verified; XML acquisition remains blocked by the remote WAF and should be retried before relying on production ingestion.
 
 ## Decisions and deferred scope
 
