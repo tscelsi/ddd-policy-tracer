@@ -15,10 +15,16 @@ from openai import APIConnectionError
 
 from ddd_policy_tracer.api.completion import get_completion_service, router
 from ddd_policy_tracer.completion.filtering.metadata_filters import (
+    AppliedFilterValue,
+    AppliedMetadataFilters,
     MetadataFilter,
+    MetadataFilterContext,
     MetadataFilterExtraction,
 )
-from ddd_policy_tracer.completion.filtering.resolvers import SpeakerResolution
+from ddd_policy_tracer.completion.filtering.resolvers import (
+    BillResolution,
+    SpeakerResolution,
+)
 from ddd_policy_tracer.completion.retrieval.sqlite_retrieval import SQLiteChunkResult
 from ddd_policy_tracer.completion.service_layer import (
     CompletionRun,
@@ -85,14 +91,17 @@ class StubMetadataFilterExtractor:
     def __init__(self, result: MetadataFilterExtraction | None = None) -> None:
         """Store the structured extraction to return."""
         self.result = result or MetadataFilterExtraction()
+        self.context: MetadataFilterContext | None = None
 
     def extract(
         self,
         question: str,
         *,
         reference_date: date,
+        context: MetadataFilterContext | None = None,
     ) -> MetadataFilterExtraction:
         """Return the configured filter extraction."""
+        self.context = context
         return self.result
 
 
@@ -107,6 +116,20 @@ class StubSpeakerNameResolver:
     async def resolve(self, speaker_names: Sequence[str]) -> SpeakerResolution:
         """Record requested names and return the configured resolution."""
         self.names = speaker_names
+        return self.result
+
+
+class StubBillNameResolver:
+    """Return deterministic bill identities without requiring MongoDB."""
+
+    def __init__(self, result: BillResolution | None = None) -> None:
+        """Store the bill resolution used by the completion test."""
+        self.result = result or BillResolution()
+        self.names: Sequence[str] = ()
+
+    async def resolve(self, bill_names: Sequence[str]) -> BillResolution:
+        """Return the configured bill identities."""
+        self.names = bill_names
         return self.result
 
 
@@ -157,8 +180,12 @@ def test_completion_runs_retrieval_and_returns_cited_answer() -> None:
             ),
         ),
         speaker_name_resolver=StubSpeakerNameResolver(
-            SpeakerResolution(talker_ids=("talker-haines",)),
+            SpeakerResolution(
+                talker_ids=("talker-haines",),
+                canonical_names=("Helen Haines",),
+            ),
         ),
+        bill_name_resolver=StubBillNameResolver(),
     )
     app = FastAPI()
     app.include_router(router, prefix="/api")
@@ -182,6 +209,12 @@ def test_completion_runs_retrieval_and_returns_cited_answer() -> None:
         "abstention_reason": None,
         "clarification_required": False,
         "clarification_question": None,
+        "applied_filters": {
+            "date_from": "2025-02-01",
+            "date_to": "2025-02-28",
+            "speakers": [{"id": "talker-haines", "name": "Helen Haines"}],
+            "bills": [],
+        },
         "citations": [
             {
                 "number": 1,
@@ -215,7 +248,13 @@ def test_completion_maps_openai_connection_errors_to_service_unavailable() -> No
     class UnavailableCompletionService(RagCompletionService):
         """Raise the provider failure surfaced by the OpenAI SDK."""
 
-        async def completion(self, question: str, *, limit: int = 10) -> CompletionRun:
+        async def completion(
+            self,
+            question: str,
+            *,
+            limit: int = 10,
+            context: MetadataFilterContext | None = None,
+        ) -> CompletionRun:
             """Raise a connection error without making a network request."""
             raise APIConnectionError(
                 request=httpx.Request("POST", "https://api.openai.com/v1/chat/completions"),
@@ -227,6 +266,7 @@ def test_completion_maps_openai_connection_errors_to_service_unavailable() -> No
         synthesizer=AnswerSynthesizer(OllamaAnswerGenerator(client=StubOllamaClient())),
         metadata_filter_extractor=StubMetadataFilterExtractor(),
         speaker_name_resolver=StubSpeakerNameResolver(),
+        bill_name_resolver=StubBillNameResolver(),
     )
     app = FastAPI()
     app.include_router(router, prefix="/api")
@@ -253,6 +293,7 @@ def test_completion_returns_clarification_without_retrieval() -> None:
             MetadataFilterExtraction(unsupported_filters=("party",)),
         ),
         speaker_name_resolver=StubSpeakerNameResolver(),
+        bill_name_resolver=StubBillNameResolver(),
     )
     app = FastAPI()
     app.include_router(router, prefix="/api")
@@ -272,11 +313,80 @@ def test_completion_returns_clarification_without_retrieval() -> None:
         "abstention_reason": None,
         "clarification_required": True,
         "clarification_question": (
-            "I can currently narrow Hansard searches by speaker and date, "
+            "I can currently narrow Hansard searches by speaker, date, and bill, "
             "but not by party. Could you rephrase your request?"
         ),
+        "applied_filters": None,
     }
     assert retriever.query is None
+
+
+def test_completion_returns_an_explicit_empty_filter_state() -> None:
+    """Disclose that retrieval searched broadly when no metadata filters were applied."""
+    retriever = StubRetriever()
+    completion_service = RagCompletionService(
+        retriever=retriever,
+        embedding_service=StubEmbeddingService(),
+        synthesizer=AnswerSynthesizer(OllamaAnswerGenerator(client=StubOllamaClient())),
+        metadata_filter_extractor=StubMetadataFilterExtractor(),
+        speaker_name_resolver=StubSpeakerNameResolver(),
+        bill_name_resolver=StubBillNameResolver(),
+    )
+    app = FastAPI()
+    app.include_router(router, prefix="/api")
+    app.dependency_overrides[get_completion_service] = lambda: completion_service
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/completion",
+            json={"question": "What was discussed?"},
+        )
+
+    assert response.status_code == 200
+    assert response.json()["applied_filters"] == {
+        "date_from": None,
+        "date_to": None,
+        "speakers": [],
+        "bills": [],
+    }
+    assert retriever.filters is not None
+    assert retriever.filters.is_empty
+
+
+def test_bill_filter_is_exposed_with_its_canonical_name() -> None:
+    """Return canonical bill labels and retain bill IDs in the applied filter state."""
+    retriever = StubRetriever()
+    bill_resolver = StubBillNameResolver(
+        BillResolution(
+            bill_ids=("r7311",),
+            canonical_names=("Example Bill 2025",),
+        ),
+    )
+    completion_service = RagCompletionService(
+        retriever=retriever,
+        embedding_service=StubEmbeddingService(),
+        synthesizer=AnswerSynthesizer(OllamaAnswerGenerator(client=StubOllamaClient())),
+        metadata_filter_extractor=StubMetadataFilterExtractor(
+            MetadataFilterExtraction(bill_names=("Example Bill",)),
+        ),
+        speaker_name_resolver=StubSpeakerNameResolver(),
+        bill_name_resolver=bill_resolver,
+    )
+    app = FastAPI()
+    app.include_router(router, prefix="/api")
+    app.dependency_overrides[get_completion_service] = lambda: completion_service
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/completion",
+            json={"question": "What did MPs say about the Example Bill?"},
+        )
+
+    assert response.status_code == 200
+    assert retriever.filters == MetadataFilter(bill_ids=("r7311",))
+    assert response.json()["applied_filters"]["bills"] == [
+        {"id": "r7311", "name": "Example Bill 2025"},
+    ]
 
 
 def test_completion_returns_speaker_clarification_without_retrieval() -> None:
@@ -294,6 +404,7 @@ def test_completion_returns_speaker_clarification_without_retrieval() -> None:
                 clarification_question="Which Smith did you mean?",
             ),
         ),
+        bill_name_resolver=StubBillNameResolver(),
     )
     app = FastAPI()
     app.include_router(router, prefix="/api")
@@ -309,3 +420,87 @@ def test_completion_returns_speaker_clarification_without_retrieval() -> None:
     assert response.json()["clarification_required"] is True
     assert response.json()["clarification_question"] == "Which Smith did you mean?"
     assert retriever.query is None
+
+
+def test_completion_rejects_more_than_two_clarification_exchanges() -> None:
+    """Bound stateless clarification context to the agreed two exchanges."""
+    app = FastAPI()
+    app.include_router(router, prefix="/api")
+    app.dependency_overrides[get_completion_service] = lambda: None
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/completion",
+            json={
+                "question": "What did Alex say?",
+                "context": {
+                    "clarification_history": [
+                        {"question": f"Which Alex? {index}", "answer": "Alex Smith"}
+                        for index in range(3)
+                    ],
+                },
+            },
+        )
+
+    assert response.status_code == 422
+
+
+def test_contextual_correction_preserves_original_query_and_returns_filter_state() -> None:
+    """Use follow-up context for filter extraction but keep retrieval on the original query."""
+    retriever = StubRetriever()
+    extractor = StubMetadataFilterExtractor(
+        MetadataFilterExtraction(
+            date_from=date(2025, 2, 1),
+            speaker_names=("Helen Haines",),
+        ),
+    )
+    completion_service = RagCompletionService(
+        retriever=retriever,
+        embedding_service=StubEmbeddingService(),
+        synthesizer=AnswerSynthesizer(OllamaAnswerGenerator(client=StubOllamaClient())),
+        metadata_filter_extractor=extractor,
+        speaker_name_resolver=StubSpeakerNameResolver(
+            SpeakerResolution(
+                talker_ids=("talker-haines",),
+                canonical_names=("Helen Haines",),
+            ),
+        ),
+        bill_name_resolver=StubBillNameResolver(),
+    )
+    app = FastAPI()
+    app.include_router(router, prefix="/api")
+    app.dependency_overrides[get_completion_service] = lambda: completion_service
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/completion",
+            json={
+                "question": "What did Helen Haines say about housing?",
+                "context": {
+                    "applied_filters": {
+                        "date_from": None,
+                        "date_to": None,
+                        "speakers": [
+                            {"id": "talker-haines", "name": "Helen Haines"},
+                        ],
+                        "bills": [],
+                    },
+                    "correction": "Limit it to February 2025.",
+                    "clarification_history": [],
+                },
+            },
+        )
+
+    assert response.status_code == 200
+    assert retriever.query == "What did Helen Haines say about housing?"
+    assert extractor.context is not None
+    assert extractor.context.correction == "Limit it to February 2025."
+    assert extractor.context.applied_filters == AppliedMetadataFilters(
+        speakers=(
+            AppliedFilterValue(id="talker-haines", name="Helen Haines"),
+        ),
+    )
+    assert response.json()["applied_filters"]["date_from"] == "2025-02-01"
+    assert response.json()["applied_filters"]["speakers"] == [
+        {"id": "talker-haines", "name": "Helen Haines"},
+    ]

@@ -12,7 +12,10 @@ from ddd_policy_tracer.completion.filtering.metadata_filter_extractor import (
     AbstractMetadataFilterExtractor,
 )
 from ddd_policy_tracer.completion.filtering.metadata_filters import (
+    AppliedFilterValue,
+    AppliedMetadataFilters,
     MetadataFilter,
+    MetadataFilterContext,
 )
 from ddd_policy_tracer.completion.filtering.resolvers.bill_name_resolver import (
     AbstractBillNameResolver,
@@ -56,11 +59,20 @@ class CompletionRun:
     answer: SynthesizedAnswer | None
     evidence_count: int
     clarification_question: str | None = None
+    applied_filters: AppliedMetadataFilters | None = None
 
     @property
     def clarification_required(self) -> bool:
         """Report whether metadata constraints require user clarification."""
         return self.clarification_question is not None
+
+
+@dataclass(frozen=True)
+class RetrievedCompletion:
+    """Pair ranked evidence with the exact resolved constraints used to find it."""
+
+    evidence: Sequence[RetrievedChunk]
+    applied_filters: AppliedMetadataFilters
 
 
 class RagCompletionService:
@@ -91,20 +103,39 @@ class RagCompletionService:
         limit: int = 10,
     ) -> Sequence[RetrievedChunk]:
         """Return the ranked evidence for a question."""
+        result = await self._retrieve(question, limit=limit)
+        return result.evidence
+
+    async def _retrieve(
+        self,
+        question: str,
+        *,
+        limit: int = 10,
+        context: MetadataFilterContext | None = None,
+    ) -> RetrievedCompletion:
+        """Resolve constraints, retrieve evidence, and retain the applied filter labels."""
         reference_date = datetime.now(_CANBERRA).date()
         # Extract metadata constraints from the question, or raise if clarification is needed.
         logger.info(f"Extracting metadata filters for query '{question}'")
-        extraction = await asyncio.to_thread(
-            self._metadata_filter_extractor.extract,
-            question,
-            reference_date=reference_date,
-        )
+        if context is None:
+            extraction = await asyncio.to_thread(
+                self._metadata_filter_extractor.extract,
+                question,
+                reference_date=reference_date,
+            )
+        else:
+            extraction = await asyncio.to_thread(
+                self._metadata_filter_extractor.extract,
+                question,
+                reference_date=reference_date,
+                context=context,
+            )
         if extraction.clarification_question is not None:
             raise ClarificationRequiredError(extraction.clarification_question)
         if extraction.unsupported_filters:
             unsupported = ", ".join(extraction.unsupported_filters)
             raise UnsupportedFilterError(
-                "I can currently narrow Hansard searches by speaker and date, "
+                "I can currently narrow Hansard searches by speaker, date, and bill, "
                 f"but not by {unsupported}. Could you rephrase your request?",
             )
         # Resolve speaker names to talker IDs for filtering, or raise if clarification is needed.
@@ -135,6 +166,30 @@ class RagCompletionService:
             date_to=extraction.date_to,
             bill_ids=bill_resolution.bill_ids,
         )
+        if len(speaker_resolution.canonical_names) != len(speaker_resolution.talker_ids):
+            raise RuntimeError("Speaker resolver must return a canonical name for each ID.")
+        if len(bill_resolution.canonical_names) != len(bill_resolution.bill_ids):
+            raise RuntimeError("Bill resolver must return a canonical name for each ID.")
+        applied_filters = AppliedMetadataFilters(
+            date_from=extraction.date_from,
+            date_to=extraction.date_to,
+            speakers=tuple(
+                AppliedFilterValue(id=talker_id, name=name)
+                for talker_id, name in zip(
+                    speaker_resolution.talker_ids,
+                    speaker_resolution.canonical_names,
+                    strict=True,
+                )
+            ),
+            bills=tuple(
+                AppliedFilterValue(id=bill_id, name=name)
+                for bill_id, name in zip(
+                    bill_resolution.bill_ids,
+                    bill_resolution.canonical_names,
+                    strict=True,
+                )
+            ),
+        )
         logger.info(f"Metadata filters extracted for query '{question}': {filters}")
         query_embedding = await asyncio.to_thread(
             embed_query,
@@ -152,17 +207,24 @@ class RagCompletionService:
         )
         logger.info(f"Retrieved {len(evidence)} evidence passages")
         logger.debug(f"Evidence passages: {evidence}")
-        return evidence
+        return RetrievedCompletion(evidence=evidence, applied_filters=applied_filters)
 
-    async def completion(self, question: str, *, limit: int = 10) -> CompletionRun:
+    async def completion(
+        self,
+        question: str,
+        *,
+        limit: int = 10,
+        context: MetadataFilterContext | None = None,
+    ) -> CompletionRun:
         """Extract constraints, clarify unresolved intent, and answer from filtered evidence."""
         logger.info(f"Generating completion for query '{question}'")
         try:
-            evidence = await self.retrieve(question, limit=limit)
+            retrieved = await self._retrieve(question, limit=limit, context=context)
         except (ClarificationRequiredError, UnsupportedFilterError) as exc:
             return self._clarification_run(
                 str(exc),
             )
+        evidence = retrieved.evidence
         logger.info(f"Retrieved {len(evidence)} evidence passages for query '{question}'")
         answer = await asyncio.to_thread(
             self._synthesizer.synthesize,
@@ -173,6 +235,7 @@ class RagCompletionService:
         return CompletionRun(
             answer=answer,
             evidence_count=len(evidence),
+            applied_filters=retrieved.applied_filters,
         )
 
     @staticmethod

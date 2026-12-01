@@ -389,6 +389,87 @@ button {
   color: #cbbba9;
 }
 
+.clarification-question,
+.clarification-limit p {
+  margin: 0;
+  color: #e2dce7;
+}
+
+.clarification-question {
+  padding: 11px 13px;
+  border-left: 2px solid var(--accent);
+  background: var(--surface-raised);
+}
+
+.applied-filters {
+  margin-top: 16px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-soft);
+  background: #15111a;
+  font-size: 11px;
+}
+
+.applied-filters-heading {
+  margin-bottom: 5px;
+  color: var(--muted);
+  font-family: Arial, sans-serif;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+}
+
+.applied-filters p {
+  margin: 0;
+  color: #c0b9c5;
+}
+
+.applied-filters ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.applied-filters li {
+  padding: 3px 7px;
+  border: 1px solid #44374f;
+  color: #d7c7e4;
+}
+
+.text-button {
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: #c58cf4;
+  cursor: pointer;
+  font-family: Arial, sans-serif;
+  font-size: 10px;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.text-button:hover:not(:disabled) {
+  color: #e1bcff;
+}
+
+.text-button:disabled {
+  color: #817887;
+  cursor: not-allowed;
+}
+
+.correct-filters-button {
+  margin-top: 7px;
+}
+
+.clarification-limit {
+  padding: 10px 12px;
+  border-left: 2px solid #c6934c;
+  background: #211b18;
+}
+
 .loading-message p {
   display: flex;
   align-items: center;
@@ -426,6 +507,37 @@ button {
   padding: 11px 13px 9px;
   border: 1px solid #554563;
   background: #17121c;
+}
+
+.continuation-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 0 30px 8px;
+  padding: 9px 12px;
+  border: 1px solid #57416b;
+  background: #1c1524;
+  font-size: 11px;
+}
+
+.continuation-banner > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.continuation-banner strong {
+  color: #d7b6f3;
+  font-family: Arial, sans-serif;
+  font-size: 10px;
+}
+
+.continuation-banner span {
+  overflow: hidden;
+  color: #c0b9c5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .composer:focus-within {
@@ -579,6 +691,12 @@ button {
 
   .composer {
     margin: 0 17px;
+  }
+
+  .continuation-banner {
+    align-items: flex-start;
+    flex-direction: column;
+    margin: 0 17px 8px;
   }
 
   .privacy-note {

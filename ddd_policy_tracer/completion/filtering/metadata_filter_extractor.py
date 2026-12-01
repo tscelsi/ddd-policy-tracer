@@ -13,6 +13,7 @@ from openai import OpenAI
 
 from ddd_policy_tracer.completion.filtering.metadata_filters import (
     METADATA_FILTER_SCHEMA,
+    MetadataFilterContext,
     MetadataFilterExtraction,
     MetadataFilterExtractionError,
 )
@@ -33,6 +34,13 @@ or debate category) in `unsupported_filters`; do not silently omit them. Do not
 treat a topic merely mentioned in the question as a metadata constraint. Return
 an empty object of constraints for ordinary content questions. Use null for
 missing dates and clarification_question unless the request itself is unclear.
+
+When follow-up context is supplied, return the complete final constraint set.
+Treat the current applied filters as the baseline: preserve dimensions the user
+does not change, replace a dimension when the user corrects it, and honor
+explicit additions or removals. Use clarification answers to resolve the
+original intent; do not mistake the assistant's clarification wording for a
+user-requested constraint.
 """
 
 
@@ -79,6 +87,7 @@ class AbstractMetadataFilterExtractor(Protocol):
         question: str,
         *,
         reference_date: date,
+        context: MetadataFilterContext | None = None,
     ) -> MetadataFilterExtraction:
         """Return date, speaker, and unsupported constraints in the question."""
         ...
@@ -100,11 +109,17 @@ class OllamaMetadataFilterExtractor(AbstractMetadataFilterExtractor):
             timeout=config.request_timeout_seconds,
         )
 
-    def extract(self, question: str, *, reference_date: date) -> MetadataFilterExtraction:
+    def extract(
+        self,
+        question: str,
+        *,
+        reference_date: date,
+        context: MetadataFilterContext | None = None,
+    ) -> MetadataFilterExtraction:
         """Extract supported and unsupported retrieval constraints from a question."""
         response = self._client.chat(  # type: ignore[call-arg]
             model=self.config.model,
-            messages=_messages(question, reference_date),
+            messages=_messages(question, reference_date, context),
             format=METADATA_FILTER_SCHEMA,
             options={"temperature": self.config.temperature},
             stream=False,
@@ -133,11 +148,17 @@ class OpenAIMetadataFilterExtractor(AbstractMetadataFilterExtractor):
         self.config = config
         self._client = client or OpenAI(timeout=config.request_timeout_seconds)
 
-    def extract(self, question: str, *, reference_date: date) -> MetadataFilterExtraction:
+    def extract(
+        self,
+        question: str,
+        *,
+        reference_date: date,
+        context: MetadataFilterContext | None = None,
+    ) -> MetadataFilterExtraction:
         """Extract supported and unsupported retrieval constraints from a question."""
         response = self._client.chat.completions.create(
             model=self.config.model,
-            messages=_messages(question, reference_date),  # type: ignore[arg-type]
+            messages=_messages(question, reference_date, context),  # type: ignore[arg-type]
             response_format={
                 "type": "json_schema",
                 "json_schema": {
@@ -164,14 +185,58 @@ class OpenAIMetadataFilterExtractor(AbstractMetadataFilterExtractor):
         return MetadataFilterExtraction.model_validate_json(message.content)
 
 
-def _messages(question: str, reference_date: date) -> list[dict[str, str]]:
+def _messages(
+    question: str,
+    reference_date: date,
+    context: MetadataFilterContext | None = None,
+) -> list[dict[str, str]]:
     """Build the provider prompt with the current Canberra date for relative terms."""
+    request: dict[str, Any] = {
+        "current_canberra_date": reference_date.isoformat(),
+        "question": question,
+    }
+    if context is not None:
+        applied_filters = context.applied_filters
+        request["followup_context"] = {
+            "current_applied_filters": (
+                {
+                    "date_from": (
+                        applied_filters.date_from.isoformat()
+                        if applied_filters.date_from is not None
+                        else None
+                    ),
+                    "date_to": (
+                        applied_filters.date_to.isoformat()
+                        if applied_filters.date_to is not None
+                        else None
+                    ),
+                    "speakers": [
+                        {"id": speaker.id, "name": speaker.name}
+                        for speaker in applied_filters.speakers
+                    ],
+                    "bills": [
+                        {"id": bill.id, "name": bill.name}
+                        for bill in applied_filters.bills
+                    ],
+                }
+                if applied_filters is not None
+                else None
+            ),
+            "correction": context.correction,
+            "clarification_history": [
+                {
+                    "assistant_question": exchange.question,
+                    "user_answer": exchange.answer,
+                }
+                for exchange in context.clarification_history
+            ],
+        }
     return [
         {"role": "system", "content": _SYSTEM_PROMPT},
         {
             "role": "user",
             "content": json.dumps(
-                {"current_canberra_date": reference_date.isoformat(), "question": question},
+                request,
                 ensure_ascii=False,
             ),
         },

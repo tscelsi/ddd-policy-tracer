@@ -21,6 +21,7 @@ class SpeakerResolution:
     """Return resolved speaker IDs or a question for an ambiguous name."""
 
     talker_ids: tuple[str, ...] = ()
+    canonical_names: tuple[str, ...] = ()
     clarification_question: str | None = None
 
 
@@ -46,10 +47,10 @@ class MongoTalkerNameResolver(AbstractSpeakerNameResolver):
         if not speaker_names:
             return SpeakerResolution()
         talkers = await self._load_catalog()
-        resolved_ids: list[str] = []
+        resolved: dict[str, str] = {}
         for speaker_name in speaker_names:
             matches = {
-                talker.id
+                talker.id: talker.name
                 for talker in talkers
                 if talker.id is not None and _matches_speaker(speaker_name, talker)
             }
@@ -61,8 +62,11 @@ class MongoTalkerNameResolver(AbstractSpeakerNameResolver):
                         "Could you provide a more specific name?"
                     ),
                 )
-            resolved_ids.extend(matches)
-        return SpeakerResolution(talker_ids=tuple(dict.fromkeys(resolved_ids)))
+            resolved.update(matches)
+        return SpeakerResolution(
+            talker_ids=tuple(resolved),
+            canonical_names=tuple(resolved.values()),
+        )
 
     async def _load_catalog(self) -> tuple[Talker, ...]:
         """Load the catalog once, preserving a single concurrent Mongo request."""

@@ -9,12 +9,46 @@ export interface CompletionCitation {
   chamber: string | null;
 }
 
-export interface CompletionResponse {
+export interface AppliedFilterValue {
+  id: string;
+  name: string;
+}
+
+export interface AppliedFilters {
+  date_from: string | null;
+  date_to: string | null;
+  speakers: AppliedFilterValue[];
+  bills: AppliedFilterValue[];
+}
+
+export interface ClarificationExchange {
+  question: string;
+  answer: string;
+}
+
+export interface CompletionRequestContext {
+  applied_filters: AppliedFilters | null;
+  correction: string | null;
+  clarification_history: ClarificationExchange[];
+}
+
+export const MAX_CLARIFICATION_RESPONSES = 2;
+
+export interface CompletionAnswer {
+  kind: "answer";
   answer: string;
   citations: CompletionCitation[];
   abstained: boolean;
   abstention_reason: string | null;
+  applied_filters: AppliedFilters;
 }
+
+export interface CompletionClarification {
+  kind: "clarification";
+  clarification_question: string;
+}
+
+export type CompletionResponse = CompletionAnswer | CompletionClarification;
 
 export type AnswerPart =
   | { kind: "text"; value: string }
@@ -43,10 +77,33 @@ function isCitation(value: unknown): value is CompletionCitation {
   );
 }
 
+/** Validate a canonical label and stable ID returned for one filter. */
+function isAppliedFilterValue(value: unknown): value is AppliedFilterValue {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.name === "string"
+  );
+}
+
+/** Validate the structured filter values returned for a completed search. */
+function isAppliedFilters(value: unknown): value is AppliedFilters {
+  return (
+    isRecord(value) &&
+    isNullableString(value.date_from) &&
+    isNullableString(value.date_to) &&
+    Array.isArray(value.speakers) &&
+    value.speakers.every(isAppliedFilterValue) &&
+    Array.isArray(value.bills) &&
+    value.bills.every(isAppliedFilterValue)
+  );
+}
+
+/** Convert the HTTP answer/clarification union into a frontend-safe result. */
 export function parseCompletionResponse(value: unknown): CompletionResponse {
   if (
     !isRecord(value) ||
-    typeof value.answer !== "string" ||
+    typeof value.clarification_required !== "boolean" ||
     !Array.isArray(value.citations) ||
     !value.citations.every(isCitation) ||
     typeof value.abstained !== "boolean" ||
@@ -55,12 +112,57 @@ export function parseCompletionResponse(value: unknown): CompletionResponse {
     throw new Error("The completion service returned an invalid response.");
   }
 
+  if (value.clarification_required) {
+    if (
+      value.answer !== null ||
+      value.citations.length !== 0 ||
+      value.abstained ||
+      value.abstention_reason !== null ||
+      typeof value.clarification_question !== "string" ||
+      !value.clarification_question.trim() ||
+      value.applied_filters !== null
+    ) {
+      throw new Error("The completion service returned an invalid response.");
+    }
+
+    return {
+      kind: "clarification",
+      clarification_question: value.clarification_question,
+    };
+  }
+
+  if (
+    typeof value.answer !== "string" ||
+    value.clarification_question !== null ||
+    !isAppliedFilters(value.applied_filters)
+  ) {
+    throw new Error("The completion service returned an invalid response.");
+  }
+
   return {
+    kind: "answer",
     answer: value.answer,
     citations: value.citations,
     abstained: value.abstained,
     abstention_reason: value.abstention_reason,
+    applied_filters: value.applied_filters,
   };
+}
+
+/** Keep the original question separate from stateless continuation context. */
+export function completionRequestBody(
+  question: string,
+  context?: CompletionRequestContext,
+): { question: string; context?: CompletionRequestContext } {
+  if (!context) {
+    return { question };
+  }
+  return { question, context };
+}
+
+/** Allow two clarification prompts before requiring a fresh question. */
+export function canPresentAnotherClarification(currentCount: number): boolean {
+  return currentCount < MAX_CLARIFICATION_RESPONSES;
 }
 
 export function answerBody(answer: string): string {

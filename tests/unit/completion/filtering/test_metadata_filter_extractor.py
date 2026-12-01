@@ -19,6 +19,10 @@ from ddd_policy_tracer.completion.filtering.metadata_filter_extractor import (
     OpenAIMetadataFilterExtractor,
 )
 from ddd_policy_tracer.completion.filtering.metadata_filters import (
+    AppliedFilterValue,
+    AppliedMetadataFilters,
+    ClarificationExchange,
+    MetadataFilterContext,
     MetadataFilterExtraction,
     MetadataFilterExtractionError,
 )
@@ -28,6 +32,7 @@ _FILTER_CONTENT = json.dumps(
         "date_from": "2025-01-01",
         "date_to": "2025-01-31",
         "speaker_names": ["Tanya Plibersek"],
+        "bill_names": [],
         "unsupported_filters": [],
         "clarification_question": None,
     },
@@ -116,6 +121,58 @@ def test_ollama_extractor_uses_schema_and_current_canberra_date() -> None:
     assert json.loads(client.request["messages"][1]["content"]) == {
         "current_canberra_date": "2025-02-15",
         "question": "What did Tanya Plibersek say last month?",
+    }
+
+
+def test_ollama_extractor_sends_compact_followup_context() -> None:
+    """Provide current filters and the active correction without rewriting the question."""
+    client = _OllamaClient(_FILTER_CONTENT)
+    extractor = OllamaMetadataFilterExtractor(
+        MetadataFilterExtractorConfig(model="test-model"),
+        client=client,
+    )
+
+    extractor.extract(
+        "What did Tanya Plibersek say?",
+        reference_date=date(2025, 2, 15),
+        context=MetadataFilterContext(
+            applied_filters=AppliedMetadataFilters(
+                speakers=(
+                    AppliedFilterValue(
+                        id="talker-1",
+                        name="Plibersek, Tanya Joan MP",
+                    ),
+                ),
+            ),
+            correction="Also include the previous month.",
+            clarification_history=(
+                ClarificationExchange(
+                    question="Which month did you mean?",
+                    answer="February 2025.",
+                ),
+            ),
+        ),
+    )
+
+    assert client.request is not None
+    request = json.loads(client.request["messages"][1]["content"])
+    assert request["question"] == "What did Tanya Plibersek say?"
+    assert request["followup_context"] == {
+        "current_applied_filters": {
+            "date_from": None,
+            "date_to": None,
+            "speakers": [
+                {"id": "talker-1", "name": "Plibersek, Tanya Joan MP"},
+            ],
+            "bills": [],
+        },
+        "correction": "Also include the previous month.",
+        "clarification_history": [
+            {
+                "assistant_question": "Which month did you mean?",
+                "user_answer": "February 2025.",
+            },
+        ],
     }
 
 

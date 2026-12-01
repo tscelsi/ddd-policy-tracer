@@ -2,7 +2,9 @@
 
 This document describes the current implementation of `POST /api/completion`,
 from application startup through the HTTP response. The development roadmap is
-in [RAG_SYSTEM_DEVELOPMENT_PLAN.md](./RAG_SYSTEM_DEVELOPMENT_PLAN.md).
+in [RAG_SYSTEM_DEVELOPMENT_PLAN.md](./RAG_SYSTEM_DEVELOPMENT_PLAN.md). The
+frontend clarification and filter-correction workflow is described in
+[COMPLETION_CLARIFICATION_UI.md](./COMPLETION_CLARIFICATION_UI.md).
 
 ## Request sequence
 
@@ -15,7 +17,8 @@ sequenceDiagram
     participant Filter as MetadataFilterExtractor
     participant FilterModel as Ollama or OpenAI
     participant Talkers as MongoTalkerNameResolver
-    participant Mongo as Hansard talker repository
+    participant Bills as MongoBillNameResolver
+    participant Mongo as Hansard metadata repositories
     participant Embed as EmbeddingService
     participant Retriever as SQLiteHybridRetriever
     participant Vec as sqlite-vec
@@ -24,18 +27,23 @@ sequenceDiagram
     participant Generator as Configured AnswerGenerator
     participant Model as Ollama or OpenAI
 
-    Caller->>API: POST /api/completion {question, limit}
+    Caller->>API: POST /api/completion {question, limit?, context?}
     API->>API: Validate request and resolve app-lifetime service
-    API->>Completion: complete(question, limit)
-    Completion->>Filter: extract(question, current Canberra date)
+    API->>Completion: complete(original question, context, limit)
+    Completion->>Filter: extract(original question, active context, current Canberra date)
     Filter->>FilterModel: structured metadata-filter request
-    FilterModel-->>Filter: dates, speaker names, unsupported constraints
+    FilterModel-->>Filter: dates, speaker names, bill names, unsupported constraints
     Filter-->>Completion: MetadataFilterExtraction
-    opt speaker names requested
+    par speaker names requested
         Completion->>Talkers: resolve(speaker names)
         Talkers->>Mongo: load talker catalog on first lookup
         Mongo-->>Talkers: canonical names and stable IDs
         Talkers-->>Completion: IDs or clarification
+    and bill names requested
+        Completion->>Bills: resolve(bill names)
+        Bills->>Mongo: load bill catalog on first lookup
+        Mongo-->>Bills: canonical names and stable IDs
+        Bills-->>Completion: IDs or clarification
     end
     alt unclear, unsupported, or ambiguous filter
         Completion-->>API: clarification_required and question
@@ -60,9 +68,9 @@ sequenceDiagram
     Generator-->>Synth: AnswerDraft
     Synth->>Synth: validate IDs and render inline citations
     Synth-->>Completion: SynthesizedAnswer
-    Completion-->>API: answer, timings, evidence count
+    Completion-->>API: answer, applied filters, timings, evidence count
     API->>API: map to JSON and add Server-Timing header
-    API-->>Caller: answer, citations, abstention state
+    API-->>Caller: answer, citations, abstention state, applied filters
     end
 ```
 
@@ -79,14 +87,14 @@ During FastAPI lifespan startup it:
    `document_chunks` at construction; vector queries read from the same
    database.
 4. Selects matching metadata-extraction and answer-generation adapters using
-   `RAG_ANSWER_GENERATOR`, and constructs the `MongoTalkerNameResolver`. The
-   Mongo talker catalog itself is loaded lazily, only when speaker filtering is
-   requested.
-5. Publishes the completion use case on FastAPI application lifespan state.
+   `RAG_ANSWER_GENERATOR`, and constructs the Mongo speaker and bill resolvers.
+   Their catalogs are loaded lazily when the matching filter is requested.
+5. Constructs lazy speaker and bill resolvers and publishes the completion use
+   case on FastAPI application lifespan state.
    The retriever and Mongo client are closed during shutdown.
 
 The generator setting accepts `ollama` or `openai`; `ollama` is the current
-default. Set `MONGODB_URI` and `HANSARD_MONGO_DATABASE` for speaker resolution;
+default. Set `MONGODB_URI` and `HANSARD_MONGO_DATABASE` for speaker and bill resolution;
 their defaults are `mongodb://localhost:27017` and `hansard`. See
 [README.md](../README.md#question-completion-api) for environment configuration.
 
@@ -96,16 +104,16 @@ their defaults are `mongodb://localhost:27017` and `hansard`. See
 |---|---|
 | [`app.py`](../ddd_policy_tracer/app.py) | Composition root: load environment, create shared resources, choose generator, register routers, and close the retriever. |
 | [`api/completion.py`](../ddd_policy_tracer/api/completion.py) | HTTP adapter: validate request fields, resolve the use case, map expected provider/input failures, serialize the response, and report timings. |
-| [`answering/completion_service.py`](../ddd_policy_tracer/answering/completion_service.py) | Use-case orchestration: extract and resolve filters before query embedding, then time retrieval and synthesis. |
-| [`answering/metadata_filter_extractor.py`](../ddd_policy_tracer/answering/metadata_filter_extractor.py) | Ollama and OpenAI structured-output adapters for filter extraction. |
-| [`retrieval/metadata_filters.py`](../ddd_policy_tracer/retrieval/metadata_filters.py) | Typed date/speaker filter contract, extraction output validation, and Canberra-to-UTC range conversion. |
-| [`retrieval/speaker_resolution.py`](../ddd_policy_tracer/retrieval/speaker_resolution.py) | Lazily cache the Hansard talker catalog and resolve unambiguous names to stable IDs. |
-| [`retrieval/service_layer.py`](../ddd_policy_tracer/retrieval/service_layer.py) | Validate and embed the question, then return ranked evidence records with citation provenance intact. |
-| [`retrieval/sqlite_retrieval.py`](../ddd_policy_tracer/retrieval/sqlite_retrieval.py) | Apply speaker/date constraints before sqlite-vec and FTS5 candidate limits, then fuse rankings. |
-| [`answering/service_layer.py`](../ddd_policy_tracer/answering/service_layer.py) | Generator port and answer domain types; `AnswerSynthesizer` validates chunk references, handles abstention, and renders citations from evidence. |
-| [`answering/ollama_generator.py`](../ddd_policy_tracer/answering/ollama_generator.py) | Local Ollama adapter for structured claims and abstention. |
-| [`answering/openai_generator.py`](../ddd_policy_tracer/answering/openai_generator.py) | OpenAI adapter for the same structured answer-generation contract. |
-| [`answering/structured_output.py`](../ddd_policy_tracer/answering/structured_output.py) | Shared model instructions, structured-output schema, and response validation for both adapters. |
+| [`completion/service_layer.py`](../ddd_policy_tracer/completion/service_layer.py) | Use-case orchestration: interpret active context, resolve filters, retrieve evidence, and synthesize the original question. |
+| [`completion/filtering/metadata_filter_extractor.py`](../ddd_policy_tracer/completion/filtering/metadata_filter_extractor.py) | Ollama and OpenAI structured-output adapters for date, speaker, bill, and follow-up filter interpretation. |
+| [`completion/filtering/metadata_filters.py`](../ddd_policy_tracer/completion/filtering/metadata_filters.py) | Typed retrieval constraints, resolved display labels, follow-up context, and extraction-output validation. |
+| [`completion/filtering/resolvers/speaker_name_resolver.py`](../ddd_policy_tracer/completion/filtering/resolvers/speaker_name_resolver.py) | Lazily cache the Hansard talker catalog and resolve names to stable IDs and canonical labels. |
+| [`completion/filtering/resolvers/bill_name_resolver.py`](../ddd_policy_tracer/completion/filtering/resolvers/bill_name_resolver.py) | Lazily cache the Hansard bill catalog and resolve names to stable IDs and canonical labels. |
+| [`completion/retrieval/service_layer.py`](../ddd_policy_tracer/completion/retrieval/service_layer.py) | Embed the original question and return ranked evidence records with citation provenance. |
+| [`completion/retrieval/sqlite_retrieval.py`](../ddd_policy_tracer/completion/retrieval/sqlite_retrieval.py) | Apply speaker/date/bill constraints to vector and FTS5 candidates before ranking limits, then fuse rankings. |
+| [`completion/synthesis/answer_synthesizer.py`](../ddd_policy_tracer/completion/synthesis/answer_synthesizer.py) | Validate chunk references, handle abstention, and render citations from evidence. |
+| [`completion/synthesis/generators/ollama_generator.py`](../ddd_policy_tracer/completion/synthesis/generators/ollama_generator.py) | Local Ollama adapter for structured claims and abstention. |
+| [`completion/synthesis/generators/openai_generator.py`](../ddd_policy_tracer/completion/synthesis/generators/openai_generator.py) | OpenAI adapter for the same structured answer-generation contract. |
 
 ## Data contracts through the request
 
@@ -115,6 +123,9 @@ their defaults are `mongodb://localhost:27017` and `hansard`. See
 
 - `question`: trimmed non-empty text, at most 4,000 characters.
 - `limit`: number of final evidence chunks, from 1 to 50; defaults to 10.
+- `context` (optional): current applied filters, the latest correction, and up
+  to two answered clarification exchanges. Context is supplied by the frontend;
+  the API does not persist conversations.
 
 ### Retrieved evidence
 
@@ -129,19 +140,21 @@ candidate limit defaults to `max(30, limit * 3)`, then reciprocal-rank fusion
 produces the requested final `limit`.
 
 Every completion runs one structured filter-extraction request through the
-configured Ollama or OpenAI provider. V1 supports speaker and date/date-range
-filters. Multiple speakers are ORed; date and speaker dimensions are ANDed.
-Dates use inclusive Australia/Canberra calendar days, converted to UTC bounds
-for storage comparisons. Relative periods are resolved against the current
-Canberra date. The original question remains unchanged for embedding, lexical
-retrieval, and answer generation.
+configured Ollama or OpenAI provider. V1 supports speaker, bill, and date-range
+filters. Multiple speakers or bills are ORed; identity and date dimensions are
+ANDed. Dates use inclusive Australia/Canberra calendar days, converted to UTC
+bounds for storage comparisons. Relative periods are resolved against the
+current Canberra date. For a correction, unchanged dimensions are preserved
+while explicitly changed dimensions are revised. The original question remains
+unchanged for embedding, lexical retrieval, and answer generation.
 
 Speaker names are matched against canonical, first-and-last, or unique
 last-name forms. An unknown or ambiguous speaker, an explicitly requested
 unsupported metadata constraint, or unclear filter intent returns a
 clarification response before embedding or retrieval. Empty filtered results
 remain empty and follow the normal answer abstention path; retrieval never
-retries without the requested constraints.
+retries without the requested constraints. Bill constraints are applied to
+vector and lexical candidates before their candidate limits.
 
 ### Generated draft and citations
 
@@ -173,6 +186,10 @@ retrieved; semantic support still requires answer evaluation.
 - `abstained` and `abstention_reason`.
 - `clarification_required` and `clarification_question` when metadata intent
   cannot safely be applied.
+- `applied_filters`: resolved dates and canonical speaker/bill labels for every
+  completed answer, including abstentions. It is `null` on clarification
+  responses; empty date bounds and identity lists mean no metadata filters
+  were applied.
 
 Expected input errors return HTTP 400. Invalid structured filter output returns
 HTTP 502; provider or Mongo connection/API failures return HTTP 503. Unexpected

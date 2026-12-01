@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from datetime import date
 from time import perf_counter
 from typing import Annotated
 
@@ -10,22 +11,122 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from ollama import ResponseError
 from openai import APIError as OpenAIError
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pymongo.errors import PyMongoError
 
-from ddd_policy_tracer.completion.filtering.metadata_filters import MetadataFilterExtractionError
+from ddd_policy_tracer.completion.filtering.metadata_filters import (
+    AppliedFilterValue,
+    AppliedMetadataFilters,
+    ClarificationExchange,
+    MetadataFilterContext,
+    MetadataFilterExtractionError,
+)
 from ddd_policy_tracer.completion.service_layer import CompletionRun, RagCompletionService
 
 logger = logging.getLogger(__name__)
 
 
+class ClarificationExchangeRequest(BaseModel):
+    """Represent one answered clarification in the active search context."""
+
+    question: str = Field(min_length=1, max_length=4000)
+    answer: str = Field(min_length=1, max_length=4000)
+
+
+class AppliedFilterValueResponse(BaseModel):
+    """Expose a resolved identity and its canonical human-readable label."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    id: str = Field(min_length=1, max_length=256)
+    name: str = Field(min_length=1, max_length=1000)
+
+
+class AppliedFiltersResponse(BaseModel):
+    """Expose the exact date, speaker, and bill constraints used for retrieval."""
+
+    date_from: date | None
+    date_to: date | None
+    speakers: list[AppliedFilterValueResponse]
+    bills: list[AppliedFilterValueResponse]
+
+    @classmethod
+    def from_applied_filters(cls, filters: AppliedMetadataFilters) -> AppliedFiltersResponse:
+        """Convert domain filter identities into the public response contract."""
+        return cls(
+            date_from=filters.date_from,
+            date_to=filters.date_to,
+            speakers=[
+                AppliedFilterValueResponse(id=speaker.id, name=speaker.name)
+                for speaker in filters.speakers
+            ],
+            bills=[
+                AppliedFilterValueResponse(id=bill.id, name=bill.name)
+                for bill in filters.bills
+            ],
+        )
+
+    def to_domain(self) -> AppliedMetadataFilters:
+        """Convert the public filter state into the domain continuation contract."""
+        return AppliedMetadataFilters(
+            date_from=self.date_from,
+            date_to=self.date_to,
+            speakers=tuple(
+                AppliedFilterValue(id=speaker.id, name=speaker.name)
+                for speaker in self.speakers
+            ),
+            bills=tuple(
+                AppliedFilterValue(id=bill.id, name=bill.name)
+                for bill in self.bills
+            ),
+        )
+
+
+class CompletionContextRequest(BaseModel):
+    """Carry applied filter state and only the active clarification/correction exchange."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    applied_filters: AppliedFiltersResponse | None = None
+    correction: str | None = Field(default=None, min_length=1, max_length=4000)
+    clarification_history: list[ClarificationExchangeRequest] = Field(
+        default_factory=list,
+        max_length=2,
+    )
+
+    @model_validator(mode="after")
+    def validate_context(self) -> CompletionContextRequest:
+        """Reject empty continuation payloads that cannot clarify or revise a search."""
+        if self.correction is None and not self.clarification_history:
+            raise ValueError("context must include a correction or clarification history")
+        if self.correction is not None and self.applied_filters is None:
+            raise ValueError("filter corrections must include the previously applied filters")
+        return self
+
+    def to_domain(self) -> MetadataFilterContext:
+        """Convert the validated continuation into the completion use-case context."""
+        return MetadataFilterContext(
+            applied_filters=(
+                self.applied_filters.to_domain()
+                if self.applied_filters is not None
+                else None
+            ),
+            correction=self.correction,
+            clarification_history=tuple(
+                ClarificationExchange(question=turn.question, answer=turn.answer)
+                for turn in self.clarification_history
+            ),
+        )
+
+
 class CompletionRequest(BaseModel):
-    """Represent a question and retrieval limit submitted for completion."""
+    """Represent a question, optional contextual continuation, and retrieval limit."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
 
     question: str = Field(min_length=1, max_length=4000)
     limit: int = Field(default=10, ge=1, le=50)
+    context: CompletionContextRequest | None = None
 
 
 class CitationResponse(BaseModel):
@@ -50,6 +151,7 @@ class CompletionResponse(BaseModel):
     abstention_reason: str | None
     clarification_required: bool = False
     clarification_question: str | None = None
+    applied_filters: AppliedFiltersResponse | None = None
 
     @classmethod
     def from_run(cls, run: CompletionRun) -> CompletionResponse:
@@ -64,7 +166,10 @@ class CompletionResponse(BaseModel):
                 abstention_reason=None,
                 clarification_required=True,
                 clarification_question=run.clarification_question,
+                applied_filters=None,
             )
+        if run.applied_filters is None:
+            raise ValueError("Completed run must include the filters used for retrieval")
         answer = run.answer
         return cls(
             answer=answer.text,
@@ -85,6 +190,7 @@ class CompletionResponse(BaseModel):
             abstention_reason=answer.abstention_reason,
             clarification_required=False,
             clarification_question=None,
+            applied_filters=AppliedFiltersResponse.from_applied_filters(run.applied_filters),
         )
 
 
@@ -111,7 +217,11 @@ async def create_completion(
     """Retrieve speech evidence and return an answer with source-backed citations."""
     request_started = perf_counter()
     try:
-        run = await completion_service.completion(payload.question, limit=payload.limit)
+        run = await completion_service.completion(
+            payload.question,
+            limit=payload.limit,
+            context=payload.context.to_domain() if payload.context is not None else None,
+        )
     except MetadataFilterExtractionError as exc:
         logger.exception("Metadata filter extraction returned an invalid response")
         raise HTTPException(

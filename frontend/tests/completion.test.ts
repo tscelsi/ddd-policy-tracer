@@ -3,6 +3,8 @@ import { describe, it } from "node:test";
 import {
   answerBody,
   answerParts,
+  canPresentAnotherClarification,
+  completionRequestBody,
   completionErrorMessage,
   parseCompletionResponse,
 } from "../lib/completion";
@@ -17,8 +19,20 @@ const citation = {
   house: "House of Representatives",
   chamber: "Main",
 };
+const appliedFilters = {
+  date_from: "2025-02-01",
+  date_to: "2025-02-28",
+  speakers: [{ id: "talker-1", name: "Alex Example" }],
+  bills: [],
+};
 
 describe("completion response", () => {
+  it("allows two clarification responses and blocks a third", () => {
+    assert.equal(canPresentAnotherClarification(0), true);
+    assert.equal(canPresentAnotherClarification(1), true);
+    assert.equal(canPresentAnotherClarification(2), false);
+  });
+
   it("accepts the API response shape with nullable metadata", () => {
     assert.deepEqual(
       parseCompletionResponse({
@@ -26,12 +40,35 @@ describe("completion response", () => {
         citations: [{ ...citation, speaker: null }],
         abstained: false,
         abstention_reason: null,
+        clarification_required: false,
+        clarification_question: null,
+        applied_filters: appliedFilters,
       }),
       {
+        kind: "answer",
         answer: "A supported answer. [1]\n\nSources:\n[1] Alex Example",
         citations: [{ ...citation, speaker: null }],
         abstained: false,
         abstention_reason: null,
+        applied_filters: appliedFilters,
+      },
+    );
+  });
+
+  it("parses a clarification response without pretending retrieval was applied", () => {
+    assert.deepEqual(
+      parseCompletionResponse({
+        answer: null,
+        citations: [],
+        abstained: false,
+        abstention_reason: null,
+        clarification_required: true,
+        clarification_question: "Which Alex did you mean?",
+        applied_filters: null,
+      }),
+      {
+        kind: "clarification",
+        clarification_question: "Which Alex did you mean?",
       },
     );
   });
@@ -40,10 +77,29 @@ describe("completion response", () => {
     assert.throws(
       () =>
         parseCompletionResponse({
-        answer: "An answer",
-        citations: [{ ...citation, number: "1" }],
-        abstained: false,
-        abstention_reason: null,
+          answer: "An answer",
+          citations: [{ ...citation, number: "1" }],
+          abstained: false,
+          abstention_reason: null,
+          clarification_required: false,
+          clarification_question: null,
+          applied_filters: appliedFilters,
+        }),
+      /invalid response/,
+    );
+  });
+
+  it("rejects final answers without a structured applied-filter state", () => {
+    assert.throws(
+      () =>
+        parseCompletionResponse({
+          answer: "An answer",
+          citations: [],
+          abstained: false,
+          abstention_reason: null,
+          clarification_required: false,
+          clarification_question: null,
+          applied_filters: null,
         }),
       /invalid response/,
     );
@@ -76,6 +132,27 @@ describe("completion response", () => {
         422,
       ),
       "Field required Too long",
+    );
+  });
+
+  it("sends continuation context separately from the original question", () => {
+    const context = {
+      applied_filters: appliedFilters,
+      correction: "Use March instead.",
+      clarification_history: [
+        {
+          question: "Which month?",
+          answer: "February.",
+        },
+      ],
+    };
+
+    assert.deepEqual(
+      completionRequestBody("What did Alex say?", context),
+      {
+        question: "What did Alex say?",
+        context,
+      },
     );
   });
 });

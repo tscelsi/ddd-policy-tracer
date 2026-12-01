@@ -44,6 +44,7 @@ class BillResolution:
     """Return resolved bill IDs or a question for an ambiguous bill name."""
 
     bill_ids: tuple[str, ...] = ()
+    canonical_names: tuple[str, ...] = ()
     clarification_question: str | None = None
 
 
@@ -69,9 +70,11 @@ class MongoBillNameResolver(AbstractBillNameResolver):
         if not bill_names:
             return BillResolution()
         bills = await self._load_catalog()
-        resolved_ids: list[str] = []
+        resolved: dict[str, str] = {}
         for bill_name in bill_names:
-            matches = {bill.id for bill in bills if _matches_bill(bill_name, bill)}
+            matches = {
+                bill.id: bill.name for bill in bills if _matches_bill(bill_name, bill)
+            }
             if len(matches) != 1:
                 reason = "I couldn't find" if not matches else "I found multiple matches for"
                 return BillResolution(
@@ -81,8 +84,11 @@ class MongoBillNameResolver(AbstractBillNameResolver):
                         "full name or a unique ID."
                     ),
                 )
-            resolved_ids.extend(matches)
-        return BillResolution(bill_ids=tuple(dict.fromkeys(resolved_ids)))
+            resolved.update(matches)
+        return BillResolution(
+            bill_ids=tuple(resolved),
+            canonical_names=tuple(resolved.values()),
+        )
 
     async def _load_catalog(self) -> tuple[Bill, ...]:
         """Load the bill catalog once, preserving a single concurrent repository read."""

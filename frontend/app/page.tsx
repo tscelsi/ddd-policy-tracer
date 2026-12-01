@@ -2,20 +2,45 @@
 
 import { FormEvent, KeyboardEvent, useState } from "react";
 import {
+  AppliedFilters,
   answerBody,
   answerParts,
+  canPresentAnotherClarification,
+  ClarificationExchange,
   CompletionCitation,
   CompletionResponse,
+  completionRequestBody,
   completionErrorMessage,
   parseCompletionResponse,
 } from "@/lib/completion";
 
+interface SearchThread {
+  id: string;
+  originalQuestion: string;
+  appliedFilters: AppliedFilters | null;
+  clarificationHistory: ClarificationExchange[];
+  clarificationCount: number;
+  pendingClarification: string | null;
+  correction: string | null;
+}
+
+type ContinuationMode =
+  | { threadId: string; kind: "clarification" }
+  | { threadId: string; kind: "filter_correction" };
+
 type Message =
-  | { id: string; role: "user"; text: string }
+  | { id: string; role: "user"; text: string; threadId: string }
   | {
       id: string;
       role: "assistant";
       result: CompletionResponse;
+      threadId: string;
+    }
+  | {
+      id: string;
+      role: "assistant";
+      notice: string;
+      threadId: string;
     };
 
 const suggestedQuestions = [
@@ -32,15 +57,71 @@ function citationLabel(citation: CompletionCitation): string {
 
 export default function Home() {
   const [messages, setMessages] = useState<Message[]>([]);
+  const [threads, setThreads] = useState<Record<string, SearchThread>>({});
+  const [continuation, setContinuation] = useState<ContinuationMode | null>(null);
   const [question, setQuestion] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [openCitation, setOpenCitation] = useState<string | null>(null);
 
+  const activeThread = continuation ? threads[continuation.threadId] : undefined;
+
+  /** Submit a fresh question or a contextual clarification/filter correction. */
   async function submitQuestion(rawQuestion: string) {
     const submittedQuestion = rawQuestion.trim();
     if (!submittedQuestion || isLoading) {
       return;
+    }
+
+    setError(null);
+    let thread: SearchThread;
+    let requestContext:
+      | {
+          applied_filters: AppliedFilters | null;
+          correction: string | null;
+          clarification_history: ClarificationExchange[];
+        }
+      | undefined;
+    let nextClarificationHistory: ClarificationExchange[] = [];
+
+    if (continuation && activeThread) {
+      thread = activeThread;
+      if (continuation.kind === "clarification") {
+        if (!thread.pendingClarification) {
+          setError("That clarification is no longer active. Start a new question.");
+          return;
+        }
+        nextClarificationHistory = [
+          ...thread.clarificationHistory,
+          {
+            question: thread.pendingClarification,
+            answer: submittedQuestion,
+          },
+        ];
+        requestContext = {
+          applied_filters: thread.appliedFilters,
+          correction: thread.correction,
+          clarification_history: nextClarificationHistory,
+        };
+      } else {
+        requestContext = {
+          applied_filters: thread.appliedFilters,
+          correction: submittedQuestion,
+          clarification_history: [],
+        };
+        thread = { ...thread, correction: submittedQuestion };
+      }
+    } else {
+      thread = {
+        id: crypto.randomUUID(),
+        originalQuestion: submittedQuestion,
+        appliedFilters: null,
+        clarificationHistory: [],
+        clarificationCount: 0,
+        pendingClarification: null,
+        correction: null,
+      };
+      setThreads((current) => ({ ...current, [thread.id]: thread }));
     }
 
     setMessages((current) => [
@@ -49,17 +130,18 @@ export default function Home() {
         id: crypto.randomUUID(),
         role: "user",
         text: submittedQuestion,
+        threadId: thread.id,
       },
     ]);
-    setQuestion("");
-    setError(null);
     setIsLoading(true);
 
     try {
       const response = await fetch("/api/completion", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ question: submittedQuestion }),
+        body: JSON.stringify(
+          completionRequestBody(thread.originalQuestion, requestContext),
+        ),
       });
 
       let payload: unknown;
@@ -74,14 +156,78 @@ export default function Home() {
       }
 
       const result = parseCompletionResponse(payload);
-      setMessages((current) => [
-        ...current,
-        {
-          id: crypto.randomUUID(),
-          role: "assistant",
-          result,
-        },
-      ]);
+      if (result.kind === "clarification") {
+        const clarificationCount = thread.clarificationCount + 1;
+        if (!canPresentAnotherClarification(thread.clarificationCount)) {
+          setMessages((current) => [
+            ...current,
+            {
+              id: crypto.randomUUID(),
+              role: "assistant",
+              threadId: thread.id,
+              notice:
+                "I still need more information. Please rephrase this as a new, self-contained question.",
+            },
+          ]);
+          setThreads((current) => ({
+            ...current,
+            [thread.id]: {
+              ...thread,
+              clarificationHistory: [],
+              clarificationCount,
+              correction: null,
+              pendingClarification: null,
+            },
+          }));
+          setContinuation(null);
+        } else {
+          setMessages((current) => [
+            ...current,
+            {
+              id: crypto.randomUUID(),
+              role: "assistant",
+              result,
+              threadId: thread.id,
+            },
+          ]);
+          setThreads((current) => ({
+            ...current,
+            [thread.id]: {
+              ...thread,
+              clarificationHistory:
+                continuation?.kind === "clarification"
+                  ? nextClarificationHistory
+                  : [],
+              clarificationCount,
+              pendingClarification: result.clarification_question,
+              correction: thread.correction,
+            },
+          }));
+          setContinuation({ threadId: thread.id, kind: "clarification" });
+        }
+      } else {
+        setMessages((current) => [
+          ...current,
+          {
+            id: crypto.randomUUID(),
+            role: "assistant",
+            result,
+            threadId: thread.id,
+          },
+        ]);
+        setThreads((current) => ({
+          ...current,
+          [thread.id]: {
+            ...thread,
+            appliedFilters: result.applied_filters,
+            clarificationHistory: [],
+            pendingClarification: null,
+            correction: null,
+          },
+        }));
+        setContinuation(null);
+      }
+      setQuestion("");
     } catch (requestError) {
       setError(
         requestError instanceof Error
@@ -93,16 +239,49 @@ export default function Home() {
     }
   }
 
+  /** Submit the current composer contents without reloading the page. */
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void submitQuestion(question);
   }
 
+  /** Send on Enter while preserving Shift+Enter for multi-line questions. */
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
       void submitQuestion(question);
     }
+  }
+
+  /** Open a correction using the filters attached to the selected answer. */
+  function startFilterCorrection(
+    threadId: string,
+    appliedFilters: AppliedFilters,
+  ) {
+    const thread = threads[threadId];
+    if (!thread || isLoading || thread.clarificationCount > 2) {
+      return;
+    }
+    setThreads((current) => ({
+      ...current,
+      [threadId]: {
+        ...thread,
+        appliedFilters,
+        clarificationHistory: [],
+        correction: null,
+        pendingClarification: null,
+      },
+    }));
+    setQuestion("");
+    setError(null);
+    setContinuation({ threadId, kind: "filter_correction" });
+  }
+
+  /** Exit a contextual exchange and prepare an independent question. */
+  function startFreshQuestion() {
+    setQuestion("");
+    setError(null);
+    setContinuation(null);
   }
 
   return (
@@ -129,7 +308,7 @@ export default function Home() {
               Explore what was said and which bills were discussed.
             </p>
           </div>
-          <span className="session-note">Each question is a fresh search</span>
+          <span className="session-note">New questions start fresh</span>
         </div>
 
         <div className="conversation" aria-live="polite">
@@ -165,11 +344,23 @@ export default function Home() {
                     <div className="message-label">YOU</div>
                     <p>{message.text}</p>
                   </article>
+                ) : "notice" in message ? (
+                  <article
+                    className="message message-assistant clarification-limit"
+                    key={message.id}
+                  >
+                    <div className="message-label">PARLIAMENTARY RECORD</div>
+                    <p>{message.notice}</p>
+                  </article>
                 ) : (
                   <AssistantMessage
                     key={message.id}
                     messageId={message.id}
                     result={message.result}
+                    thread={threads[message.threadId]}
+                    onCorrectFilters={(filters) =>
+                      startFilterCorrection(message.threadId, filters)
+                    }
                     openCitation={openCitation}
                     onToggleCitation={(citationKey) =>
                       setOpenCitation((current) =>
@@ -184,7 +375,7 @@ export default function Home() {
                   <div className="message-label">PARLIAMENTARY RECORD</div>
                   <p>
                     <span className="loading-dot" aria-hidden="true" />
-                    Searching speeches and preparing an answer…
+                    Checking filters, searching speeches, and preparing an answer…
                   </p>
                 </div>
               )}
@@ -199,6 +390,26 @@ export default function Home() {
           )}
         </div>
 
+        {continuation && activeThread && (
+          <div className="continuation-banner" role="status">
+            <div>
+              <strong>
+                {continuation.kind === "clarification"
+                  ? "Answering a clarification"
+                  : "Correcting search filters"}
+              </strong>
+              <span>{activeThread.originalQuestion}</span>
+            </div>
+            <button
+              className="text-button"
+              disabled={isLoading}
+              onClick={startFreshQuestion}
+              type="button"
+            >
+              Start a new question
+            </button>
+          </div>
+        )}
         <form className="composer" onSubmit={handleSubmit}>
           <label className="visually-hidden" htmlFor="question">
             Ask a question
@@ -208,18 +419,34 @@ export default function Home() {
             name="question"
             onChange={(event) => setQuestion(event.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Ask about a speech, member, or bill…"
+            placeholder={
+              continuation?.kind === "clarification"
+                ? "Answer the clarification…"
+                : continuation?.kind === "filter_correction"
+                  ? "Describe the filter correction…"
+                  : "Ask about a speech, member, or bill…"
+            }
             rows={2}
             value={question}
           />
           <div className="composer-footer">
-            <span>Enter to send · Shift + Enter for a new line</span>
+            <span>
+              {continuation
+                ? "Enter to send · Shift + Enter for a new line"
+                : "Each new question is a fresh search · Shift + Enter for a new line"}
+            </span>
             <button
               className="send-button"
               disabled={!question.trim() || isLoading}
               type="submit"
             >
-              {isLoading ? "Searching…" : "Ask"}
+              {isLoading
+                ? "Searching…"
+                : continuation?.kind === "clarification"
+                  ? "Reply"
+                  : continuation?.kind === "filter_correction"
+                    ? "Rerun search"
+                    : "Ask"}
               <span aria-hidden="true">↗</span>
             </button>
           </div>
@@ -233,20 +460,41 @@ export default function Home() {
   );
 }
 
+/** Render an answer, clarification, and the result's provenance controls. */
 function AssistantMessage({
   messageId,
   result,
+  thread,
+  onCorrectFilters,
   openCitation,
   onToggleCitation,
 }: {
   messageId: string;
   result: CompletionResponse;
+  thread: SearchThread | undefined;
+  onCorrectFilters: (filters: AppliedFilters) => void;
   openCitation: string | null;
   onToggleCitation: (citationKey: string) => void;
 }) {
+  if (result.kind === "clarification") {
+    return (
+      <article className="message message-assistant">
+        <div className="message-label">CLARIFICATION NEEDED</div>
+        <p className="clarification-question">{result.clarification_question}</p>
+      </article>
+    );
+  }
+
   const content = answerBody(result.answer);
   const citations = result.citations;
   const parts = answerParts(content, citations);
+  const filterLabels = [
+    result.applied_filters.date_from || result.applied_filters.date_to
+      ? `Date: ${result.applied_filters.date_from ?? "any"} to ${result.applied_filters.date_to ?? "any"}`
+      : null,
+    ...result.applied_filters.speakers.map((speaker) => `Speaker: ${speaker.name}`),
+    ...result.applied_filters.bills.map((bill) => `Bill: ${bill.name}`),
+  ].filter((label): label is string => label !== null);
 
   return (
     <article className="message message-assistant">
@@ -276,6 +524,29 @@ function AssistantMessage({
           ),
         )}
       </div>
+
+      <section className="applied-filters" aria-label="Applied search filters">
+        <div className="applied-filters-heading">SEARCH FILTERS</div>
+        {filterLabels.length === 0 ? (
+          <p>No metadata filters applied.</p>
+        ) : (
+          <ul>
+            {filterLabels.map((label) => (
+              <li key={label}>{label}</li>
+            ))}
+          </ul>
+        )}
+        {thread && (
+          <button
+            className="text-button correct-filters-button"
+            disabled={thread.clarificationCount > 2}
+            onClick={() => onCorrectFilters(result.applied_filters)}
+            type="button"
+          >
+            Correct filters
+          </button>
+        )}
+      </section>
 
       {citations.length > 0 && (
         <section className="sources" aria-label="Sources">

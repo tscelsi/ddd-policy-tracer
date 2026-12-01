@@ -30,15 +30,25 @@
   - Hansard analysis groups parsed `SpeechPart` records by `speech_id`, chunks speech text, and retains speech and proceedings provenance.
 
 ### Retrieval (new, minimal v1)
-- Responsibility: Ingest `SourceDocument` and `DocumentChunk` records into a graph database and answer similarity queries using chunk embedding vectors.
+- Responsibility: Search indexed Hansard chunks and apply resolved speaker, bill, and date constraints before vector and lexical candidate ranking.
 - Owns language: Graph Store, Chunk Embedding, Retrieval Query, Similarity Score, SourceDocument node, DocumentChunk node, Retrieval Evaluation Case, Gold Evidence Chunk IDs.
 - Does not own: extraction, canonicalization, or policy judgment beyond ranking matched chunks.
 - Integrations:
   - Upstream from Document Acquisition and Analysis chunk persistence.
-  - Persistence adapter: FalkorDB graph instance for node/edge storage.
-  - Retrieval operations: cosine-similarity ranking over `chunk.embeddings`.
+  - Persistence adapter: SQLite chunk index with sqlite-vec embeddings and FTS5 lexical search.
+  - Retrieval operations: cosine-similarity ranking and BM25 ranking over eligible chunks, followed by reciprocal-rank fusion.
   - Operator workflow: select persisted chunks in the local terminal viewer, review grounded query variants, and explicitly approve cases in the shared JSON fixture.
   - Evaluation: only approved answerable cases count; every gold chunk ID must rank in the top ten. Approved unanswerable cases are reported separately without a pass threshold.
+
+### Question Completion
+- Responsibility: Interpret a research question and its clarification/correction exchange, resolve metadata constraints, orchestrate evidence retrieval and grounded answer synthesis, and report which constraints were applied.
+- Owns language: Clarification Exchange, Applied Metadata Filters, Filter Correction, Completion Answer, Fresh Question.
+- Does not own: parliamentary source ingestion, persistent user conversations, or changes to the indexed corpus.
+- Integrations:
+  - Metadata extraction and speaker/bill identity resolution.
+  - Retrieval through the Retrieval context.
+  - Answer synthesis using only the original research question and retrieved evidence.
+  - Frontend chat experience, which retains the visible transcript in memory and submits only the active search context.
 
 ## Context map (draft)
 
@@ -51,8 +61,9 @@
 - Analysis -> Chunk Persistence Adapter: persist `DocumentChunk` records for each document version.
 - Analysis -> Extraction Persistence Adapter: persist `ClaimCandidate` and `EntityMention` records.
 - Analysis -> Future Graph Context: emit graph-ready assertions and provenance metadata.
-- Retrieval -> FalkorDB Graph Store: persist `SourceDocument` and `DocumentChunk` nodes with `HAS_CHUNK` relationships and chunk embedding properties.
-- Retrieval -> Similarity Query Service: rank stored `DocumentChunk` nodes by cosine similarity against a query embedding.
+- Retrieval -> SQLite Chunk Index: read persisted chunks and embeddings for vector and lexical candidate ranking.
+- Question Completion -> Retrieval: apply resolved speaker, bill, and date constraints before vector and lexical candidate limits.
+- Question Completion -> Frontend: return either a clarification request or a completion answer with the exact applied metadata filters.
 
 ## Aggregate candidates
 

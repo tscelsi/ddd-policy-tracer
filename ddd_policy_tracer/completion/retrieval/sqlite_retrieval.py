@@ -20,6 +20,85 @@ from ddd_policy_tracer.utils.time_helpers import utc_published_at_bounds
 
 _RRF_K = 60
 _FTS_TOKEN = re.compile(r"\w+", flags=re.UNICODE)
+_VECTOR_QUERY_WITH_BILL_FILTER = """
+    SELECT chunks.chunk_id,
+           chunks.source_id,
+           chunks.source_document_id,
+           chunks.chunk_index,
+           chunks.start_char,
+           chunks.end_char,
+           chunks.chunk_text,
+           chunks.topics,
+           chunks.metadata,
+           chunks.published_at,
+           chunks.speaker_name,
+           chunks.talker_id,
+           chunks.party,
+           chunks.electorate,
+           chunks.house,
+           chunks.chamber,
+           chunks.bill_ids,
+           chunks.debate_category,
+           chunks.debate_titles,
+           chunks.speech_part_type,
+           nearest.distance
+    FROM (
+        SELECT chunk_id, distance
+        FROM chunk_embeddings
+        WHERE embedding MATCH ? AND k = ?
+          AND chunk_id IN (SELECT value FROM json_each(?))
+        ORDER BY distance
+    ) AS nearest
+    JOIN document_chunks AS chunks
+      ON chunks.chunk_id = nearest.chunk_id
+    ORDER BY nearest.distance
+"""
+_VECTOR_QUERY_WITH_METADATA_FILTERS = """
+    SELECT chunks.chunk_id,
+           chunks.source_id,
+           chunks.source_document_id,
+           chunks.chunk_index,
+           chunks.start_char,
+           chunks.end_char,
+           chunks.chunk_text,
+           chunks.topics,
+           chunks.metadata,
+           chunks.published_at,
+           chunks.speaker_name,
+           chunks.talker_id,
+           chunks.party,
+           chunks.electorate,
+           chunks.house,
+           chunks.chamber,
+           chunks.bill_ids,
+           chunks.debate_category,
+           chunks.debate_titles,
+           chunks.speech_part_type,
+           nearest.distance
+    FROM (
+        SELECT chunk_id, distance
+        FROM chunk_embeddings
+        WHERE embedding MATCH ? AND k = ?
+          AND (
+            ? = 1 OR chunk_id IN (
+                SELECT chunk_id
+                FROM document_chunks
+                WHERE (? = 1 OR talker_id IN (
+                    SELECT value FROM json_each(?)
+                ))
+                  AND (? = 1 OR (
+                    source_id = 'hansard'
+                    AND (? = 1 OR published_at >= ?)
+                    AND (? = 1 OR published_at < ?)
+                ))
+            )
+        )
+        ORDER BY distance
+    ) AS nearest
+    JOIN document_chunks AS chunks
+      ON chunks.chunk_id = nearest.chunk_id
+    ORDER BY nearest.distance
+"""
 
 
 @dataclass(frozen=True)
@@ -221,6 +300,16 @@ class SQLiteHybridRetriever:
                             source_id = 'hansard'
                             AND (? = 1 OR published_at >= ?)
                             AND (? = 1 OR published_at < ?)
+                        ))
+                        AND (? = 1 OR (
+                            source_id = 'hansard'
+                            AND EXISTS (
+                                SELECT 1
+                                FROM json_each(chunks_fts.bill_ids) AS chunk_bill
+                                WHERE chunk_bill.value IN (
+                                    SELECT value FROM json_each(?)
+                                )
+                            )
                         ))
                     )
                   )
@@ -443,11 +532,13 @@ def _metadata_filter_parameters(
     has_dates = filters is not None and (
         filters.date_from is not None or filters.date_to is not None
     )
+    has_bills = filters is not None and bool(filters.bill_ids)
     start, end = utc_published_at_bounds(
         date_from=filters.date_from if filters is not None else None,
         date_to=filters.date_to if filters is not None else None,
     )
     talker_ids = json.dumps(filters.talker_ids if filters is not None else ())
+    bill_ids = json.dumps(filters.bill_ids if filters is not None else ())
     return (
         int(not has_filter),
         int(not has_speakers),
@@ -457,4 +548,46 @@ def _metadata_filter_parameters(
         start,
         int(end is None),
         end,
+        int(not has_bills),
+        bill_ids,
     )
+
+
+def _bill_eligible_chunk_ids(
+    connection: sqlite3.Connection,
+    filters: MetadataFilter,
+) -> list[str]:
+    """Resolve all active constraints to eligible chunk IDs before vector top-k."""
+    has_speakers = bool(filters.talker_ids)
+    has_dates = filters.date_from is not None or filters.date_to is not None
+    start, end = utc_published_at_bounds(
+        date_from=filters.date_from,
+        date_to=filters.date_to,
+    )
+    rows = connection.execute(
+        """
+        SELECT DISTINCT chunks.chunk_id
+        FROM document_chunks AS chunks
+        JOIN json_each(chunks.bill_ids) AS chunk_bill
+        WHERE chunks.source_id = 'hansard'
+          AND chunk_bill.value IN (SELECT value FROM json_each(?))
+          AND (? = 1 OR chunks.talker_id IN (
+              SELECT value FROM json_each(?)
+          ))
+          AND (? = 1 OR (
+              (? = 1 OR chunks.published_at >= ?)
+              AND (? = 1 OR chunks.published_at < ?)
+          ))
+        """,
+        (
+            json.dumps(filters.bill_ids),
+            int(not has_speakers),
+            json.dumps(filters.talker_ids),
+            int(not has_dates),
+            int(start is None),
+            start,
+            int(end is None),
+            end,
+        ),
+    ).fetchall()
+    return [str(row[0]) for row in rows]

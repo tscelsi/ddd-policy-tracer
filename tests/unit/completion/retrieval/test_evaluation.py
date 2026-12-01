@@ -7,15 +7,19 @@ from datetime import date
 
 import pytest
 
-from ddd_policy_tracer.completion.filtering.metadata_filters import (
-    MetadataFilter,
-    MetadataFilterExtraction,
-)
-from ddd_policy_tracer.completion.filtering.resolvers import SpeakerResolution
 from ddd_policy_tracer.completion._evaluation.main import (
     evaluate_cases,
     transition_review_status,
     validate_case,
+)
+from ddd_policy_tracer.completion.filtering.metadata_filters import (
+    MetadataFilter,
+    MetadataFilterContext,
+    MetadataFilterExtraction,
+)
+from ddd_policy_tracer.completion.filtering.resolvers import (
+    BillResolution,
+    SpeakerResolution,
 )
 from ddd_policy_tracer.completion.service_layer import (
     RagCompletionService,
@@ -91,6 +95,7 @@ class FakeMetadataFilterExtractor:
         question: str,
         *,
         reference_date: date,
+        context: MetadataFilterContext | None = None,
     ) -> MetadataFilterExtraction:
         """Return an empty filter result for deterministic evaluation tests."""
         self.call_count += 1
@@ -105,6 +110,14 @@ class FakeSpeakerResolver:
     async def resolve(self, speaker_names: Sequence[str]) -> SpeakerResolution:
         """Return an empty resolution when no speaker filter is requested."""
         return SpeakerResolution()
+
+
+class FakeBillResolver:
+    """Resolve no requested bill names for evaluation tests."""
+
+    async def resolve(self, bill_names: Sequence[str]) -> BillResolution:
+        """Return an empty resolution when no bill filter is requested."""
+        return BillResolution()
 
 
 class FakeAnswerGenerator:
@@ -128,6 +141,7 @@ def build_completion_service(
             synthesizer=AnswerSynthesizer(FakeAnswerGenerator()),
             metadata_filter_extractor=extractor,
             speaker_name_resolver=FakeSpeakerResolver(),
+            bill_name_resolver=FakeBillResolver(),
         ),
         extractor,
     )

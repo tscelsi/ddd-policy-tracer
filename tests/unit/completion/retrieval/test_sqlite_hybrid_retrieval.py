@@ -290,6 +290,37 @@ def test_hybrid_search_combines_speaker_or_and_date_and(tmp_path: Path) -> None:
     assert {result.chunk_id for result in results} == {"chunk-lexical"}
 
 
+def test_bill_filter_is_applied_before_vector_and_bm25_candidate_limits(
+    tmp_path: Path,
+) -> None:
+    """Keep only matching Hansard bills eligible for both candidate rankings."""
+    database_path = tmp_path / "retrieval.db"
+    _create_database(database_path)
+
+    with SQLiteHybridRetriever(database_path) as retriever:
+        vector_results = retriever.search_vector(
+            query_embedding=[1.0, 0.0, 0.0],
+            limit=1,
+            filters=MetadataFilter(bill_ids=("bill-1",)),
+        )
+        lexical_results = retriever.search_bm25(
+            query="renewable energy",
+            limit=1,
+            filters=MetadataFilter(bill_ids=("bill-1",)),
+        )
+        hybrid_results = retriever.search_hybrid(
+            query="renewable energy",
+            query_embedding=[1.0, 0.0, 0.0],
+            limit=2,
+            candidate_limit=1,
+            filters=MetadataFilter(bill_ids=("bill-1",)),
+        )
+
+    assert [result.chunk_id for result in vector_results] == ["chunk-vector"]
+    assert [result.chunk_id for result in lexical_results] == ["chunk-vector"]
+    assert [result.chunk_id for result in hybrid_results] == ["chunk-vector"]
+
+
 def test_hybrid_search_does_not_fall_back_when_filters_match_nothing(tmp_path: Path) -> None:
     """Preserve empty results instead of retrying an unfiltered query."""
     database_path = tmp_path / "retrieval.db"

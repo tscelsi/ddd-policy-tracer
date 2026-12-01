@@ -54,8 +54,10 @@ async def test_resolver_matches_name_forms_and_caches_catalog() -> None:
     second = await resolver.resolve(["Tanya Plibersek"])
 
     assert first.talker_ids == ("talker-1", "talker-2")
+    assert first.canonical_names == ("Plibersek, Tanya Joan MP", "Smith, Alex MP")
     assert first.clarification_question is None
     assert second.talker_ids == ("talker-1",)
+    assert second.canonical_names == ("Plibersek, Tanya Joan MP",)
     assert repository.calls == 1
 
 

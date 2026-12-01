@@ -98,3 +98,20 @@
 "The run is `completed_with_failures`: 86 `SourceDocumentIngested`, 14 `SourceDocumentIngestionFailed`."
 
 "For URL identity `https://example.org/report-x`, checksum changed, so a new source document version was appended and marked `done`."
+
+## Context: Question Completion (Supporting)
+
+### Canonical terms
+
+| Term | Definition | Aliases to avoid | Ambiguity flag |
+| --- | --- | --- | --- |
+| Clarification Exchange | A clarification requested because the intended search constraints cannot yet be safely applied, followed by the user's response. | Answer, filter result | No |
+| Applied Metadata Filters | The resolved speaker, bill, and/or date constraints actually used to select evidence for a completion. | Guessed filters, extracted intent | No |
+| Filter Correction | A user's instruction to revise the metadata constraints of an existing question while retaining constraints that were not changed. | New question (when the topic is unchanged) | No |
+| Completion Answer | A response synthesized from retrieved parliamentary evidence, including an explicit abstention when the evidence is insufficient. | Search result | No |
+
+### Supporting terms
+
+| Term | Definition | Aliases to avoid | Ambiguity flag |
+| --- | --- | --- | --- |
+| Fresh Question | A new research question that does not inherit the intent or filters of an earlier question. | Follow-up (without continuation context) | No |

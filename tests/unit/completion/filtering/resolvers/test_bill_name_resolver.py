@@ -59,7 +59,10 @@ async def test_bill_name_matches_full_shortened_and_colloquial_names(query: str)
 
     result = await resolver.resolve([query])
 
-    assert result == BillResolution(bill_ids=("r7311",))
+    assert result == BillResolution(
+        bill_ids=("r7311",),
+        canonical_names=(_UNIVERSITIES_BILL.name,),
+    )
 
 
 async def test_resolver_matches_canonical_id_case_insensitively() -> None:
@@ -68,7 +71,10 @@ async def test_resolver_matches_canonical_id_case_insensitively() -> None:
 
     result = await resolver.resolve(["R7311"])
 
-    assert result == BillResolution(bill_ids=("r7311",))
+    assert result == BillResolution(
+        bill_ids=("r7311",),
+        canonical_names=(_UNIVERSITIES_BILL.name,),
+    )
 
 
 @pytest.mark.parametrize("query", ["", " ", "education bill"])
@@ -90,8 +96,12 @@ async def test_resolver_returns_bill_id_for_short_name_and_caches_catalog() -> N
     first = await resolver.resolve(["Universities Accord"])
     second = await resolver.resolve(["Uni Accord"])
 
-    assert first == BillResolution(bill_ids=("r7311",))
-    assert second == BillResolution(bill_ids=("r7311",))
+    expected = BillResolution(
+        bill_ids=("r7311",),
+        canonical_names=(_UNIVERSITIES_BILL.name,),
+    )
+    assert first == expected
+    assert second == expected
     assert repository.read_count == 1
 
 
