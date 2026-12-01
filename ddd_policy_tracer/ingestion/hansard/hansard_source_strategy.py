@@ -5,13 +5,16 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from datetime import UTC, date, datetime, time, timedelta
-from urllib.parse import parse_qs, urlencode, urljoin, urlparse, urlsplit, urlunsplit
+from urllib.parse import parse_qs, urljoin, urlparse, urlsplit, urlunsplit
 
-import httpx
 from bs4 import BeautifulSoup
 from bs4.element import Tag
+from selenium.webdriver.common.by import By
+from selenium.webdriver.support import expected_conditions as EC  # noqa
+from selenium.webdriver.support.ui import WebDriverWait
 
 from ddd_policy_tracer.ingestion.adapters import DiscoveredDocument
+from ddd_policy_tracer.ingestion.hansard.browser import HANSARD_USER_AGENT, create_driver
 from ddd_policy_tracer.ingestion.hansard.models import HouseType
 from ddd_policy_tracer.ingestion.source_strategies import (
     AbstractSourceStrategy,
@@ -21,10 +24,6 @@ from ddd_policy_tracer.ingestion.source_strategies import (
 
 HANSARD_LISTING_URL = "https://www.aph.gov.au/Parliamentary_Business/Hansard"
 CORRECTION_LOOKBACK = timedelta(days=30)
-HANSARD_USER_AGENT = (
-    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:143.0) "
-    "Gecko/20100101 Firefox/143.0"
-)
 _DATE_PATTERN = re.compile(
     r"\b(?:(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),?\s+)?"
     r"(?P<day>\d{1,2})\s+(?P<month>[A-Za-z]+)\s+(?P<year>\d{4})\b",
@@ -82,21 +81,26 @@ class HansardSourceStrategy(AbstractSourceStrategy):
         return list(entries_by_url.values()), pages_scanned
 
     def extract_document(self, *, source_url: str) -> ExtractedSourceDocument:
-        """Fetch the APH XML API artifact and derive plain text from its transcript."""
+        """Use Firefox to open the proceedings XML and derive its transcript text."""
         house = _house_from_url(source_url)
-        xml_url = _xml_api_url(source_url)
-        response = httpx.get(
-            xml_url,
-            headers={"User-Agent": HANSARD_USER_AGENT},
-            timeout=30,
-            follow_redirects=True,
-        )
-        if response.status_code != 200:
-            raise SkipSourceDocumentError(
-                f"Hansard XML fetch failed with status {response.status_code}",
+        driver = create_driver(headless=True)
+        try:
+            driver.get(source_url)
+            xml_link = WebDriverWait(driver, 15).until(
+                EC.element_to_be_clickable(
+                    (By.XPATH, "//a[.//span[contains(text(), 'View XML')]]"),
+                ),
             )
+            xml_link.click()
+            WebDriverWait(driver, 10).until(EC.number_of_windows_to_be(2))
+            driver.switch_to.window(driver.window_handles[-1])
+            WebDriverWait(driver, 10).until(
+                EC.presence_of_element_located((By.TAG_NAME, "hansard")),
+            )
+            xml_content = driver.page_source.encode("utf-8")
+        finally:
+            driver.quit()
 
-        xml_content = response.content
         if not _is_hansard_xml(xml_content):
             raise SkipSourceDocumentError("Hansard XML response did not contain a hansard root")
 
@@ -282,25 +286,6 @@ def _next_page_url(soup: BeautifulSoup, page_url: str) -> str | None:
         if "next" in label or label.strip() == ">":
             return urljoin(page_url, str(anchor["href"]))
     return None
-
-
-def _xml_api_url(source_url: str) -> str:
-    """Build the official APH full-transcript XML endpoint from a record URL."""
-    query = parse_qs(urlparse(source_url).query)
-    bid = query.get("bid", [None])[0]
-    if bid is None or not bid.startswith("chamber/"):
-        raise SkipSourceDocumentError("Hansard record URL has no recognized bid")
-    api_query = urlencode(
-        {
-            "id": f"{bid.rstrip('/')}/toc",
-            "linktype": "xml",
-            "fulltranscript": "True",
-        },
-    )
-    parts = urlsplit(source_url)
-    return urlunsplit(
-        (parts.scheme, parts.netloc, "/api/hansard/link/", api_query, ""),
-    )
 
 
 def _is_hansard_xml(content: bytes) -> bool:

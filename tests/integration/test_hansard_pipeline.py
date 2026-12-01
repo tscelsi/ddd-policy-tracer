@@ -2,11 +2,12 @@
 
 from datetime import UTC, datetime
 from pathlib import Path
+from unittest.mock import Mock
 
-import httpx
 import pytest
 
 from ddd_policy_tracer.enrichment.chunking.models import DocumentChunk
+from ddd_policy_tracer.ingestion.hansard import hansard_source_strategy
 from ddd_policy_tracer.ingestion.hansard.service_layer import acquire_and_chunk_hansard_documents
 from ddd_policy_tracer.ingestion.service_layer import get_source_document_versions
 
@@ -95,21 +96,25 @@ async def test_acquire_and_chunk_hansard_persists_source_and_speech_chunks(
         + '<a href="/Parliamentary_Business/Hansard/Hansreps_2011">House archive</a>'
         + '<a href="/Parliamentary_Business/Hansard/Hanssen261110">Senate archive</a>'
     )
-    requested: list[str] = []
+    driver = Mock()
+    driver.window_handles = ["proceedings"]
+    driver.page_source = ""
+    xml_control = Mock()
+    xml_control.is_displayed.return_value = True
+    xml_control.is_enabled.return_value = True
 
-    def get(url: str, **_kwargs: object) -> httpx.Response:
-        requested.append(url)
-        return httpx.Response(
-            200,
-            content=xml_content,
-            headers={"Content-Type": "application/xml"},
-            request=httpx.Request("GET", url),
-        )
+    def open_xml_tab() -> None:
+        driver.window_handles.append("xml")
+        driver.page_source = xml_content.decode("utf-8")
 
-    monkeypatch.setattr(
-        "ddd_policy_tracer.ingestion.hansard.hansard_source_strategy.httpx.get",
-        get,
-    )
+    xml_control.click.side_effect = open_xml_tab
+    driver.find_element.return_value = xml_control
+
+    def create_driver(*, headless: bool) -> Mock:
+        assert headless
+        return driver
+
+    monkeypatch.setattr(hansard_source_strategy, "create_driver", create_driver)
     chunk_repository = _ChunkRepository()
 
     report = await acquire_and_chunk_hansard_documents(
@@ -130,10 +135,8 @@ async def test_acquire_and_chunk_hansard_persists_source_and_speech_chunks(
     assert report.discovery_pages_scanned == 3
     assert report.chunked_documents == 1
     assert report.chunk_failures == ()
-    assert requested == [
-        "https://www.aph.gov.au/api/hansard/link/"
-        "?id=chamber%2Fhansardr%2F29171%2Ftoc&linktype=xml&fulltranscript=True",
-    ]
+    driver.get.assert_called_once_with(record_url)
+    driver.quit.assert_called_once()
     assert len(versions) == 1
     assert versions[0].raw_content_ref is not None
     assert Path(versions[0].raw_content_ref).suffix == ".xml"

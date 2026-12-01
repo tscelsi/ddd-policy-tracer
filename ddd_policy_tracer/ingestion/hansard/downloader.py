@@ -2,33 +2,20 @@
 
 import logging
 import time
+from pathlib import Path
 
 from bs4 import BeautifulSoup
 from paths import DATA_DIR
-from selenium import webdriver
 from selenium.webdriver.common.by import By
-from selenium.webdriver.firefox.options import Options
 from selenium.webdriver.firefox.webdriver import WebDriver
 from selenium.webdriver.support import expected_conditions as EC  # noqa
 from selenium.webdriver.support.ui import WebDriverWait
 
+from ddd_policy_tracer.ingestion.hansard.browser import create_driver
 from ddd_policy_tracer.ingestion.hansard.models import HouseType
 
 logger = logging.getLogger(__name__)
-HANSARD_DIR = DATA_DIR / "hansard"
-
-
-def create_driver(headless: bool = False) -> WebDriver:
-    """Create a selenium web driver."""
-    options = Options()
-    options.set_preference(
-        "general.useragent.override",
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:143.0) Gecko/20100101 Firefox/143.0",
-    )
-    if headless:
-        options.add_argument("--headless")
-    driver = webdriver.Firefox(options=options)
-    return driver
+HANSARD_DIR: Path = Path(DATA_DIR) / "hansard"
 
 
 class HansardDownloader:
@@ -42,6 +29,7 @@ class HansardDownloader:
     """
 
     def __init__(self, driver: WebDriver) -> None:
+        """Bind the browser session used to fetch proceedings XML."""
         self.driver = driver
 
     def download_hansard_xml(
@@ -49,7 +37,8 @@ class HansardDownloader:
         house: HouseType,
         url: str,
         overwrite: bool = False,
-    ):
+    ) -> Path:
+        """Save the proceedings XML using the configured browser session."""
         logger.debug(f"[{house.value}, {url}] downloading")
         self.driver.get(url)
         elem = WebDriverWait(self.driver, 15).until(

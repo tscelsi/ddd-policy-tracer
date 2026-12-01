@@ -1,12 +1,16 @@
 """Tests for APH Hansard discovery and XML extraction."""
 
+from __future__ import annotations
+
 from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
 import pytest
 from bs4 import BeautifulSoup
+from selenium.webdriver.common.by import By
 
+from ddd_policy_tracer.ingestion.hansard import hansard_source_strategy
 from ddd_policy_tracer.ingestion.hansard.hansard_source_strategy import (
     HANSARD_LISTING_URL,
     HansardSourceStrategy,
@@ -21,6 +25,69 @@ _HOUSE_ARCHIVE_URL = (
 _SENATE_ARCHIVE_URL = (
     "https://www.aph.gov.au/Parliamentary_Business/Hansard/Hanssen261110"
 )
+
+
+class _FakeElement:
+    """Provide one clickable XML control in the simulated proceedings page."""
+
+    def __init__(self, driver: _FakeDriver) -> None:
+        """Bind the XML control to the browser state it changes."""
+        self._driver = driver
+
+    def is_displayed(self) -> bool:
+        """Expose the visible control to Selenium's clickability condition."""
+        return True
+
+    def is_enabled(self) -> bool:
+        """Expose the enabled control to Selenium's clickability condition."""
+        return True
+
+    def click(self) -> None:
+        """Open the XML response in a second browser tab."""
+        self._driver.window_handles.append("xml")
+        self._driver.page_source = self._driver._xml_page
+        self._driver.click_count += 1
+
+
+class _FakeSwitchTo:
+    """Record the browser tab selected by the extraction flow."""
+
+    def __init__(self, driver: _FakeDriver) -> None:
+        """Bind tab selection to one simulated browser."""
+        self._driver = driver
+
+    def window(self, handle: str) -> None:
+        """Select a known browser window."""
+        self._driver.selected_window = handle
+
+
+class _FakeDriver:
+    """Model the Selenium interactions needed to download one XML record."""
+
+    def __init__(self, xml_page: str) -> None:
+        """Prepare a proceedings tab and an XML page to open."""
+        self._xml_page = xml_page
+        self.page_source = ""
+        self.window_handles = ["proceedings"]
+        self.switch_to = _FakeSwitchTo(self)
+        self.requested_url: str | None = None
+        self.selected_window: str | None = None
+        self.click_count = 0
+        self.quit_called = False
+        self._element = _FakeElement(self)
+
+    def get(self, url: str) -> None:
+        """Navigate to the proceedings record."""
+        self.requested_url = url
+
+    def find_element(self, by: str, _value: str) -> _FakeElement:
+        """Return the XML control or a visible loaded Hansard root."""
+        assert by in {By.XPATH, By.TAG_NAME}
+        return self._element
+
+    def quit(self) -> None:
+        """Close the simulated browser session."""
+        self.quit_called = True
 
 
 def _fixture(name: str) -> str:
@@ -104,8 +171,10 @@ def test_discovery_rejects_listing_without_hansard_records() -> None:
         )
 
 
-def test_extract_document_downloads_api_xml_and_text(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Persistable extraction returns the raw XML and transcript text from the API route."""
+def test_extract_document_uses_selenium_to_download_xml_and_text(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Open the dynamic View XML control and return its transcript content."""
     xml = (
         "<hansard><session.header><date>2025-11-27</date></session.header>"
         "<chamber.xscript><p>Parliamentary debate text.</p></chamber.xscript></hansard>"
@@ -117,30 +186,26 @@ def test_extract_document_downloads_api_xml_and_text(monkeypatch: pytest.MonkeyP
     view_xml_link = xml_control.find("a", title="View/Save XML")
     assert view_xml_link is not None
     assert view_xml_link.get("href") is None
-
-    requested: list[str] = []
-
-    def get(url: str, **_kwargs: object) -> httpx.Response:
-        requested.append(url)
-        return httpx.Response(
-            200,
-            content=xml.encode(),
-            headers={"Content-Type": "application/xml"},
-            request=httpx.Request("GET", url),
-        )
-
+    driver = _FakeDriver(xml)
     monkeypatch.setattr(
-        "ddd_policy_tracer.ingestion.hansard.hansard_source_strategy.httpx.get",
-        get,
+        hansard_source_strategy,
+        "create_driver",
+        lambda *, headless: driver,
+        raising=False,
+    )
+    monkeypatch.setattr(
+        httpx,
+        "get",
+        lambda *_args, **_kwargs: pytest.fail("extract_document must use Selenium, not httpx"),
     )
     source_url = "https://www.aph.gov.au/Hansard_Display?bid=chamber%2Fhansardr%2F29171%2F"
 
     extracted = HansardSourceStrategy().extract_document(source_url=source_url)
 
-    assert requested == [
-        "https://www.aph.gov.au/api/hansard/link/"
-        "?id=chamber%2Fhansardr%2F29171%2Ftoc&linktype=xml&fulltranscript=True",
-    ]
+    assert driver.requested_url == source_url
+    assert driver.click_count == 1
+    assert driver.selected_window == "xml"
+    assert driver.quit_called
     assert extracted.artifact_content == xml.encode()
     assert extracted.artifact_content_type == "application/xml"
     assert "Parliamentary debate text." in extracted.extracted_text
@@ -151,20 +216,20 @@ def test_extract_document_downloads_api_xml_and_text(monkeypatch: pytest.MonkeyP
     }
 
 
-def test_extract_document_reports_xml_endpoint_access_denial(
+def test_extract_document_rejects_non_hansard_browser_content(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Do not treat the live endpoint's WAF response as an acquired document."""
+    """Do not treat a browser challenge page as an acquired Hansard document."""
+    driver = _FakeDriver("<html><title>Azure WAF</title></html>")
     monkeypatch.setattr(
-        "ddd_policy_tracer.ingestion.hansard.hansard_source_strategy.httpx.get",
-        lambda *_args, **_kwargs: httpx.Response(
-            403,
-            text="<html><title>Azure WAF</title></html>",
-            request=httpx.Request("GET", "https://parlinfo.aph.gov.au/download.xml"),
-        ),
+        hansard_source_strategy,
+        "create_driver",
+        lambda *, headless: driver,
+        raising=False,
     )
 
-    with pytest.raises(SkipSourceDocumentError, match="status 403"):
+    with pytest.raises(SkipSourceDocumentError, match="hansard root"):
         HansardSourceStrategy().extract_document(
             source_url="https://www.aph.gov.au/Hansard_Display?bid=chamber%2Fhansards%2F8297%2F",
         )
+    assert driver.quit_called
