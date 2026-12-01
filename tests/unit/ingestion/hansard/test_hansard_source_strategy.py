@@ -8,6 +8,7 @@ from pathlib import Path
 import httpx
 import pytest
 from bs4 import BeautifulSoup
+from selenium.common.exceptions import NoSuchElementException
 from selenium.webdriver.common.by import By
 
 from ddd_policy_tracer.ingestion.hansard import hansard_source_strategy
@@ -44,9 +45,7 @@ class _FakeElement:
 
     def click(self) -> None:
         """Open the XML response in a second browser tab."""
-        self._driver.window_handles.append("xml")
-        self._driver.page_source = self._driver._xml_page
-        self._driver.click_count += 1
+        self._driver.open_xml_tab()
 
 
 class _FakeSwitchTo:
@@ -74,11 +73,24 @@ class _FakeDriver:
         self.selected_window: str | None = None
         self.click_count = 0
         self.quit_called = False
+        self._current_url = "about:blank"
         self._element = _FakeElement(self)
+
+    @property
+    def current_url(self) -> str:
+        """Report the selected browser tab URL."""
+        return self._current_url
 
     def get(self, url: str) -> None:
         """Navigate to the proceedings record."""
         self.requested_url = url
+
+    def open_xml_tab(self) -> None:
+        """Open a loaded XML response in a second browser tab."""
+        self.window_handles.append("xml")
+        self.page_source = self._xml_page
+        self._current_url = "https://parlinfo.aph.gov.au/hansard.xml"
+        self.click_count += 1
 
     def find_element(self, by: str, _value: str) -> _FakeElement:
         """Return the XML control or a visible loaded Hansard root."""
@@ -88,6 +100,34 @@ class _FakeDriver:
     def quit(self) -> None:
         """Close the simulated browser session."""
         self.quit_called = True
+
+
+class _DelayedNavigationDriver(_FakeDriver):
+    """Keep a newly opened tab blank until its URL is checked."""
+
+    def __init__(self, xml_page: str) -> None:
+        """Prepare a blank XML tab that navigates when polled."""
+        super().__init__(xml_page)
+        self._current_url = "about:blank"
+
+    @property
+    def current_url(self) -> str:
+        """Complete the simulated navigation when the strategy waits for it."""
+        self._current_url = "https://parlinfo.aph.gov.au/hansard.xml"
+        return self._current_url
+
+    def open_xml_tab(self) -> None:
+        """Open the XML tab but leave it blank until navigation is polled."""
+        self.window_handles.append("xml")
+        self.page_source = self._xml_page
+        self._current_url = "about:blank"
+        self.click_count += 1
+
+    def find_element(self, by: str, value: str) -> _FakeElement:
+        """Expose the Hansard root only after the new tab has navigated."""
+        if by == By.TAG_NAME and self._current_url == "about:blank":
+            raise NoSuchElementException("XML tab is still blank")
+        return super().find_element(by, value)
 
 
 def _fixture(name: str) -> str:
@@ -214,6 +254,31 @@ def test_extract_document_uses_selenium_to_download_xml_and_text(
         "house": HouseType.HOR.value,
         "sitting_date": "2025-11-27",
     }
+
+
+def test_extract_document_waits_for_new_tab_navigation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Wait for a blank XML tab to navigate before looking for the Hansard root."""
+    xml = (
+        "<hansard><session.header><date>2025-11-27</date></session.header>"
+        "<chamber.xscript><p>Parliamentary debate text.</p></chamber.xscript></hansard>"
+    )
+    driver = _DelayedNavigationDriver(xml)
+    monkeypatch.setattr(
+        hansard_source_strategy,
+        "create_driver",
+        lambda *, headless: driver,
+        raising=False,
+    )
+
+    extracted = HansardSourceStrategy().extract_document(
+        source_url="https://www.aph.gov.au/Hansard_Display?bid=chamber%2Fhansardr%2F29171%2F",
+    )
+
+    assert driver.current_url != "about:blank"
+    assert driver.quit_called
+    assert extracted.artifact_content == xml.encode()
 
 
 def test_extract_document_rejects_non_hansard_browser_content(

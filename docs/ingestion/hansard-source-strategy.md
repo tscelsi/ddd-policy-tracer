@@ -27,6 +27,21 @@ Discovery remains a source-listing operation. The acquisition service compares c
 
 Chunk persistence switches the current analysis version only after the new version's complete chunk batch has been saved. A failed parse therefore leaves the last successfully chunked version available to normal retrieval and enrichment.
 
+## Operator workflow
+
+The callable use case `acquire_and_chunk_hansard_documents()` is exposed through
+the one-shot command `uv run python -m ddd_policy_tracer hansard run`. An external
+scheduler can invoke it on the desired cadence. Routine runs use the 30-day
+correction lookback; `--published-since` explicitly widens discovery for a
+historical backfill.
+
+The command persists source-version state and raw XML under `data/hansard/`,
+then saves chunks in the existing SQLite database at `data/new2.db`. It
+continues after per-document failures and exits nonzero when acquisition or
+chunking fails. `uv run python -m ddd_policy_tracer hansard recover-chunks`
+provides an explicit retry of latest persisted source versions that still have
+no chunk batch; routine runs do not scan all historical source versions.
+
 ## Existing boundaries to reuse
 
 - Implement Hansard discovery and extraction through the shared `AbstractSourceStrategy` contract.

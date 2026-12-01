@@ -1,6 +1,9 @@
 """Verify typed chunk metadata persistence and legacy schema migration."""
 
+import sqlite3
 from pathlib import Path
+
+import pytest
 
 from ddd_policy_tracer.enrichment.chunking.adapters import SQLiteDocumentChunkRepository
 from ddd_policy_tracer.enrichment.chunking.models import DocumentChunk
@@ -115,5 +118,70 @@ async def test_hansard_chunk_versions_keep_last_successful_batch_current(tmp_pat
     assert await repository.list_chunks(source_id="hansard") == [corrected]
     historical = await repository.list_chunks(source_id="hansard", include_historical=True)
     assert {chunk.chunk_id for chunk in historical} == {"original", "corrected"}
+    connection = await manager.get_db()
+    await connection.close()
+
+
+async def test_failed_chunk_batch_rolls_back_and_keeps_previous_version_current(
+    tmp_path: Path,
+) -> None:
+    """Keep earlier chunks current when a later batch fails partway through."""
+    manager = DbManager(str(tmp_path / "failed-hansard-batch.db"))
+    repository = SQLiteDocumentChunkRepository(manager)
+    await repository.init()
+
+    original = DocumentChunk(
+        chunk_id="original",
+        source_id="hansard",
+        source_document_id="proceeding-1",
+        document_checksum="checksum-1",
+        chunk_index=0,
+        start_char=0,
+        end_char=5,
+        chunk_text="first",
+        speech_id="speech-1",
+    )
+    corrected = DocumentChunk(
+        chunk_id="corrected",
+        source_id="hansard",
+        source_document_id="proceeding-1",
+        document_checksum="checksum-2",
+        chunk_index=0,
+        start_char=0,
+        end_char=6,
+        chunk_text="second",
+        speech_id="speech-1",
+    )
+    rejected = DocumentChunk(
+        chunk_id="rejected",
+        source_id="hansard",
+        source_document_id="proceeding-1",
+        document_checksum="checksum-2",
+        chunk_index=1,
+        start_char=6,
+        end_char=10,
+        chunk_text="third",
+        speech_id="speech-1",
+    )
+    await repository.save_bulk(chunks=[original])
+
+    async with manager.with_transaction() as db:
+        await db.execute(
+            """
+            CREATE TRIGGER reject_test_chunk
+            BEFORE INSERT ON document_chunks
+            WHEN NEW.chunk_id = 'rejected'
+            BEGIN
+                SELECT RAISE(ABORT, 'rejected by test');
+            END
+            """,
+        )
+
+    with pytest.raises(sqlite3.IntegrityError, match="rejected by test"):
+        await repository.save_bulk(chunks=[corrected, rejected])
+
+    assert await repository.list_chunks(source_id="hansard") == [original]
+    historical = await repository.list_chunks(source_id="hansard", include_historical=True)
+    assert historical == [original]
     connection = await manager.get_db()
     await connection.close()

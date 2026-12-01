@@ -2,6 +2,7 @@
 
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from typing import ClassVar
 
 import aiosqlite
 import sqlite_vec
@@ -27,18 +28,21 @@ async def get_db_async() -> aiosqlite.Connection:
 
 @asynccontextmanager
 async def with_transaction() -> AsyncGenerator[aiosqlite.Connection, None]:
-    """Async context manager to provide the DB connection and commit properly."""
+    """Commit a database transaction on success and roll it back on failure."""
     conn = await get_db_async()
     try:
         yield conn
-    finally:
+    except BaseException:
+        await conn.rollback()
+        raise
+    else:
         await conn.commit()
 
 
 class DbManager:
     """Manage the SQLite database connection and vector extension loading."""
 
-    _instances: dict[str, "DbManager"] = {}
+    _instances: ClassVar[dict[str, "DbManager"]] = {}
 
     @staticmethod
     def get_instance(db_path: str | None = None) -> "DbManager":
@@ -65,9 +69,12 @@ class DbManager:
 
     @asynccontextmanager
     async def with_transaction(self) -> AsyncGenerator[aiosqlite.Connection, None]:
-        """Async context manager to provide the DB connection and commit properly."""
+        """Commit a database transaction on success and roll it back on failure."""
         conn = await self.get_db()
         try:
             yield conn
-        finally:
+        except BaseException:
+            await conn.rollback()
+            raise
+        else:
             await conn.commit()

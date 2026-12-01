@@ -42,6 +42,15 @@ class HansardPipelineReport:
     chunk_failures: tuple[str, ...]
 
 
+@dataclass(frozen=True)
+class HansardChunkingReport:
+    """Capture outcomes when persisted Hansard versions are parsed into chunks."""
+
+    chunked_documents: int
+    skipped_documents: int
+    chunk_failures: tuple[str, ...]
+
+
 async def acquire_and_chunk_hansard_documents(
     *,
     fetch: Callable[[str, str], str],
@@ -65,16 +74,50 @@ async def acquire_and_chunk_hansard_documents(
         state_path=state_path,
         repository_backend="filesystem",
     )
-    await chunk_repository.init()
 
     candidate_ids = {
         normalize_source_document_id(document.source_url) for document in discovered_documents
     }
-    latest_versions: dict[str, SourceDocument] = {}
-    for version in get_source_document_versions(state_path=state_path, source_id="hansard"):
-        if version.source_document_id in candidate_ids:
-            latest_versions[version.source_document_id] = version
+    candidate_versions = [
+        version
+        for version in get_source_document_versions(state_path=state_path, source_id="hansard")
+        if version.source_document_id in candidate_ids
+    ]
+    chunking_report = await _chunk_latest_versions(
+        versions=candidate_versions,
+        chunk_repository=chunk_repository,
+    )
 
+    return HansardPipelineReport(
+        acquisition=acquisition_report,
+        discovery_pages_scanned=pages_scanned,
+        chunked_documents=chunking_report.chunked_documents,
+        skipped_documents=chunking_report.skipped_documents,
+        chunk_failures=chunking_report.chunk_failures,
+    )
+
+
+async def recover_unchunked_hansard_documents(
+    *,
+    state_path: Path,
+    chunk_repository: AbstractChunkRepository,
+) -> HansardChunkingReport:
+    """Retry chunking the latest persisted Hansard versions not yet saved as chunks."""
+    versions = get_source_document_versions(state_path=state_path, source_id="hansard")
+    return await _chunk_latest_versions(
+        versions=versions,
+        chunk_repository=chunk_repository,
+    )
+
+
+async def _chunk_latest_versions(
+    *,
+    versions: list[SourceDocument],
+    chunk_repository: AbstractChunkRepository,
+) -> HansardChunkingReport:
+    """Persist chunks for each latest source version not already chunked."""
+    await chunk_repository.init()
+    latest_versions = {version.source_document_id: version for version in versions}
     known_chunks = await chunk_repository.list_chunks(
         source_id="hansard",
         include_historical=True,
@@ -103,9 +146,7 @@ async def acquire_and_chunk_hansard_documents(
                 source_document_id,
             )
 
-    return HansardPipelineReport(
-        acquisition=acquisition_report,
-        discovery_pages_scanned=pages_scanned,
+    return HansardChunkingReport(
         chunked_documents=chunked_documents,
         skipped_documents=skipped_documents,
         chunk_failures=tuple(chunk_failures),

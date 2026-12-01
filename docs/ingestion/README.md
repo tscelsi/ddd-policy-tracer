@@ -10,5 +10,29 @@ The shared acquisition interface is `AbstractSourceStrategy.discover_documents()
 the application service layer; a source strategy should not introduce a parallel
 discovery/extraction contract.
 
+For a one-shot Hansard acquisition and chunking run, invoke:
+
+```bash
+uv run python -m ddd_policy_tracer hansard run
+```
+
+The command defaults to the routine 30-day correction window. Schedule this
+one-shot command externally (for example, once per day). It stores source
+versions and raw XML under `data/hansard/` and speech chunks in the existing
+SQLite database at `data/new2.db`. Use `--published-since` for an explicit
+historical discovery cutoff. The command continues after individual document
+failures, reports the run summary, and exits nonzero if acquisition or chunking
+fails.
+
+If acquisition succeeded but chunk parsing or persistence did not, retry the
+latest persisted versions that still have no chunk batch with:
+
+```bash
+uv run python -m ddd_policy_tracer hansard recover-chunks
+```
+
+This recovery command is separate from routine discovery; it does not fetch
+proceedings again. Enrichment remains a separate, deferred workflow.
+
 See [Hansard Source Strategy](./hansard-source-strategy.md) for the agreed APH
 Hansard scope, versioning, speech parsing, chunking, and recovery decisions.

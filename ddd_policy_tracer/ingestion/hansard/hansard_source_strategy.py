@@ -94,6 +94,9 @@ class HansardSourceStrategy(AbstractSourceStrategy):
             xml_link.click()
             WebDriverWait(driver, 10).until(EC.number_of_windows_to_be(2))
             driver.switch_to.window(driver.window_handles[-1])
+            WebDriverWait(driver, 15).until(
+                lambda browser: browser.current_url != "about:blank",
+            )
             WebDriverWait(driver, 10).until(
                 EC.presence_of_element_located((By.TAG_NAME, "hansard")),
             )

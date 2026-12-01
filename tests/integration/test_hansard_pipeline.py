@@ -1,15 +1,25 @@
 """Verify the Hansard acquisition and speech-chunking application flow."""
 
+import asyncio
 from datetime import UTC, datetime
+from io import StringIO
 from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
 
+from ddd_policy_tracer.cli import run_cli
+from ddd_policy_tracer.enrichment.chunking.adapters import SQLiteDocumentChunkRepository
 from ddd_policy_tracer.enrichment.chunking.models import DocumentChunk
+from ddd_policy_tracer.ingestion.domain import SourceDocument
 from ddd_policy_tracer.ingestion.hansard import hansard_source_strategy
-from ddd_policy_tracer.ingestion.hansard.service_layer import acquire_and_chunk_hansard_documents
+from ddd_policy_tracer.ingestion.hansard import service_layer as hansard_service_layer
+from ddd_policy_tracer.ingestion.hansard.service_layer import (
+    acquire_and_chunk_hansard_documents,
+    recover_unchunked_hansard_documents,
+)
 from ddd_policy_tracer.ingestion.service_layer import get_source_document_versions
+from ddd_policy_tracer.utils.db_manager import DbManager
 
 HANSARD_XML = (
     Path(__file__).parent.parent
@@ -116,6 +126,13 @@ async def test_acquire_and_chunk_hansard_persists_source_and_speech_chunks(
 
     monkeypatch.setattr(hansard_source_strategy, "create_driver", create_driver)
     chunk_repository = _ChunkRepository()
+    save_chunks = chunk_repository.save_bulk
+
+    async def fail_chunk_save(*, chunks: list[DocumentChunk]) -> None:
+        _ = chunks
+        raise OSError("temporary SQLite write failure")
+
+    monkeypatch.setattr(chunk_repository, "save_bulk", fail_chunk_save)
 
     report = await acquire_and_chunk_hansard_documents(
         fetch=lambda _url, _agent: (
@@ -133,17 +150,188 @@ async def test_acquire_and_chunk_hansard_persists_source_and_speech_chunks(
     )
     assert report.acquisition.ingested_documents == 1
     assert report.discovery_pages_scanned == 3
-    assert report.chunked_documents == 1
-    assert report.chunk_failures == ()
+    assert report.chunked_documents == 0
+    assert len(report.chunk_failures) == 1
     driver.get.assert_called_once_with(record_url)
     driver.quit.assert_called_once()
     assert len(versions) == 1
     assert versions[0].raw_content_ref is not None
     assert Path(versions[0].raw_content_ref).suffix == ".xml"
     assert versions[0].metadata == {"house": "hor", "sitting_date": "2025-09-04"}
+
+    monkeypatch.setattr(chunk_repository, "save_bulk", save_chunks)
+    recovery_report = await recover_unchunked_hansard_documents(
+        state_path=tmp_path / "source_versions.jsonl",
+        chunk_repository=chunk_repository,
+    )
+    assert recovery_report.chunked_documents == 1
+    assert recovery_report.chunk_failures == ()
     assert chunk_repository.chunks
     assert all(
         chunk.source_document_id == versions[0].source_document_id
         for chunk in chunk_repository.chunks
     )
     assert all(chunk.speech_id for chunk in chunk_repository.chunks)
+
+
+def test_hansard_cli_saves_parsed_speeches_in_sqlite(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Run the operator command through Parser and verify chunks in SQLite."""
+    record_url = (
+        "https://www.aph.gov.au/Parliamentary_Business/Hansard/Hansard_Display"
+        "?bid=chamber%2Fhansardr%2F29171%2F&sid=0000"
+    )
+    xml_content = HANSARD_XML.read_bytes()
+    listing = (
+        "<html><table><tr>"
+        f'<td><a href="{record_url}">Thursday, 4 September 2025</a></td>'
+        "</tr></table></html>"
+    )
+    landing = (
+        listing
+        + '<a href="/Parliamentary_Business/Hansard/Hansreps_2011">House archive</a>'
+        + '<a href="/Parliamentary_Business/Hansard/Hanssen261110">Senate archive</a>'
+    )
+    driver = Mock()
+    driver.window_handles = ["proceedings"]
+    driver.page_source = ""
+    xml_control = Mock()
+    xml_control.is_displayed.return_value = True
+    xml_control.is_enabled.return_value = True
+
+    def open_xml_tab() -> None:
+        """Make the fixture XML available in the second browser tab."""
+        driver.window_handles.append("xml")
+        driver.page_source = xml_content.decode("utf-8")
+
+    xml_control.click.side_effect = open_xml_tab
+    driver.find_element.return_value = xml_control
+
+    def create_driver(*, headless: bool) -> Mock:
+        """Return the simulated headless browser for the CLI run."""
+        assert headless
+        return driver
+
+    monkeypatch.setattr(hansard_source_strategy, "create_driver", create_driver)
+
+    state_path = tmp_path / "hansard" / "source_versions.jsonl"
+    artifact_dir = tmp_path / "hansard" / "artifacts"
+    database_path = tmp_path / "chunks.db"
+    output = StringIO()
+    exit_code = run_cli(
+        [
+            "hansard",
+            "run",
+            "--state-path",
+            str(state_path),
+            "--artifact-dir",
+            str(artifact_dir),
+            "--chunk-db",
+            str(database_path),
+            "--published-since",
+            "2025-09-04T00:00:00Z",
+        ],
+        stdout=output,
+        fetch=lambda url, _user_agent: landing if url.endswith("/Hansard") else listing,
+    )
+
+    assert exit_code == 0
+    assert "chunked_documents=1" in output.getvalue()
+    db_manager = DbManager(str(database_path))
+    repository = SQLiteDocumentChunkRepository(db_manager)
+
+    async def read_chunks() -> list[DocumentChunk]:
+        """Load the chunks persisted by the operator command."""
+        await repository.init()
+        chunks = await repository.list_chunks(source_id="hansard")
+        await (await db_manager.get_db()).close()
+        return chunks
+
+    chunks = asyncio.run(read_chunks())
+    assert chunks
+    assert all(chunk.source_id == "hansard" for chunk in chunks)
+    assert all(chunk.speech_id for chunk in chunks)
+
+
+@pytest.mark.parametrize("failure_stage", ["acquisition", "chunking"])
+def test_hansard_cli_returns_nonzero_when_a_stage_fails(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    failure_stage: str,
+) -> None:
+    """Signal acquisition and chunk failures to an external scheduler."""
+    record_url = (
+        "https://www.aph.gov.au/Parliamentary_Business/Hansard/Hansard_Display"
+        "?bid=chamber%2Fhansardr%2F29171%2F&sid=0000"
+    )
+    listing = (
+        "<html><table><tr>"
+        f'<td><a href="{record_url}">Thursday, 4 September 2025</a></td>'
+        "</tr></table></html>"
+    )
+    landing = (
+        listing
+        + '<a href="/Parliamentary_Business/Hansard/Hansreps_2011">House archive</a>'
+        + '<a href="/Parliamentary_Business/Hansard/Hanssen261110">Senate archive</a>'
+    )
+    if failure_stage == "acquisition":
+
+        def fail_driver(*, headless: bool) -> Mock:
+            """Represent a browser startup failure during acquisition."""
+            assert headless
+            raise RuntimeError("Firefox could not start")
+
+        monkeypatch.setattr(hansard_source_strategy, "create_driver", fail_driver)
+    else:
+        driver = Mock()
+        driver.window_handles = ["proceedings"]
+        driver.page_source = ""
+        xml_control = Mock()
+        xml_control.is_displayed.return_value = True
+        xml_control.is_enabled.return_value = True
+
+        def open_xml_tab() -> None:
+            """Make the fixture XML available to the parser."""
+            driver.window_handles.append("xml")
+            driver.page_source = HANSARD_XML.read_text(encoding="utf-8")
+
+        xml_control.click.side_effect = open_xml_tab
+        driver.find_element.return_value = xml_control
+        monkeypatch.setattr(
+            hansard_source_strategy,
+            "create_driver",
+            lambda *, headless: driver,
+        )
+
+        async def fail_parse(_document: SourceDocument) -> list[DocumentChunk]:
+            """Represent a parser failure after source acquisition."""
+            raise ValueError("invalid test XML")
+
+        monkeypatch.setattr(
+            hansard_service_layer,
+            "parse_document_to_chunks",
+            fail_parse,
+        )
+
+    output = StringIO()
+    exit_code = run_cli(
+        [
+            "hansard",
+            "run",
+            "--state-path",
+            str(tmp_path / "source_versions.jsonl"),
+            "--artifact-dir",
+            str(tmp_path / "artifacts"),
+            "--chunk-db",
+            str(tmp_path / "chunks.db"),
+            "--published-since",
+            "2025-09-04T00:00:00Z",
+        ],
+        stdout=output,
+        fetch=lambda url, _user_agent: landing if url.endswith("/Hansard") else listing,
+    )
+
+    assert exit_code == 1
+    assert "run_status=" in output.getvalue()

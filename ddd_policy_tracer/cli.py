@@ -5,7 +5,10 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from typing import TextIO
 
+import httpx
+
 from .ingestion.cli import run_cli as run_discovery_cli
+from .ingestion.hansard.cli import run_hansard_cli
 
 
 def run_cli(
@@ -16,11 +19,26 @@ def run_cli(
 ) -> int:
     """Route CLI requests to discovery and analysis command flows."""
     args = list(argv)
+    resolved_fetch = fetch or _fetch_text
     if not args:
-        return run_discovery_cli(args, stdout=stdout, fetch=fetch)
+        return run_discovery_cli(args, stdout=stdout, fetch=resolved_fetch)
 
     command = args[0]
+    if command == "hansard":
+        return run_hansard_cli(args[1:], stdout=stdout, fetch=resolved_fetch)
     if command == "acquire":
-        return run_discovery_cli(args, stdout=stdout, fetch=fetch)
+        return run_discovery_cli(args, stdout=stdout, fetch=resolved_fetch)
 
-    return run_discovery_cli(args, stdout=stdout, fetch=fetch)
+    return run_discovery_cli(args, stdout=stdout, fetch=resolved_fetch)
+
+
+def _fetch_text(url: str, user_agent: str) -> str:
+    """Fetch one discovery page using the source strategy's user agent."""
+    response = httpx.get(
+        url,
+        headers={"User-Agent": user_agent},
+        timeout=30,
+        follow_redirects=True,
+    )
+    response.raise_for_status()
+    return response.text
