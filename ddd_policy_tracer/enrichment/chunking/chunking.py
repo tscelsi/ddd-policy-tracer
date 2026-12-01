@@ -36,6 +36,7 @@ class _ChunkProvenance(TypedDict):
     debate_category: str | None
     debate_titles: list[str] | None
     speech_part_type: str | None
+    speech_id: str | None
 
 
 def get_chunker(source_id: str) -> Chunker:
@@ -123,6 +124,7 @@ class MarkdownChunker(Chunker):
         sections = self._splitter.split_text(normalized_text)
         chunk_objs: list[DocumentChunk] = []
         search_from = 0
+        provenance = _chunk_provenance(doc)
 
         for section in sections:
             section_chunks = self._char_splitter.split_text(section.page_content)
@@ -145,6 +147,7 @@ class MarkdownChunker(Chunker):
                     chunk_index=chunk_index,
                     start_char=start_char,
                     end_char=end_char,
+                    speech_id=provenance["speech_id"],
                 )
                 chunk_objs.append(
                     DocumentChunk(
@@ -156,7 +159,7 @@ class MarkdownChunker(Chunker):
                         start_char=start_char,
                         end_char=end_char,
                         chunk_text=chunk_text,
-                        **_chunk_provenance(doc),
+                        **provenance,
                     ),
                 )
                 search_from = max(start_char + 1, end_char - self.config.chunk_overlap_chars)
@@ -279,6 +282,7 @@ class SemanticChunker(Chunker):
             sims.append(similarity)
         return sims
 
+
 def _chunk_provenance(doc: SourceDocument) -> _ChunkProvenance:
     """Map source provenance into explicit chunk fields while retaining source metadata."""
     metadata = doc.metadata or {}
@@ -299,6 +303,7 @@ def _chunk_provenance(doc: SourceDocument) -> _ChunkProvenance:
         "debate_category": _optional_string(metadata.get("debate_category")),
         "debate_titles": _string_list(debate_titles),
         "speech_part_type": _optional_string(metadata.get("speech_part_type")),
+        "speech_id": _optional_string(metadata.get("speech_id")),
     }
 
 
@@ -334,8 +339,11 @@ def build_chunk_id(
     chunk_index: int,
     start_char: int,
     end_char: int,
+    speech_id: str | None = None,
 ) -> str:
     """Create a stable identifier for one chunk of one document version."""
     raw_id = f"{source_id}|{source_document_id}|{checksum}|{chunk_index}|{start_char}|{end_char}"
+    if speech_id is not None:
+        raw_id = f"{raw_id}|{speech_id}"
     digest = sha256(raw_id.encode("utf-8")).hexdigest()
     return f"chunk_{digest[:16]}"

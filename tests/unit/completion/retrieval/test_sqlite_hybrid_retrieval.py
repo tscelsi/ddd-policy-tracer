@@ -63,7 +63,9 @@ def _create_database(path: Path) -> None:
             bill_ids TEXT,
             debate_category TEXT,
             debate_titles TEXT,
-            speech_part_type TEXT
+            speech_part_type TEXT,
+            speech_id TEXT,
+            is_current INTEGER NOT NULL DEFAULT 1
         )
         """,
     )

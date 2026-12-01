@@ -37,6 +37,7 @@ class ExtractedSourceDocument:
     artifact_content: bytes
     extracted_text: str
     published_at: str | None
+    metadata: dict[str, str] | None = None
 
 
 class SkipSourceDocumentError(Exception):
@@ -61,8 +62,9 @@ class AbstractSourceStrategy(abc.ABC):
     ) -> tuple[list[DiscoveredDocument], int]:
         """Discover one or more document URLs from a source.
 
-        Should be idempotent. That is, if called twice, it should only download
-        or extract the same documents one time. We don't want to do too much work.
+        Discovery returns source candidates and may repeat known candidates for
+        correction checks. Persisted versions and checksum comparisons determine
+        whether extraction creates new work.
         """
         raise NotImplementedError
 
@@ -155,6 +157,10 @@ def get_source_strategy(
         return AustraliaInstituteSourceStrategy()
     if source_id == "lowy_institute":
         return LowyInstituteSourceStrategy()
+    if source_id == "hansard":
+        from .hansard.hansard_source_strategy import HansardSourceStrategy
+
+        return HansardSourceStrategy()
     raise ValueError(f"Unsupported source_id: {source_id}")
 
 

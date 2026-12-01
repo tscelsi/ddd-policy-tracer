@@ -35,6 +35,8 @@ def run_cli(
         ),
         epilog=(
             "Examples:\n"
+            "  ddd-policy-tracer acquire --source hansard "
+            "--state-path hansard.jsonl --artifact-dir artifacts\n"
             "  ddd-policy-tracer acquire --source australia_institute "
             "--state-path acquisition.db --artifact-dir artifacts\n"
             "  ddd-policy-tracer acquire --source lowy_institute "
@@ -53,8 +55,9 @@ def run_cli(
         help="Run one acquisition against a source",
         description=(
             "Discover source URLs and persist document versions. "
-            "australia_institute uses sitemap discovery; lowy_institute uses "
-            "paginated /publications?page=N listing discovery and requires "
+            "hansard uses the APH Hansard listing and defaults to a 30-day "
+            "correction window; australia_institute uses sitemap discovery; "
+            "lowy_institute uses paginated /publications?page=N listing discovery and requires "
             "--limit or --published-* guardrails."
         ),
         formatter_class=argparse.RawTextHelpFormatter,
@@ -63,7 +66,7 @@ def run_cli(
         "--source",
         required=True,
         help=(
-            "Source identifier (australia_institute or lowy_institute) "
+            "Source identifier (hansard, australia_institute, or lowy_institute) "
             "stored on every persisted document version."
         ),
     )

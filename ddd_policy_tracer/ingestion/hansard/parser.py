@@ -267,12 +267,12 @@ class Parser:
 
     def parse_talkers(self) -> list[Talker]:
         """Extract talkers from the xml."""
-        talkers: list[Talker] = []
+        talkers_by_id: dict[str, Talker] = {}
         for talker_tag in self.soup.find_all("talker"):
             talker = extract_talker(talker_tag, self.house)
-            if talker is not None:
-                talkers.append(talker)
-        return list(set(talkers))
+            if talker is not None and talker.id is not None:
+                talkers_by_id.setdefault(talker.id, talker)
+        return list(talkers_by_id.values())
 
     async def parse(self) -> None:
         """Extract speeches from the xml."""

@@ -151,6 +151,7 @@ def ingest_source_documents(
                 content_type=extracted.artifact_content_type,
                 created_at=now,
                 updated_at=now,
+                metadata=_merge_metadata(entry.metadata, extracted.metadata),
             )
             repository.add_version(version)
             ingested_documents += 1
@@ -253,3 +254,12 @@ def _build_repository(
 ) -> FilesystemSourceDocumentRepository:
     """Build the configured repository adapter for source versions."""
     return FilesystemSourceDocumentRepository(state_path)
+
+
+def _merge_metadata(
+    discovered_metadata: dict[str, str] | None,
+    extracted_metadata: dict[str, str] | None,
+) -> dict[str, str] | None:
+    """Combine discovery and extraction provenance, favoring fetched metadata."""
+    metadata = {**(discovered_metadata or {}), **(extracted_metadata or {})}
+    return metadata or None

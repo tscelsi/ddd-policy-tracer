@@ -62,6 +62,7 @@ async def test_chunk_metadata_migrates_and_round_trips(tmp_path: Path) -> None:
         debate_category="Bills",
         debate_titles=["Second reading"],
         speech_part_type="speech",
+        speech_id="speech-1",
     )
     await repository.save(chunk)
 
@@ -72,5 +73,47 @@ async def test_chunk_metadata_migrates_and_round_trips(tmp_path: Path) -> None:
     assert saved == chunk
     assert chunk in listed
     assert chunk in without_embedding
+    assert saved.speech_id == "speech-1"
+    connection = await manager.get_db()
+    await connection.close()
+
+
+async def test_hansard_chunk_versions_keep_last_successful_batch_current(tmp_path: Path) -> None:
+    """Keep old chunks historical only after a new Hansard batch is persisted."""
+    manager = DbManager(str(tmp_path / "hansard-versions.db"))
+    repository = SQLiteDocumentChunkRepository(manager)
+    await repository.init()
+
+    original = DocumentChunk(
+        chunk_id="original",
+        source_id="hansard",
+        source_document_id="proceeding-1",
+        document_checksum="checksum-1",
+        chunk_index=0,
+        start_char=0,
+        end_char=5,
+        chunk_text="first",
+        speech_id="speech-1",
+    )
+    corrected = DocumentChunk(
+        chunk_id="corrected",
+        source_id="hansard",
+        source_document_id="proceeding-1",
+        document_checksum="checksum-2",
+        chunk_index=0,
+        start_char=0,
+        end_char=6,
+        chunk_text="second",
+        speech_id="speech-1",
+    )
+
+    await repository.save_bulk(chunks=[original])
+    assert await repository.list_chunks(source_id="hansard") == [original]
+
+    await repository.save_bulk(chunks=[corrected])
+
+    assert await repository.list_chunks(source_id="hansard") == [corrected]
+    historical = await repository.list_chunks(source_id="hansard", include_historical=True)
+    assert {chunk.chunk_id for chunk in historical} == {"original", "corrected"}
     connection = await manager.get_db()
     await connection.close()

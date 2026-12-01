@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import sqlite3
+from dataclasses import replace
 from pathlib import Path
 from typing import Protocol
 
@@ -42,6 +43,7 @@ class AbstractChunkRepository(Protocol):
         *,
         chunk_ids: list[str] | None = None,
         source_id: str | None = None,
+        include_historical: bool = False,
     ) -> list[DocumentChunk]:
         """List all chunks in the repository."""
         ...
@@ -50,6 +52,7 @@ class AbstractChunkRepository(Protocol):
         self,
         *,
         source_id: str | None = None,
+        include_historical: bool = False,
     ) -> list[DocumentChunk]:
         """List all chunks without embeddings in the repository."""
         ...
@@ -92,6 +95,8 @@ class SQLiteDocumentChunkRepository(AbstractChunkRepository):
                     debate_category TEXT,
                     debate_titles TEXT,
                     speech_part_type TEXT,
+                    speech_id TEXT,
+                    is_current INTEGER NOT NULL DEFAULT 1,
                     UNIQUE (
                         source_id,
                         source_document_id,
@@ -103,6 +108,7 @@ class SQLiteDocumentChunkRepository(AbstractChunkRepository):
             )
             async with db.execute("PRAGMA table_info(document_chunks)") as cursor:
                 existing_columns = {row[1] for row in await cursor.fetchall()}
+            needs_current_migration = "is_current" not in existing_columns
             metadata_columns = (
                 ("published_at", "ALTER TABLE document_chunks ADD COLUMN published_at TEXT"),
                 ("speaker_name", "ALTER TABLE document_chunks ADD COLUMN speaker_name TEXT"),
@@ -118,10 +124,32 @@ class SQLiteDocumentChunkRepository(AbstractChunkRepository):
                     "speech_part_type",
                     "ALTER TABLE document_chunks ADD COLUMN speech_part_type TEXT",
                 ),
+                ("speech_id", "ALTER TABLE document_chunks ADD COLUMN speech_id TEXT"),
+                (
+                    "is_current",
+                    "ALTER TABLE document_chunks ADD COLUMN is_current INTEGER NOT NULL DEFAULT 1",
+                ),
             )
             for name, statement in metadata_columns:
                 if name not in existing_columns:
                     await db.execute(statement)
+            if needs_current_migration:
+                await db.execute(
+                    """
+                    UPDATE document_chunks
+                    SET is_current = CASE
+                        WHEN source_id != 'hansard' THEN 1
+                        WHEN document_checksum = (
+                            SELECT newest.document_checksum
+                            FROM document_chunks AS newest
+                            WHERE newest.source_id = document_chunks.source_id
+                              AND newest.source_document_id = document_chunks.source_document_id
+                            ORDER BY newest.rowid DESC
+                            LIMIT 1
+                        ) THEN 1 ELSE 0
+                    END
+                    """,
+                )
             metadata_indexes = (
                 "CREATE INDEX IF NOT EXISTS idx_document_chunks_published_at "
                 "ON document_chunks (published_at)",
@@ -149,7 +177,19 @@ class SQLiteDocumentChunkRepository(AbstractChunkRepository):
         if not chunks:
             return None
 
+        current_versions = _current_versions_by_document(chunks)
         async with self._db_manager.with_transaction() as db:
+            for (source_id, source_document_id), checksum in current_versions.items():
+                await db.execute(
+                    """
+                    UPDATE document_chunks
+                    SET is_current = 0
+                    WHERE source_id = 'hansard'
+                      AND source_id = ? AND source_document_id = ?
+                      AND document_checksum != ?
+                    """,
+                    (source_id, source_document_id, checksum),
+                )
             res = await db.executemany(
                 """
                 INSERT OR IGNORE INTO document_chunks (
@@ -173,8 +213,10 @@ class SQLiteDocumentChunkRepository(AbstractChunkRepository):
                     bill_ids,
                     debate_category,
                     debate_titles,
-                    speech_part_type
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    speech_part_type,
+                    speech_id,
+                    is_current
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(chunk_id) DO UPDATE SET
                     document_checksum=excluded.document_checksum,
                     chunk_index=excluded.chunk_index,
@@ -193,7 +235,9 @@ class SQLiteDocumentChunkRepository(AbstractChunkRepository):
                     bill_ids=excluded.bill_ids,
                     debate_category=excluded.debate_category,
                     debate_titles=excluded.debate_titles,
-                    speech_part_type=excluded.speech_part_type
+                    speech_part_type=excluded.speech_part_type,
+                    speech_id=excluded.speech_id,
+                    is_current=excluded.is_current
                 """,
                 [
                     (
@@ -220,6 +264,8 @@ class SQLiteDocumentChunkRepository(AbstractChunkRepository):
                         if chunk.debate_titles is not None
                         else None,
                         chunk.speech_part_type,
+                        chunk.speech_id,
+                        int(chunk.is_current),
                     )
                     for chunk in chunks
                 ],
@@ -297,7 +343,9 @@ class SQLiteDocumentChunkRepository(AbstractChunkRepository):
                     bill_ids,
                     debate_category,
                     debate_titles,
-                    speech_part_type
+                    speech_part_type,
+                    speech_id,
+                    is_current
                 FROM document_chunks
                 WHERE chunk_id = ?
                 """,
@@ -320,6 +368,7 @@ class SQLiteDocumentChunkRepository(AbstractChunkRepository):
         *,
         chunk_ids: list[str] | None = None,
         source_id: str | None = None,
+        include_historical: bool = False,
     ) -> list[DocumentChunk]:
         """List all chunks in the repository."""
         if chunk_ids is None:
@@ -348,7 +397,9 @@ class SQLiteDocumentChunkRepository(AbstractChunkRepository):
                     bill_ids,
                     debate_category,
                     debate_titles,
-                    speech_part_type
+                    speech_part_type,
+                    speech_id,
+                    is_current
                 FROM document_chunks
             """
             filters: list[str] = []
@@ -360,6 +411,8 @@ class SQLiteDocumentChunkRepository(AbstractChunkRepository):
             if source_id:
                 filters.append("source_id = ?")
                 vars.append(source_id)
+            if not include_historical:
+                filters.append("(source_id != 'hansard' OR is_current = 1)")
             if filters:
                 query += " WHERE " + " AND ".join(filters)
             async with db.execute(query, tuple(vars)) as curs:
@@ -375,6 +428,7 @@ class SQLiteDocumentChunkRepository(AbstractChunkRepository):
         self,
         *,
         source_id: str | None = None,
+        include_historical: bool = False,
     ) -> list[DocumentChunk]:
         """List all chunks without embeddings in the repository."""
         async with self._db_manager.with_transaction() as db:
@@ -400,7 +454,9 @@ class SQLiteDocumentChunkRepository(AbstractChunkRepository):
                     dc.bill_ids,
                     dc.debate_category,
                     dc.debate_titles,
-                    dc.speech_part_type
+                    dc.speech_part_type,
+                    dc.speech_id,
+                    dc.is_current
                 FROM document_chunks dc
                 LEFT JOIN chunk_embeddings ce ON dc.chunk_id = ce.chunk_id
                 WHERE ce.chunk_id IS NULL
@@ -409,6 +465,8 @@ class SQLiteDocumentChunkRepository(AbstractChunkRepository):
             if source_id:
                 query += " AND dc.source_id = ?"
                 vars.append(source_id)
+            if not include_historical:
+                query += " AND (dc.source_id != 'hansard' OR dc.is_current = 1)"
             async with db.execute(query, tuple(vars)) as curs:
                 rows = await curs.fetchall()
         return [_document_chunk_from_row(row) for row in rows]
@@ -440,35 +498,26 @@ class FilesystemDocumentChunkRepository:
         return False
 
     def add_chunks(self, chunks: list[DocumentChunk]) -> int:
-        """Append chunk records to JSONL and return inserted count."""
+        """Persist chunks and switch current versions only after the new batch is ready."""
         if not chunks:
             return 0
 
-        with self._state_path.open("a", encoding="utf-8") as handle:
-            for chunk in chunks:
-                record: dict[str, object] = {
-                    "chunk_id": chunk.chunk_id,
-                    "source_id": chunk.source_id,
-                    "source_document_id": chunk.source_document_id,
-                    "document_checksum": chunk.document_checksum,
-                    "chunk_index": chunk.chunk_index,
-                    "start_char": chunk.start_char,
-                    "end_char": chunk.end_char,
-                    "chunk_text": chunk.chunk_text,
-                    "metadata": chunk.metadata,
-                    "published_at": chunk.published_at,
-                    "speaker_name": chunk.speaker_name,
-                    "talker_id": chunk.talker_id,
-                    "party": chunk.party,
-                    "electorate": chunk.electorate,
-                    "house": chunk.house,
-                    "chamber": chunk.chamber,
-                    "bill_ids": chunk.bill_ids,
-                    "debate_category": chunk.debate_category,
-                    "debate_titles": chunk.debate_titles,
-                    "speech_part_type": chunk.speech_part_type,
-                }
-                handle.write(json.dumps(record, ensure_ascii=True) + "\n")
+        existing = self._read_all()
+        current_versions = _current_versions_by_document(chunks)
+        existing = [
+            replace(chunk, is_current=False)
+            if (
+                (chunk.source_id, chunk.source_document_id) in current_versions
+                and chunk.document_checksum
+                != current_versions[(chunk.source_id, chunk.source_document_id)]
+            )
+            else chunk
+            for chunk in existing
+        ]
+        existing.extend(chunks)
+        with self._state_path.open("w", encoding="utf-8") as handle:
+            for chunk in existing:
+                handle.write(chunk.serialize() + "\n")
         return len(chunks)
 
     def list_chunks(
@@ -477,6 +526,7 @@ class FilesystemDocumentChunkRepository:
         source_id: str,
         source_document_id: str,
         document_checksum: str,
+        include_historical: bool = False,
     ) -> list[DocumentChunk]:
         """List JSONL chunks for one document version ordered by index."""
         matches = [
@@ -485,6 +535,7 @@ class FilesystemDocumentChunkRepository:
             if chunk.source_id == source_id
             and chunk.source_document_id == source_document_id
             and chunk.document_checksum == document_checksum
+            and (include_historical or chunk.is_current)
         ]
         return sorted(matches, key=lambda chunk: chunk.chunk_index)
 
@@ -509,6 +560,8 @@ class FilesystemDocumentChunkRepository:
                     start_char=payload["start_char"],
                     end_char=payload["end_char"],
                     chunk_text=payload["chunk_text"],
+                    topics=payload.get("topics"),
+                    embedding=payload.get("embedding"),
                     metadata=payload.get("metadata"),
                     published_at=payload.get("published_at"),
                     speaker_name=payload.get("speaker_name"),
@@ -521,6 +574,8 @@ class FilesystemDocumentChunkRepository:
                     debate_category=payload.get("debate_category"),
                     debate_titles=payload.get("debate_titles"),
                     speech_part_type=payload.get("speech_part_type"),
+                    speech_id=payload.get("speech_id"),
+                    is_current=payload.get("is_current", True),
                 ),
             )
         return chunks
@@ -555,4 +610,28 @@ def _document_chunk_from_row(
         debate_category=row[18],
         debate_titles=json.loads(row[19]) if row[19] else None,
         speech_part_type=row[20],
+        speech_id=row[21],
+        is_current=bool(row[22]),
     )
+
+
+def _current_versions_by_document(
+    chunks: list[DocumentChunk],
+) -> dict[tuple[str, str], str]:
+    """Require one current checksum per source document in a chunk batch."""
+    current_versions: dict[tuple[str, str], str] = {}
+    for chunk in chunks:
+        if not chunk.is_current:
+            continue
+        if chunk.source_id != "hansard":
+            continue
+        document_key = (chunk.source_id, chunk.source_document_id)
+        current_checksum = current_versions.setdefault(
+            document_key,
+            chunk.document_checksum,
+        )
+        if current_checksum != chunk.document_checksum:
+            raise ValueError(
+                f"Chunk batch contains multiple current versions for {document_key}",
+            )
+    return current_versions

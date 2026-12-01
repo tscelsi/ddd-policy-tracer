@@ -11,7 +11,7 @@ from pathlib import Path
 from threading import Lock
 
 import sqlite_vec  # type: ignore[import-untyped]
-from sqlite_vec import serialize_float32  # type: ignore[import-untyped]
+from sqlite_vec import serialize_float32
 
 from ddd_policy_tracer.completion.filtering.metadata_filters import (
     MetadataFilter,
@@ -49,6 +49,7 @@ class SQLiteChunkResult:
     debate_category: str | None = None
     debate_titles: list[str] | None = None
     speech_part_type: str | None = None
+    speech_id: str | None = None
 
 
 class SQLiteHybridRetriever:
@@ -132,11 +133,16 @@ class SQLiteHybridRetriever:
                        chunks.debate_category,
                        chunks.debate_titles,
                        chunks.speech_part_type,
+                       chunks.speech_id,
                        nearest.distance
                 FROM (
                     SELECT chunk_id, distance
                     FROM chunk_embeddings
                     WHERE embedding MATCH ? AND k = ?
+                      AND chunk_id IN (
+                          SELECT chunk_id FROM document_chunks
+                          WHERE source_id != 'hansard' OR is_current = 1
+                      )
                       AND (
                         ? = 1 OR chunk_id IN (
                             SELECT chunk_id
@@ -162,7 +168,7 @@ class SQLiteHybridRetriever:
         finally:
             connection.close()
 
-        return [_chunk_result(row, vector_distance=float(row[20])) for row in rows]
+        return [_chunk_result(row, vector_distance=float(row[21])) for row in rows]
 
     def search_bm25(
         self,
@@ -201,8 +207,9 @@ class SQLiteHybridRetriever:
                        debate_category,
                        debate_titles,
                        speech_part_type,
+                       speech_id,
                        bm25(chunks_fts, 0, 0, 0, 0, 0, 0, 0, 0, 1.0,
-                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0) AS score
+                            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) AS score
                 FROM chunks_fts
                 WHERE chunks_fts MATCH ?
                   AND (
@@ -222,7 +229,7 @@ class SQLiteHybridRetriever:
                 """,
                 (fts_query, *filter_parameters, limit),
             ).fetchall()
-        return [_chunk_result(row, bm25_score=float(row[20])) for row in rows]
+        return [_chunk_result(row, bm25_score=float(row[21])) for row in rows]
 
     def search_hybrid(
         self,
@@ -296,6 +303,7 @@ class SQLiteHybridRetriever:
                 debate_category UNINDEXED,
                 debate_titles UNINDEXED,
                 speech_part_type UNINDEXED,
+                speech_id UNINDEXED,
                 tokenize='unicode61'
             )
             """,
@@ -308,8 +316,9 @@ class SQLiteHybridRetriever:
                        start_char, end_char, topics, metadata, chunk_text,
                        published_at, speaker_name, talker_id, party, electorate,
                        house, chamber, bill_ids, debate_category, debate_titles,
-                       speech_part_type
+                       speech_part_type, speech_id
                 FROM document_chunks
+                WHERE source_id != 'hansard' OR is_current = 1
                 """,
             )
             self._fts_connection.executemany(
@@ -319,8 +328,8 @@ class SQLiteHybridRetriever:
                     start_char, end_char, topics, metadata, chunk_text,
                     published_at, speaker_name, talker_id, party, electorate,
                     house, chamber, bill_ids, debate_category, debate_titles,
-                    speech_part_type
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    speech_part_type, speech_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     (
@@ -380,6 +389,7 @@ def _chunk_result(
         debate_category=_optional_str(row[17]),
         debate_titles=_json_string_list(row[18]),
         speech_part_type=_optional_str(row[19]),
+        speech_id=_optional_str(row[20]),
         vector_distance=vector_distance,
         bm25_score=bm25_score,
     )

@@ -26,6 +26,7 @@ class DiscoveredDocument:
 
     source_url: str
     published_at: str | None
+    metadata: dict[str, str] | None = None
 
 
 LOWY_PUBLICATIONS_BASE_URL = "https://www.lowyinstitute.org/publications"
@@ -66,10 +67,18 @@ class SQLiteSourceDocumentRepository:
                     raw_content_ref TEXT NOT NULL,
                     content_type TEXT NOT NULL,
                     created_at TEXT NOT NULL,
-                    updated_at TEXT NOT NULL
+                    updated_at TEXT NOT NULL,
+                    metadata TEXT
                 )
                 """,
             )
+            columns = {
+                row[1] for row in connection.execute("PRAGMA table_info(source_document_versions)")
+            }
+            if "metadata" not in columns:
+                connection.execute(
+                    "ALTER TABLE source_document_versions ADD COLUMN metadata TEXT",
+                )
 
     def get_latest(
         self,
@@ -83,7 +92,7 @@ class SQLiteSourceDocumentRepository:
                 """
                 SELECT source_id, source_document_id, source_url, published_at,
                        retrieved_at, checksum, normalized_text,
-                       raw_content_ref, content_type, created_at, updated_at
+                       raw_content_ref, content_type, created_at, updated_at, metadata
                 FROM source_document_versions
                 WHERE source_id = ? AND source_document_id = ?
                 ORDER BY id DESC
@@ -95,7 +104,7 @@ class SQLiteSourceDocumentRepository:
         if row is None:
             return None
 
-        return SourceDocument(*row)
+        return _source_document_from_row(row)
 
     def add_version(self, version: SourceDocument) -> None:
         """Persist a new append-only source document version record."""
@@ -131,7 +140,7 @@ class SQLiteSourceDocumentRepository:
                 """
                 SELECT source_id, source_document_id, source_url, published_at,
                        retrieved_at, checksum, normalized_text,
-                       raw_content_ref, content_type, created_at, updated_at
+                       raw_content_ref, content_type, created_at, updated_at, metadata
                 FROM source_document_versions
                 WHERE source_id = ?
                 ORDER BY id ASC
@@ -139,7 +148,7 @@ class SQLiteSourceDocumentRepository:
                 (source_id,),
             ).fetchall()
 
-        return [SourceDocument(*row) for row in rows]
+        return [_source_document_from_row(row) for row in rows]
 
 
 class FilesystemSourceDocumentRepository:
@@ -238,6 +247,8 @@ class DiskArtifactStore:
             ext = "pdf"
         elif filetype == "text/html":
             ext = "html"
+        elif filetype in {"application/xml", "text/xml"}:
+            ext = "xml"
         safe_id = source_document_id.replace("://", "_").replace("/", "_").replace("?", "_")
         file_path = self._artifact_dir / f"{safe_id}_{uuid4().hex}.{ext}"
         file_path.write_bytes(content)
@@ -247,6 +258,26 @@ class DiskArtifactStore:
         """Read raw content from disk using the provided artifact reference."""
         file_path = Path(artifact_ref)
         return file_path.read_bytes()
+
+
+def _source_document_from_row(row: sqlite3.Row | tuple[object, ...]) -> SourceDocument:
+    """Rebuild a typed source version from its SQLite row."""
+    metadata_value = row[11]
+    metadata = json.loads(metadata_value) if isinstance(metadata_value, str) else None
+    return SourceDocument(
+        source_id=str(row[0]),
+        source_document_id=str(row[1]),
+        source_url=str(row[2]) if row[2] is not None else None,
+        published_at=str(row[3]) if row[3] is not None else None,
+        retrieved_at=str(row[4]),
+        checksum=str(row[5]),
+        normalized_text=str(row[6]),
+        raw_content_ref=str(row[7]) if row[7] is not None else None,
+        content_type=str(row[8]),
+        created_at=str(row[9]),
+        updated_at=str(row[10]),
+        metadata=metadata,
+    )
 
 
 def discover_sitemap_entries(

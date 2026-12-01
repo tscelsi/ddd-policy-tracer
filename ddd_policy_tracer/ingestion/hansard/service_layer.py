@@ -1,16 +1,205 @@
 """Service layer for converting Hansard speech parts and talker info into source documents."""
 
 import logging
+from collections.abc import Callable
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime, time
+from pathlib import Path
+from typing import Any
 
+from ddd_policy_tracer.enrichment.chunking.adapters import AbstractChunkRepository
+from ddd_policy_tracer.enrichment.chunking.chunking import build_chunk_id, get_chunker
+from ddd_policy_tracer.enrichment.chunking.models import DocumentChunk
 from ddd_policy_tracer.ingestion.adapters import FilesystemSourceDocumentRepository
-from ddd_policy_tracer.ingestion.domain import SourceDocument, compute_checksum
+from ddd_policy_tracer.ingestion.domain import (
+    SourceDocument,
+    compute_checksum,
+    normalize_source_document_id,
+)
 from ddd_policy_tracer.ingestion.hansard.division import parse_name
-from ddd_policy_tracer.ingestion.hansard.models import Talker
+from ddd_policy_tracer.ingestion.hansard.models import HouseType, Speech, SpeechPart, Talker
 from ddd_policy_tracer.ingestion.hansard.part_repository import AbstractPartRepository
 from ddd_policy_tracer.ingestion.hansard.talker_repository import AbstractTalkerRepository
-from ddd_policy_tracer.utils.time_helpers import utc_isoformat, utc_now_isoformat
+from ddd_policy_tracer.ingestion.service_layer import (
+    AcquisitionReport,
+    get_source_document_versions,
+    ingest_source_documents,
+)
+from ddd_policy_tracer.ingestion.source_strategies import get_source_strategy
+from ddd_policy_tracer.utils.time_helpers import utc_now_isoformat
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class HansardPipelineReport:
+    """Capture acquisition and speech-chunking outcomes for one Hansard run."""
+
+    acquisition: AcquisitionReport
+    discovery_pages_scanned: int
+    chunked_documents: int
+    skipped_documents: int
+    chunk_failures: tuple[str, ...]
+
+
+async def acquire_and_chunk_hansard_documents(
+    *,
+    fetch: Callable[[str, str], str],
+    artifact_dir: Path,
+    state_path: Path,
+    chunk_repository: AbstractChunkRepository,
+    published_since: datetime | None = None,
+    limit: int | None = None,
+) -> HansardPipelineReport:
+    """Acquire listed Hansard proceedings and retry missing speech chunks."""
+    strategy = get_source_strategy("hansard")
+    discovered_documents, pages_scanned = strategy.discover_documents(
+        fetch=fetch,
+        published_since=published_since,
+        limit=limit,
+    )
+    acquisition_report = ingest_source_documents(
+        source_id="hansard",
+        artifact_dir=artifact_dir,
+        discovered_documents=discovered_documents,
+        state_path=state_path,
+        repository_backend="filesystem",
+    )
+    await chunk_repository.init()
+
+    candidate_ids = {
+        normalize_source_document_id(document.source_url) for document in discovered_documents
+    }
+    latest_versions: dict[str, SourceDocument] = {}
+    for version in get_source_document_versions(state_path=state_path, source_id="hansard"):
+        if version.source_document_id in candidate_ids:
+            latest_versions[version.source_document_id] = version
+
+    known_chunks = await chunk_repository.list_chunks(
+        source_id="hansard",
+        include_historical=True,
+    )
+    chunked_versions = {
+        (chunk.source_document_id, chunk.document_checksum) for chunk in known_chunks
+    }
+    chunked_documents = 0
+    skipped_documents = 0
+    chunk_failures: list[str] = []
+    for source_document_id, version in latest_versions.items():
+        if (source_document_id, version.checksum) in chunked_versions:
+            continue
+        try:
+            chunks = await parse_document_to_chunks(version)
+            if not chunks:
+                skipped_documents += 1
+                continue
+            await chunk_repository.save_bulk(chunks=chunks)
+            chunked_versions.add((source_document_id, version.checksum))
+            chunked_documents += 1
+        except Exception as exc:
+            chunk_failures.append(f"{source_document_id}: {exc}")
+            logger.exception(
+                "Hansard speech parsing or chunk persistence failed for %s",
+                source_document_id,
+            )
+
+    return HansardPipelineReport(
+        acquisition=acquisition_report,
+        discovery_pages_scanned=pages_scanned,
+        chunked_documents=chunked_documents,
+        skipped_documents=skipped_documents,
+        chunk_failures=tuple(chunk_failures),
+    )
+
+
+async def parse_document_to_chunks(document: SourceDocument) -> list[DocumentChunk]:
+    """Parse one persisted proceedings version into version-bound speech chunks."""
+    from ddd_policy_tracer.ingestion.hansard.parser import Parser
+
+    if document.source_id != "hansard":
+        raise ValueError(f"Expected a Hansard source document, got {document.source_id}")
+    if document.raw_content_ref is None:
+        raise ValueError("Hansard source document has no raw XML artifact reference")
+    if document.metadata is None or document.metadata.get("house") is None:
+        raise ValueError("Hansard source document metadata has no house")
+
+    try:
+        house = HouseType(document.metadata["house"])
+    except ValueError as exc:
+        raise ValueError(
+            f"Unsupported Hansard house value: {document.metadata['house']}",
+        ) from exc
+
+    parser = Parser(
+        house=house,
+        filepath=document.raw_content_ref,
+    )
+    await parser.parse()
+    talker_map = {talker.id: talker for talker in parser.parse_talkers() if talker.id is not None}
+    parts_by_speech_id: dict[str, list[SpeechPart]] = {}
+    for part in parser.parts:
+        if isinstance(part, SpeechPart):
+            parts_by_speech_id.setdefault(part.speech_id, []).append(part)
+
+    chunker = get_chunker("hansard")
+    chunks: list[DocumentChunk] = []
+    for speech_id, parts in parts_by_speech_id.items():
+        speech = Speech.from_parts(parts)
+        speech_text = speech.to_string().strip()
+        if not speech_text:
+            logger.warning(
+                "Skipping Hansard speech with no text source_document_id=%s speech_id=%s",
+                document.source_document_id,
+                speech_id,
+            )
+            continue
+
+        first_part = speech.parts[0]
+        talker = talker_map.get(speech.talker_id)
+        speech_metadata: dict[str, Any] = {
+            **(document.metadata or {}),
+            "speech_id": speech.id,
+            "talker_id": speech.talker_id,
+            "house": first_part.house.value,
+            "chamber": first_part.chamber.value,
+            "bill_ids": first_part.bill_ids,
+            "debate_category": first_part.debate_category,
+            "debate_titles": [
+                title
+                for title in (first_part.subdebate_1_title, first_part.subdebate_2_title)
+                if title
+            ],
+        }
+        if talker is not None:
+            speech_metadata["talker"] = talker.model_dump()
+
+        speech_document = replace(
+            document,
+            normalized_text=speech_text,
+            published_at=datetime.combine(first_part.date, time.min, tzinfo=UTC).isoformat(),
+            metadata=speech_metadata,
+        )
+        speech_chunks = chunker.chunk_document(doc=speech_document)
+        for chunk in speech_chunks:
+            chunk_index = len(chunks)
+            chunks.append(
+                replace(
+                    chunk,
+                    chunk_index=chunk_index,
+                    chunk_id=build_chunk_id(
+                        source_id=chunk.source_id,
+                        source_document_id=chunk.source_document_id,
+                        checksum=chunk.document_checksum,
+                        chunk_index=chunk_index,
+                        start_char=chunk.start_char,
+                        end_char=chunk.end_char,
+                        speech_id=speech.id,
+                    ),
+                    speech_id=speech.id,
+                    is_current=True,
+                ),
+            )
+    return chunks
 
 
 async def convert_speeches_to_documents(
@@ -29,13 +218,15 @@ async def convert_speeches_to_documents(
     for part in speech_parts:
         talker = talker_map.get(part.talker_id)
         if talker is None:
-            logger.warning(f"Skipping speech part {part.id} with missing talker {part.talker_id}")
+            logger.warning(
+                f"Skipping speech part {part.part_id} with missing talker {part.talker_id}",
+            )
             continue
         document = SourceDocument(
             source_id="hansard",
-            source_document_id=f"{talker.id}_{part.id}",
+            source_document_id=f"{talker.id}_{part.part_id}",
             source_url=None,
-            published_at=utc_isoformat(part.date),
+            published_at=datetime.combine(part.date, time.min, tzinfo=UTC).isoformat(),
             retrieved_at=now,
             checksum=compute_checksum(part.speech_content.encode("utf-8")),
             normalized_text=part.speech_content,
@@ -61,7 +252,7 @@ async def convert_speeches_to_documents(
             doc_repo.add_version(document)
             ingested_documents += 1
         except Exception as e:
-            logger.error(f"Failed to save document for speech part {part.id}: {e}")
+            logger.error(f"Failed to save document for speech part {part.part_id}: {e}")
             failed_documents += 1
     logger.info(
         f"""Finished converting speeches to documents:

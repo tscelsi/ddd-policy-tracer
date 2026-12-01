@@ -1,0 +1,138 @@
+"""Verify the Hansard acquisition and speech-chunking application flow."""
+
+from datetime import UTC, datetime
+from pathlib import Path
+
+import httpx
+import pytest
+
+from ddd_policy_tracer.enrichment.chunking.models import DocumentChunk
+from ddd_policy_tracer.ingestion.hansard.service_layer import acquire_and_chunk_hansard_documents
+from ddd_policy_tracer.ingestion.service_layer import get_source_document_versions
+
+HANSARD_XML = (
+    Path(__file__).parent.parent
+    / "unit"
+    / "ingestion"
+    / "hansard"
+    / "_files"
+    / "test_hansard.xml"
+)
+
+
+class _ChunkRepository:
+    """Keep persisted chunks in memory for one application-flow test."""
+
+    def __init__(self) -> None:
+        """Prepare storage for one pipeline execution."""
+        self.chunks: list[DocumentChunk] = []
+
+    async def init(self) -> None:
+        """Prepare the fake chunk repository."""
+
+    async def list_chunks(
+        self,
+        *,
+        chunk_ids: list[str] | None = None,
+        source_id: str | None = None,
+        include_historical: bool = False,
+    ) -> list[DocumentChunk]:
+        """Return chunks matching the requested source and history scope."""
+        _ = chunk_ids, include_historical
+        return [chunk for chunk in self.chunks if source_id is None or chunk.source_id == source_id]
+
+    async def save_bulk(self, *, chunks: list[DocumentChunk]) -> None:
+        """Persist the complete generated chunk batch."""
+        self.chunks.extend(chunks)
+
+    async def save(self, chunk: DocumentChunk) -> None:
+        """Persist one chunk through the repository contract."""
+        self.chunks.append(chunk)
+
+    async def save_embeddings(self, *, chunks: list[DocumentChunk]) -> None:
+        """Accept embedding updates for compatibility with the repository port."""
+        _ = chunks
+
+    async def get_chunk(self, *, chunk_id: str) -> DocumentChunk | None:
+        """Find one stored chunk by its identity."""
+        return next((chunk for chunk in self.chunks if chunk.chunk_id == chunk_id), None)
+
+    async def list_chunks_without_embedding(
+        self,
+        *,
+        source_id: str | None = None,
+        include_historical: bool = False,
+    ) -> list[DocumentChunk]:
+        """Return stored chunks without embeddings."""
+        _ = include_historical
+        return [
+            chunk
+            for chunk in self.chunks
+            if chunk.embedding is None and (source_id is None or chunk.source_id == source_id)
+        ]
+
+
+async def test_acquire_and_chunk_hansard_persists_source_and_speech_chunks(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Save a proceedings XML version and parse its speeches into chunks."""
+    record_url = (
+        "https://www.aph.gov.au/Parliamentary_Business/Hansard/Hansard_Display"
+        "?bid=chamber%2Fhansardr%2F29171%2F&sid=0000"
+    )
+    xml_content = HANSARD_XML.read_bytes()
+    responses = iter(
+        [
+            httpx.Response(
+                200,
+                text='<a href="/xml/proceedings.xml">View XML</a>',
+                request=httpx.Request("GET", record_url),
+            ),
+            httpx.Response(
+                200,
+                content=xml_content,
+                headers={"Content-Type": "application/xml"},
+                request=httpx.Request("GET", "https://www.aph.gov.au/xml/proceedings.xml"),
+            ),
+        ],
+    )
+
+    def get(url: str, **_kwargs: object) -> httpx.Response:
+        return next(responses)
+
+    monkeypatch.setattr(
+        "ddd_policy_tracer.ingestion.hansard.hansard_source_strategy.httpx.get",
+        get,
+    )
+    chunk_repository = _ChunkRepository()
+
+    report = await acquire_and_chunk_hansard_documents(
+        fetch=lambda _url, _agent: (
+            "<html><table><tr>"
+            f'<td><a href="{record_url}">Thursday, 4 September 2025</a></td>'
+            "</tr></table></html>"
+        ),
+        artifact_dir=tmp_path / "artifacts",
+        state_path=tmp_path / "source_versions.jsonl",
+        chunk_repository=chunk_repository,
+        published_since=datetime(2025, 9, 4, tzinfo=UTC),
+    )
+
+    versions = get_source_document_versions(
+        state_path=tmp_path / "source_versions.jsonl",
+        source_id="hansard",
+    )
+    assert report.acquisition.ingested_documents == 1
+    assert report.chunked_documents == 1
+    assert report.chunk_failures == ()
+    assert len(versions) == 1
+    assert versions[0].raw_content_ref is not None
+    assert Path(versions[0].raw_content_ref).suffix == ".xml"
+    assert versions[0].metadata == {"house": "hor", "sitting_date": "2025-09-04"}
+    assert chunk_repository.chunks
+    assert all(
+        chunk.source_document_id == versions[0].source_document_id
+        for chunk in chunk_repository.chunks
+    )
+    assert all(chunk.speech_id for chunk in chunk_repository.chunks)

@@ -48,6 +48,8 @@ class DocumentChunk:
     debate_category: str | None = None
     debate_titles: list[str] | None = None
     speech_part_type: str | None = None
+    speech_id: str | None = None
+    is_current: bool = True
 
     def update_embedding(self, embedding: list[float] | None) -> DocumentChunk:
         """Update the chunk with a new embedding vector."""
@@ -74,6 +76,8 @@ class DocumentChunk:
             debate_category=self.debate_category,
             debate_titles=self.debate_titles,
             speech_part_type=self.speech_part_type,
+            speech_id=self.speech_id,
+            is_current=self.is_current,
         )
 
     def update_topics(self, topics: list[Topic]) -> DocumentChunk:
@@ -101,6 +105,8 @@ class DocumentChunk:
             debate_category=self.debate_category,
             debate_titles=self.debate_titles,
             speech_part_type=self.speech_part_type,
+            speech_id=self.speech_id,
+            is_current=self.is_current,
         )
 
     def serialize(self) -> str:
@@ -129,6 +135,8 @@ class DocumentChunk:
                 "debate_category": self.debate_category,
                 "debate_titles": self.debate_titles,
                 "speech_part_type": self.speech_part_type,
+                "speech_id": self.speech_id,
+                "is_current": self.is_current,
             },
             default=str,
         )
