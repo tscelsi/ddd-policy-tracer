@@ -107,17 +107,16 @@ class RagCompletionService:
         limit: int = 10,
     ) -> Sequence[RetrievedChunk]:
         """Return the ranked evidence for a question."""
-        result = await self._retrieve(question, limit=limit)
-        return result.evidence
+        evidence, _ = await self._retrieve_with_context(question, limit=limit)
+        return evidence
 
-    async def _retrieve(
+    async def _retrieve_with_context(
         self,
         question: str,
         *,
-        limit: int = 10,
-        context: MetadataFilterContext | None = None,
-    ) -> RetrievedCompletion:
-        """Resolve constraints, retrieve evidence, and retain the applied filter labels."""
+        limit: int,
+    ) -> tuple[Sequence[RetrievedChunk], str | None]:
+        """Find candidate evidence and retain relevant seed claims for synthesis."""
         reference_date = datetime.now(_CANBERRA).date()
         # Extract metadata constraints from the question, or raise if clarification is needed.
         logger.info(f"Extracting metadata filters for query '{question}'")
@@ -218,23 +217,30 @@ class RagCompletionService:
         )
         seed_contexts: tuple[SeedDocumentContext, ...] = ()
         if seed_source_document_ids:
-            seed_texts = await asyncio.to_thread(
-                self._retriever.source_document_texts,
-                seed_source_document_ids,
+            seed_query_embedding = await asyncio.to_thread(
+                embed_query,
+                question,
+                embedding_service=self._embedding_service,
             )
-            missing_seed_ids = set(seed_source_document_ids) - seed_texts.keys()
-            if missing_seed_ids:
-                missing = ", ".join(sorted(missing_seed_ids))
-                raise ClarificationRequiredError(
-                    f"I couldn't retrieve the requested seed speech {missing}. "
-                    "Could you choose another speech?",
+            relevant_seed_evidence = await asyncio.to_thread(
+                self._retriever.search_hybrid,
+                query=question,
+                query_embedding=seed_query_embedding,
+                limit=min(limit, 5),
+                filters=MetadataFilter(source_document_ids=seed_source_document_ids),
+            )
+            seed_chunks_by_document: dict[str, list[str]] = {}
+            for chunk in relevant_seed_evidence:
+                seed_chunks_by_document.setdefault(chunk.source_document_id, []).append(
+                    chunk.chunk_text,
                 )
             seed_contexts = tuple(
                 SeedDocumentContext(
                     source_document_id=source_document_id,
-                    text=seed_texts[source_document_id],
+                    text="\n".join(seed_chunks_by_document[source_document_id]),
                 )
                 for source_document_id in seed_source_document_ids
+                if source_document_id in seed_chunks_by_document
             )
         plan = RetrievalPlan(
             question=question,
@@ -242,23 +248,35 @@ class RagCompletionService:
             seed_contexts=seed_contexts,
         )
         logger.info(f"Validated retrieval plan for query '{question}': {plan}")
-        query_embedding = await asyncio.to_thread(
-            embed_query,
-            plan.retrieval_query,
-            embedding_service=self._embedding_service,
-        )
-        logger.info("Query embedding generated")
-        logger.info(f"Searching hybrid evidence for query '{question}'")
-        evidence = await asyncio.to_thread(
-            self._retriever.search_hybrid,
-            query=plan.retrieval_query,
-            query_embedding=query_embedding,
-            limit=limit,
-            filters=plan.exact_match,
-        )
+        if seed_source_document_ids and not seed_contexts:
+            evidence: Sequence[RetrievedChunk] = ()
+        else:
+            query_embedding = await asyncio.to_thread(
+                embed_query,
+                plan.retrieval_query,
+                embedding_service=self._embedding_service,
+            )
+            logger.info("Query embedding generated")
+            logger.info(f"Searching hybrid evidence for query '{question}'")
+            evidence = await asyncio.to_thread(
+                self._retriever.search_hybrid,
+                query=plan.retrieval_query,
+                query_embedding=query_embedding,
+                limit=limit,
+                filters=plan.exact_match,
+                exclude_source_document_ids=seed_source_document_ids,
+            )
         logger.info(f"Retrieved {len(evidence)} evidence passages")
         logger.debug(f"Evidence passages: {evidence}")
-        return RetrievedCompletion(evidence=evidence, applied_filters=applied_filters)
+        comparison_context = (
+            "\n\n".join(
+                f"Seed speech {context.source_document_id}:\n{context.text}"
+                for context in seed_contexts
+            )
+            if seed_contexts
+            else None
+        )
+        return evidence, comparison_context
 
     async def completion(
         self,
@@ -270,7 +288,10 @@ class RagCompletionService:
         """Extract constraints, clarify unresolved intent, and answer from filtered evidence."""
         logger.info(f"Generating completion for query '{question}'")
         try:
-            retrieved = await self._retrieve(question, limit=limit, context=context)
+            evidence, comparison_context = await self._retrieve_with_context(
+                question,
+                limit=limit,
+            )
         except (ClarificationRequiredError, UnsupportedFilterError) as exc:
             return self._clarification_run(
                 str(exc),
@@ -281,6 +302,7 @@ class RagCompletionService:
             self._synthesizer.synthesize,
             question=question,
             evidence=evidence,
+            seed_context=comparison_context,
         )
         logger.info(f"Answer generated for query '{question}': {answer}")
         return CompletionRun(

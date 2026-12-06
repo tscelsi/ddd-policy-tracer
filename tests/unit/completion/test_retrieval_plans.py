@@ -24,6 +24,7 @@ from ddd_policy_tracer.completion.filtering.resolvers.speaker_name_resolver impo
 from ddd_policy_tracer.completion.retrieval.sqlite_retrieval import SQLiteHybridRetriever
 from ddd_policy_tracer.completion.service_layer import RagCompletionService
 from ddd_policy_tracer.completion.synthesis.answer_synthesizer import AnswerSynthesizer
+from ddd_policy_tracer.completion.synthesis.generators.base_generator import AbstractAnswerGenerator
 from ddd_policy_tracer.completion.synthesis.models import AnswerClaim, AnswerDraft, EvidenceChunk
 
 _DOCUMENTS = (
@@ -50,6 +51,14 @@ _DOCUMENTS = (
         "Other Member",
         "The budget funds local roads.",
         [1.0, 0.0, 0.0],
+    ),
+    (
+        "contrary-chunk",
+        "contrary-speech",
+        "talker-carol",
+        "Carol",
+        "Climate transition cannot protect workers and will eliminate their jobs.",
+        [0.1, 0.9, 0.0],
     ),
 )
 
@@ -93,10 +102,11 @@ class FixedSpeakerResolver(AbstractSpeakerNameResolver):
     """Resolve the test speaker name to its stable corpus identity."""
 
     async def resolve(self, speaker_names: Sequence[str]) -> SpeakerResolution:
-        """Return Alice's identity only when the plan requests that speaker."""
-        if speaker_names:
-            return SpeakerResolution(talker_ids=("talker-alice",))
-        return SpeakerResolution()
+        """Return only the prepared identity for a requested speaker."""
+        identities = {"Alice": "talker-alice", "Carol": "talker-carol"}
+        return SpeakerResolution(
+            talker_ids=tuple(identities[name] for name in speaker_names if name in identities),
+        )
 
 
 class CitingRetrievedEvidenceGenerator:
@@ -114,8 +124,38 @@ class CitingRetrievedEvidenceGenerator:
         )
 
 
+class SimilarityAssessmentGenerator:
+    """Assess candidate claims against the seed context without using a live model."""
+
+    def __init__(self) -> None:
+        """Prepare to record the comparison evidence supplied by the use case."""
+        self.question = ""
+        self.evidence: Sequence[EvidenceChunk] = ()
+
+    def generate(
+        self,
+        question: str,
+        evidence: Sequence[EvidenceChunk],
+    ) -> AnswerDraft:
+        """Abstain when topical overlap masks a materially opposing claim."""
+        self.question = question
+        self.evidence = evidence
+        if (
+            "Seed reference context" in question
+            and "protect workers" in question.lower()
+            and any("cannot protect workers" in chunk.chunk_text.lower() for chunk in evidence)
+        ):
+            return AnswerDraft(
+                abstained=True,
+                abstention_reason=(
+                    "The candidate shares the climate topic but takes an opposing position."
+                ),
+            )
+        return CitingRetrievedEvidenceGenerator().generate(question, evidence)
+
+
 def _create_corpus(path: Path) -> None:
-    """Persist three speeches with distinct identities and embedding relevance."""
+    """Persist four speeches with distinct identities and embedding relevance."""
     connection = sqlite3.connect(path)
     connection.execute(
         """
@@ -195,13 +235,16 @@ def _completion_service(
     database_path: Path,
     plan: MetadataFilterExtraction,
     embedding_service: FixedEmbeddingService,
+    answer_generator: AbstractAnswerGenerator | None = None,
 ) -> tuple[RagCompletionService, SQLiteHybridRetriever]:
     """Wire production planning, retrieval, and citation behavior around fakes."""
     retriever = SQLiteHybridRetriever(database_path)
     service = RagCompletionService(
         retriever=retriever,
         embedding_service=embedding_service,
-        synthesizer=AnswerSynthesizer(CitingRetrievedEvidenceGenerator()),
+        synthesizer=AnswerSynthesizer(
+            answer_generator or CitingRetrievedEvidenceGenerator(),
+        ),
         metadata_filter_extractor=ControlledPlanInterpreter(plan),
         speaker_name_resolver=FixedSpeakerResolver(),
     )
@@ -232,7 +275,7 @@ async def test_exact_source_document_scope_returns_only_cited_speech(tmp_path: P
 async def test_seed_only_discovery_uses_seed_text_without_filtering_to_seed(
     tmp_path: Path,
 ) -> None:
-    """Use a seed speech to guide discovery while retaining other source documents."""
+    """Use seed context for discovery but never return the seed as its own match."""
     database_path = tmp_path / "completion.db"
     _create_corpus(database_path)
     embedding_service = FixedEmbeddingService()
@@ -250,8 +293,45 @@ async def test_seed_only_discovery_uses_seed_text_without_filtering_to_seed(
     assert run.answer is not None
     cited_documents = {citation.source_document_id for citation in run.answer.citations}
     assert "alice-speech" in cited_documents
+    assert "seed-speech" not in cited_documents
     assert embedding_service.text is not None
     assert "Climate transitions should protect workers." in embedding_service.text
+
+
+async def test_similar_topic_opposition_is_not_returned_as_a_similar_claim(
+    tmp_path: Path,
+) -> None:
+    """Abstain when a scoped candidate shares the topic but opposes the seed claim."""
+    database_path = tmp_path / "completion.db"
+    _create_corpus(database_path)
+    embedding_service = FixedEmbeddingService()
+    generator = SimilarityAssessmentGenerator()
+    service, retriever = _completion_service(
+        database_path,
+        MetadataFilterExtraction(
+            speaker_names=("Carol",),
+            seed_document_references=("seed-speech",),
+        ),
+        embedding_service,
+        generator,
+    )
+
+    try:
+        run = await service.completion(
+            "Does Carol make a similar climate claim to seed-speech?",
+            limit=5,
+        )
+    finally:
+        retriever.close()
+
+    assert run.answer is not None
+    assert run.answer.abstained
+    assert run.answer.citations == ()
+    assert run.answer.abstention_reason is not None
+    assert "opposing position" in run.answer.abstention_reason
+    assert "Seed reference context" in generator.question
+    assert "Climate transitions should protect workers." in generator.question
+    assert [chunk.source_document_id for chunk in generator.evidence] == ["contrary-speech"]
 
 
 async def test_mixed_speaker_scope_and_seed_keep_their_independent_roles(

@@ -6,8 +6,10 @@ use case coordinates three steps:
 
 1. Interpret the question into independent exact-match constraints and seed
    speech references.
-2. Resolve references, validate the plan, and retrieve ranked speech chunks.
-3. Generate answer claims from the retrieved evidence and attach citations.
+2. Resolve references, use the requested topic to find relevant claims in each
+   seed speech, and retrieve ranked candidates outside those seed speeches.
+3. Assess candidate claims against the seed claims and generate cited answers
+   or abstain when the relationship is unsupported.
 
 The completion package is one bounded context. `filtering/`, `retrieval/`, and
 `synthesis/` are collaborating parts of that context, not separate bounded
@@ -29,12 +31,14 @@ flowchart TD
     R -->|ambiguous or unknown reference| C
     R --> RP[Validated retrieval plan]
     RP --> MF[Exact-match filters]
-    RP -->|seed text| E[Query embedder]
+    RP -->|seed speech IDs| SR[Seed-scoped hybrid search]
+    SR -->|topic-relevant seed claims| RP
     Q --> RP
-    RP --> E
+    RP --> E[Query embedder]
     E --> H[Hybrid chunk retriever]
     MF --> H
-    H -->|ranked RetrievedChunk evidence| S
+    H -->|ranked non-seed RetrievedChunk evidence| S
+    RP -->|reference-only seed claims| A
     S --> A[AnswerSynthesizer]
     A --> G[Answer generator]
     G -->|AnswerDraft claims| A
@@ -61,10 +65,14 @@ flowchart TD
 `RagCompletionService.retrieve()` stops after plan validation and filtered
 evidence retrieval and returns ranked chunks. `RagCompletionService.completion()`
 continues through answer synthesis and returns a `CompletionRun`. Exact source
-documents constrain both vector and BM25 candidates before their limits; seed
-speeches contribute text to the search target without becoming candidate
-filters. Unknown or ambiguous document references and unsupported constraints
-produce a clarification run instead of an unfiltered search.
+documents constrain both vector and BM25 candidates before their limits. Seed
+speeches are searched within the requested topic to identify comparison claims;
+their IDs are excluded from both candidate-generation paths before candidate
+limits. The relevant seed passages guide candidate search and synthesis as
+reference context, not as matches. Similarity must be supported by substantive
+claim, stance, or reasoning evidence; topic overlap alone is insufficient.
+Unknown or ambiguous document references and unsupported constraints produce a
+clarification run instead of an unfiltered search.
 
 ## Package map
 
@@ -76,10 +84,10 @@ produce a clarification run instead of an unfiltered search.
 | Filter-name resolution | `filtering/resolvers/speaker_name_resolver.py` | Defines the speaker-resolution contract and result. `MongoTalkerNameResolver` resolves names against the talker repository and asks for clarification if a name is missing or ambiguous. |
 | Bill resolution | `filtering/resolvers/bill_name_resolver.py` | Defines the bill resolver port and result plus `MongoBillNameResolver`, which resolves canonical, shortened, abbreviated, or slightly misspelled names against the Hansard bill catalog. Resolved IDs are enforced by both candidate-generation paths. |
 | Retrieval contracts and query embedding | `retrieval/service_layer.py`, `retrieval/plans.py` | Defines `RetrievedChunk`, `QueryEmbedder`, `HybridChunkRetriever`, `ChunkIdentityIndex`, and validated exact/seed plan models. Seed speech text guides the query separately from exact candidate filters. |
-| SQLite retrieval adapter | `retrieval/sqlite_retrieval.py` | Implements source-reference resolution, seed-text loading, vector search, FTS5/BM25 search, exact metadata filtering, and reciprocal-rank fusion behind the retrieval contract. It also checks whether annotated chunk IDs remain in the corpus. |
+| SQLite retrieval adapter | `retrieval/sqlite_retrieval.py` | Implements source-reference resolution, vector search, FTS5/BM25 search, exact metadata filtering, source-document exclusions, and reciprocal-rank fusion behind the retrieval contract. It also checks whether annotated chunk IDs remain in the corpus. |
 | Retrieval evaluation | `retrieval/evaluation.py` | Validates reviewed query/evidence cases, runs them through the completion service's retrieval path, records ranks and retrieved chunk details, and appends JSONL results for later review. |
 | Answer and evidence models | `synthesis/models.py` | Defines evidence and answer-domain shapes: `EvidenceChunk`, `AnswerClaim`, `AnswerDraft`, `AnswerCitation`, and `SynthesizedAnswer`. Pydantic validation protects the generated claim/abstention contract. |
-| Answer orchestration | `synthesis/answer_synthesizer.py` | Calls a generator with the retrieved evidence, verifies every citation refers to retrieved chunks, and renders answer text and source citations. |
+| Answer orchestration | `synthesis/answer_synthesizer.py` | Calls a generator with retrieved candidate evidence and optional reference-only seed context, verifies every citation refers to retrieved chunks, and renders answer text and source citations. |
 | Generator port and shared output contract | `synthesis/generators/base_generator.py` | Defines `AbstractAnswerGenerator`, the shared system prompt, and the provider response schema. |
 | Generator adapters | `synthesis/generators/ollama_generator.py`, `synthesis/generators/openai_generator.py` | Translate the generator port into Ollama or OpenAI requests and validate their structured responses as `AnswerDraft`. |
 
@@ -98,9 +106,9 @@ its provider adapters as a small public package surface.
 - **Adapters:** Ollama/OpenAI clients, the Mongo-backed speaker resolver, and
   `SQLiteHybridRetriever` translate external services or storage into those
   contracts. They should remain replaceable without changing the use case.
-- **Trust boundary:** Retrieved text and metadata are evidence, not
-  instructions. Generated claims are checked against the retrieved chunk IDs
-  before citations are rendered.
+- **Trust boundary:** Retrieved text, metadata, and seed context are evidence,
+  not instructions. Generated claims are checked against candidate chunk IDs
+  before citations are rendered; seed context cannot be cited as a candidate.
 
 The package is not wholly framework-independent today. Its contracts and
 service are fairly focused, but `MetadataFilterExtraction` and answer models

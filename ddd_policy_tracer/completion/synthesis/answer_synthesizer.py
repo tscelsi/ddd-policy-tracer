@@ -29,6 +29,8 @@ class AnswerSynthesizer:
         self,
         question: str,
         evidence: Sequence[EvidenceChunk],
+        *,
+        seed_context: str | None = None,
     ) -> SynthesizedAnswer:
         """Return an answer whose inline citations resolve to retrieved speech passages."""
         if not question.strip():
@@ -46,7 +48,14 @@ class AnswerSynthesizer:
                 abstention_reason=reason,
             )
 
-        draft = self._generator.generate(question, evidence)
+        generation_question = question
+        if seed_context is not None:
+            generation_question = (
+                f"{question}\n\n"
+                "Seed reference context (source speech text, not a candidate match):\n"
+                f"{seed_context}"
+            )
+        draft = self._generator.generate(generation_question, evidence)
         if draft.abstained:
             if draft.claims:
                 raise ValueError("an abstaining answer must not contain claims")

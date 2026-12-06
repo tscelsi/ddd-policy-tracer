@@ -77,8 +77,9 @@ class HybridChunkRetriever(Protocol):
         limit: int = 10,
         candidate_limit: int | None = None,
         filters: MetadataFilter | None = None,
+        exclude_source_document_ids: Sequence[str] = (),
     ) -> Sequence[RetrievedChunk]:
-        """Return ranked evidence chunks for a lexical and semantic query."""
+        """Return ranked evidence while honoring exact scope and source exclusions."""
         ...
 
 

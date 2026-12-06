@@ -84,6 +84,7 @@ class FakeRetriever:
         limit: int = 10,
         candidate_limit: int | None = None,
         filters: MetadataFilter | None = None,
+        exclude_source_document_ids: Sequence[str] = (),
     ) -> list[FakeChunk]:
         """Return the configured top-k chunk results."""
         return [FakeChunk(chunk_id) for chunk_id in self.ranked_ids[:limit]]

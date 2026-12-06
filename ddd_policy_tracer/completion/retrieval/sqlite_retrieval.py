@@ -248,6 +248,7 @@ class SQLiteHybridRetriever:
         query_embedding: Sequence[float],
         limit: int = 10,
         filters: MetadataFilter | None = None,
+        exclude_source_document_ids: Sequence[str] = (),
     ) -> list[SQLiteChunkResult]:
         """Return nearest eligible chunks using the database's sqlite-vec index."""
         _validate_limit(limit)
@@ -256,7 +257,7 @@ class SQLiteHybridRetriever:
         query_vector = serialize_float32([float(value) for value in query_embedding])
         connection = self._open_database(load_vector_extension=True)
         try:
-            if filters is not None and not filters.is_empty:
+            if (filters is not None and not filters.is_empty) or exclude_source_document_ids:
                 filter_parameters = _metadata_filter_parameters(filters)
                 rows = connection.execute(
                     """
@@ -290,6 +291,9 @@ class SQLiteHybridRetriever:
                       AND (? = 1 OR chunks.source_document_id IN (
                         SELECT value FROM json_each(?)
                     ))
+                      AND (? = 1 OR chunks.source_document_id NOT IN (
+                        SELECT value FROM json_each(?)
+                    ))
                       AND (? = 1 OR EXISTS (
                         SELECT 1
                         FROM json_each(COALESCE(chunks.bill_ids, '[]')) AS document_bill
@@ -307,7 +311,10 @@ class SQLiteHybridRetriever:
                     """,
                     (
                         query_vector,
-                        *filter_parameters[1:],
+                        *filter_parameters[1:5],
+                        int(not exclude_source_document_ids),
+                        json.dumps(list(exclude_source_document_ids)),
+                        *filter_parameters[5:],
                         limit,
                     ),
                 ).fetchall()
@@ -358,6 +365,7 @@ class SQLiteHybridRetriever:
         query: str,
         limit: int = 10,
         filters: MetadataFilter | None = None,
+        exclude_source_document_ids: Sequence[str] = (),
     ) -> list[SQLiteChunkResult]:
         """Return eligible chunks ranked by SQLite FTS5 BM25 over their text."""
         _validate_limit(limit)
@@ -394,6 +402,9 @@ class SQLiteHybridRetriever:
                             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0) AS score
                 FROM chunks_fts
                 WHERE chunks_fts MATCH ?
+                  AND (? = 1 OR source_document_id NOT IN (
+                    SELECT value FROM json_each(?)
+                  ))
                   AND (
                     ? = 1 OR (
                         (? = 1 OR talker_id IN (
@@ -429,7 +440,13 @@ class SQLiteHybridRetriever:
                 ORDER BY score ASC
                 LIMIT ?
                 """,
-                (fts_query, *filter_parameters, limit),
+                (
+                    fts_query,
+                    int(not exclude_source_document_ids),
+                    json.dumps(list(exclude_source_document_ids)),
+                    *filter_parameters,
+                    limit,
+                ),
             ).fetchall()
         return [_chunk_result(row, bm25_score=float(row[21])) for row in rows]
 
@@ -441,6 +458,7 @@ class SQLiteHybridRetriever:
         limit: int = 10,
         candidate_limit: int | None = None,
         filters: MetadataFilter | None = None,
+        exclude_source_document_ids: Sequence[str] = (),
     ) -> list[SQLiteChunkResult]:
         """Filter vector and BM25 candidates before reciprocal-rank fusion."""
         _validate_limit(limit)
@@ -451,11 +469,13 @@ class SQLiteHybridRetriever:
             query_embedding=query_embedding,
             limit=candidates,
             filters=filters,
+            exclude_source_document_ids=exclude_source_document_ids,
         )
         lexical_results = self.search_bm25(
             query=query,
             limit=candidates,
             filters=filters,
+            exclude_source_document_ids=exclude_source_document_ids,
         )
         merged: dict[str, SQLiteChunkResult] = {}
         scores: dict[str, float] = {}

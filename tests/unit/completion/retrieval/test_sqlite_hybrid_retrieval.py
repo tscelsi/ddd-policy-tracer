@@ -269,6 +269,35 @@ def test_hybrid_search_applies_filters_before_candidate_limits(tmp_path: Path) -
     assert results[0].talker_id == "talker-1"
 
 
+def test_seed_exclusion_happens_before_each_candidate_limit(tmp_path: Path) -> None:
+    """Keep the seed out of the top candidate slot in both search lanes."""
+    database_path = tmp_path / "retrieval.db"
+    _create_database(database_path)
+
+    with SQLiteHybridRetriever(database_path) as retriever:
+        vector_results = retriever.search_vector(
+            query_embedding=[0.0, 1.0, 0.0],
+            limit=1,
+            exclude_source_document_ids=("speech-1",),
+        )
+        lexical_results = retriever.search_bm25(
+            query="renewable energy",
+            limit=1,
+            exclude_source_document_ids=("speech-1",),
+        )
+        hybrid_results = retriever.search_hybrid(
+            query="renewable energy",
+            query_embedding=[0.0, 1.0, 0.0],
+            limit=1,
+            candidate_limit=1,
+            exclude_source_document_ids=("speech-1",),
+        )
+
+    assert [result.source_document_id for result in vector_results] == ["speech-2"]
+    assert [result.source_document_id for result in lexical_results] == ["speech-2"]
+    assert [result.source_document_id for result in hybrid_results] == ["speech-2"]
+
+
 def test_source_document_filter_reaches_vector_and_bm25_before_candidate_limits(
     tmp_path: Path,
 ) -> None:

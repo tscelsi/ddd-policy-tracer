@@ -101,6 +101,7 @@ class StubRetriever:
         limit: int = 10,
         candidate_limit: int | None = None,
         filters: MetadataFilter | None = None,
+        exclude_source_document_ids: Sequence[str] = (),
     ) -> Sequence[SQLiteChunkResult]:
         """Return the known evidence and record the requested question."""
         self.query = query
