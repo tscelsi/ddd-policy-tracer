@@ -15,9 +15,10 @@ class MetadataFilterExtractionError(RuntimeError):
 
 @dataclass(frozen=True)
 class MetadataFilter:
-    """Constrain retrieval to matching speakers, dates, bills, and source documents."""
+    """Constrain retrieval to matching speakers, dates, bills, and indexed sources."""
 
     talker_ids: tuple[str, ...] = ()
+    source_ids: tuple[str, ...] = ()
     date_from: date | None = None
     date_to: date | None = None
     bill_ids: tuple[str, ...] = ()
@@ -28,7 +29,7 @@ class MetadataFilter:
         if self.date_from is not None and self.date_to is not None:
             if self.date_from > self.date_to:
                 raise ValueError("date_from must not be later than date_to")
-        for field_name in ("talker_ids", "bill_ids", "source_document_ids"):
+        for field_name in ("talker_ids", "source_ids", "bill_ids", "source_document_ids"):
             values = getattr(self, field_name)
             if any(not value.strip() for value in values):
                 raise ValueError(f"{field_name} must not contain empty values")
@@ -39,6 +40,7 @@ class MetadataFilter:
         """Report whether retrieval should remain unfiltered."""
         return (
             not self.talker_ids
+            and not self.source_ids
             and self.date_from is None
             and self.date_to is None
             and not self.bill_ids
@@ -54,6 +56,7 @@ class MetadataFilterExtraction(BaseModel):
     date_from: date | None = None
     date_to: date | None = None
     speaker_names: tuple[str, ...] = ()
+    organization_names: tuple[str, ...] = ()
     bill_names: tuple[str, ...] = ()
     source_document_references: tuple[str, ...] = ()
     seed_document_references: tuple[str, ...] = ()
@@ -68,6 +71,8 @@ class MetadataFilterExtraction(BaseModel):
                 raise ValueError("date_from must not be later than date_to")
         if any(not name.strip() for name in self.speaker_names):
             raise ValueError("speaker_names must not contain empty values")
+        if any(not name.strip() for name in self.organization_names):
+            raise ValueError("organization_names must not contain empty values")
         if any(not bill_name.strip() for bill_name in self.bill_names):
             raise ValueError("bill_names must not contain empty values")
         for field_name in ("source_document_references", "seed_document_references"):
@@ -87,6 +92,7 @@ METADATA_FILTER_SCHEMA: dict[str, Any] = {
         "date_from": {"type": ["string", "null"]},
         "date_to": {"type": ["string", "null"]},
         "speaker_names": {"type": "array", "items": {"type": "string"}},
+        "organization_names": {"type": "array", "items": {"type": "string"}},
         "bill_names": {"type": "array", "items": {"type": "string"}},
         "source_document_references": {"type": "array", "items": {"type": "string"}},
         "seed_document_references": {"type": "array", "items": {"type": "string"}},
@@ -97,6 +103,7 @@ METADATA_FILTER_SCHEMA: dict[str, Any] = {
         "date_from",
         "date_to",
         "speaker_names",
+        "organization_names",
         "bill_names",
         "source_document_references",
         "seed_document_references",

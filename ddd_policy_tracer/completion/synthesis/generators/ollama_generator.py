@@ -80,7 +80,7 @@ class OllamaAnswerGenerator(AbstractAnswerGenerator):
         question: str,
         evidence: Sequence[EvidenceChunk],
     ) -> AnswerDraft:
-        """Ask Ollama for claims linked to the supplied parliamentary passages."""
+        """Ask Ollama for claims linked to the supplied indexed passages."""
         if not question.strip():
             raise ValueError("question must not be empty")
         if not evidence:
@@ -91,6 +91,7 @@ class OllamaAnswerGenerator(AbstractAnswerGenerator):
             "evidence": [
                 {
                     "chunk_id": chunk.chunk_id,
+                    "source_id": chunk.source_id,
                     "source_document_id": chunk.source_document_id,
                     "source_date": chunk.published_at,
                     "metadata": chunk.metadata,

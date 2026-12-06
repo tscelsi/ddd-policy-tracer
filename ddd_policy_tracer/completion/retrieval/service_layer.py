@@ -1,4 +1,4 @@
-"""Use cases for finding parliamentary speech evidence."""
+"""Use cases for finding parliamentary and organizational evidence."""
 
 from __future__ import annotations
 
@@ -14,13 +14,18 @@ class RetrievedChunk(Protocol):
     """Expose the evidence fields used to answer a retrieval query."""
 
     @property
+    def source_id(self) -> str:
+        """Return the indexed publisher or corpus source for this passage."""
+        ...
+
+    @property
     def chunk_id(self) -> str:
         """Return the stable identity of the evidence chunk."""
         ...
 
     @property
     def chunk_text(self) -> str:
-        """Return the speech passage stored in the evidence chunk."""
+        """Return the indexed passage stored in the evidence chunk."""
         ...
 
     @property

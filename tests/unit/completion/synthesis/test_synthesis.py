@@ -143,6 +143,46 @@ def test_synthesis_abstains_without_evidence() -> None:
     assert not generator.called
 
 
+def test_policy_comparison_abstains_when_a_claim_omits_an_evidence_lane() -> None:
+    """Do not present a two-sided conclusion unless claims cite both evidence lanes."""
+    member_position = _speech_chunk(chunk_id="member-position")
+    organization_recommendation = SQLiteChunkResult(
+        chunk_id="organization-recommendation",
+        source_id="australia_institute",
+        source_document_id="carbon-recommendations",
+        chunk_index=0,
+        start_char=0,
+        end_char=42,
+        chunk_text="Recommend a national carbon price.",
+        topics=None,
+        metadata=None,
+    )
+    generator = StubAnswerGenerator(
+        AnswerDraft(
+            claims=(
+                AnswerClaim(
+                    text="The recommendation advances the member's position.",
+                    evidence_chunk_ids=(member_position.chunk_id,),
+                ),
+            ),
+        ),
+    )
+
+    answer = AnswerSynthesizer(generator).synthesize(
+        question="Does the recommendation advance the member's position?",
+        evidence=[member_position, organization_recommendation],
+        required_evidence_groups=(
+            frozenset({member_position.chunk_id}),
+            frozenset({organization_recommendation.chunk_id}),
+        ),
+    )
+
+    assert answer.abstained
+    assert answer.citations == ()
+    assert answer.abstention_reason is not None
+    assert "cited comparison" in answer.abstention_reason
+
+
 def test_synthesis_preserves_a_model_abstention() -> None:
     """Keep the generation adapter's reason when retrieved passages are insufficient."""
     generator = StubAnswerGenerator(

@@ -42,6 +42,10 @@ from ddd_policy_tracer.utils.logger import get_logger
 logger = get_logger(__name__)
 
 _CANBERRA = ZoneInfo("Australia/Canberra")
+_ORGANIZATION_SOURCES = {
+    "australia institute": "australia_institute",
+    "lowy institute": "lowy_institute",
+}
 
 
 class UnsupportedFilterError(ValueError):
@@ -72,11 +76,14 @@ class CompletionRun:
 
 
 @dataclass(frozen=True)
-class RetrievedCompletion:
-    """Pair ranked evidence with the exact resolved constraints used to find it."""
+class _CompletionEvidence:
+    """Keep retrieved passages with the context and citation rules for synthesis."""
 
-    evidence: Sequence[RetrievedChunk]
-    applied_filters: AppliedMetadataFilters
+    chunks: Sequence[RetrievedChunk]
+    seed_context: str | None = None
+    evidence_context: str | None = None
+    required_evidence_groups: tuple[frozenset[str], ...] = ()
+    no_evidence_reason: str | None = None
 
 
 class RagCompletionService:
@@ -107,15 +114,15 @@ class RagCompletionService:
         limit: int = 10,
     ) -> Sequence[RetrievedChunk]:
         """Return the ranked evidence for a question."""
-        evidence, _ = await self._retrieve_with_context(question, limit=limit)
-        return evidence
+        evidence = await self._retrieve_with_context(question, limit=limit)
+        return evidence.chunks
 
     async def _retrieve_with_context(
         self,
         question: str,
         *,
         limit: int,
-    ) -> tuple[Sequence[RetrievedChunk], str | None]:
+    ) -> _CompletionEvidence:
         """Find candidate evidence and retain relevant seed claims for synthesis."""
         reference_date = datetime.now(_CANBERRA).date()
         # Extract metadata constraints from the question, or raise if clarification is needed.
@@ -215,6 +222,19 @@ class RagCompletionService:
             bill_ids=bill_ids,
             source_document_ids=source_document_ids,
         )
+        if extraction.organization_names:
+            if not extraction.speaker_names:
+                raise ClarificationRequiredError(
+                    "Which member's position should I compare with the organization's "
+                    "recommendation?",
+                )
+            return await self._retrieve_policy_alignment(
+                question=question,
+                filters=filters,
+                speaker_names=extraction.speaker_names,
+                organization_names=extraction.organization_names,
+                limit=limit,
+            )
         seed_contexts: tuple[SeedDocumentContext, ...] = ()
         if seed_source_document_ids:
             seed_query_embedding = await asyncio.to_thread(
@@ -276,7 +296,119 @@ class RagCompletionService:
             if seed_contexts
             else None
         )
-        return evidence, comparison_context
+        return _CompletionEvidence(
+            chunks=evidence,
+            seed_context=comparison_context,
+        )
+
+    async def _retrieve_policy_alignment(
+        self,
+        *,
+        question: str,
+        filters: MetadataFilter,
+        speaker_names: Sequence[str],
+        organization_names: Sequence[str],
+        limit: int,
+    ) -> _CompletionEvidence:
+        """Retrieve member positions and indexed organization recommendations separately."""
+        member_filter = MetadataFilter(
+            talker_ids=filters.talker_ids,
+            source_ids=("hansard",),
+            date_from=filters.date_from,
+            date_to=filters.date_to,
+            bill_ids=filters.bill_ids,
+            source_document_ids=filters.source_document_ids,
+        )
+        organization_source_ids = tuple(
+            dict.fromkeys(
+                source_id
+                for name in organization_names
+                if (
+                    source_id := _ORGANIZATION_SOURCES.get(
+                        _normalize_organization_name(name),
+                    )
+                )
+            ),
+        )
+        member_query = f"{question}\nMember position: {'; '.join(speaker_names)}"
+        organization_query = (
+            f"{question}\nOrganization recommendation: {'; '.join(organization_names)}"
+        )
+
+        member_embedding, organization_embedding = await asyncio.gather(
+            asyncio.to_thread(
+                embed_query,
+                member_query,
+                embedding_service=self._embedding_service,
+            ),
+            asyncio.to_thread(
+                embed_query,
+                organization_query,
+                embedding_service=self._embedding_service,
+            ),
+        )
+        member_evidence, organization_evidence = await asyncio.gather(
+            asyncio.to_thread(
+                self._retriever.search_hybrid,
+                query=member_query,
+                query_embedding=member_embedding,
+                limit=limit,
+                filters=member_filter,
+            ),
+            asyncio.to_thread(
+                self._retriever.search_hybrid,
+                query=organization_query,
+                query_embedding=organization_embedding,
+                limit=limit,
+                filters=MetadataFilter(source_ids=organization_source_ids),
+            )
+            if organization_source_ids
+            else asyncio.sleep(0, result=()),
+        )
+        combined_evidence = (*member_evidence, *organization_evidence)
+        missing_lanes: list[str] = []
+        if not member_evidence:
+            missing_lanes.append("member-position evidence")
+        if not organization_evidence:
+            missing_lanes.append("indexed organization-recommendation evidence")
+        if organization_names and not organization_source_ids:
+            missing_lanes.append(
+                f"an indexed source for {', '.join(organization_names)}",
+            )
+
+        member_chunk_ids = frozenset(chunk.chunk_id for chunk in member_evidence)
+        organization_chunk_ids = frozenset(chunk.chunk_id for chunk in organization_evidence)
+        required_evidence_groups = (
+            (member_chunk_ids, organization_chunk_ids)
+            if member_chunk_ids and organization_chunk_ids
+            else ()
+        )
+        evidence_context = (
+            "Compare the member-position lane with the organization's "
+            "recommendation lane. Shared topic words alone are not support. "
+            f"Member-position evidence chunk IDs: {', '.join(sorted(member_chunk_ids)) or 'none'}. "
+            "Organization-recommendation evidence chunk IDs: "
+            f"{', '.join(sorted(organization_chunk_ids)) or 'none'}. "
+            + (
+                "Missing indexed evidence: " + "; ".join(missing_lanes) + ". "
+                "State the gap; do not infer the missing position or recommendation."
+                if missing_lanes
+                else "Cite evidence from both lanes when stating the relationship."
+            )
+        )
+        no_evidence_reason = None
+        if not combined_evidence:
+            no_evidence_reason = (
+                "No indexed evidence of the member's position was retrieved and no indexed "
+                "recommendation from the organization was available for "
+                f"{', '.join(organization_names)}; policy alignment cannot be assessed."
+            )
+        return _CompletionEvidence(
+            chunks=combined_evidence,
+            evidence_context=evidence_context,
+            required_evidence_groups=required_evidence_groups,
+            no_evidence_reason=no_evidence_reason,
+        )
 
     async def completion(
         self,
@@ -288,7 +420,7 @@ class RagCompletionService:
         """Extract constraints, clarify unresolved intent, and answer from filtered evidence."""
         logger.info(f"Generating completion for query '{question}'")
         try:
-            evidence, comparison_context = await self._retrieve_with_context(
+            evidence = await self._retrieve_with_context(
                 question,
                 limit=limit,
             )
@@ -296,19 +428,20 @@ class RagCompletionService:
             return self._clarification_run(
                 str(exc),
             )
-        evidence = retrieved.evidence
-        logger.info(f"Retrieved {len(evidence)} evidence passages for query '{question}'")
+        logger.info(f"Retrieved {len(evidence.chunks)} evidence passages for query '{question}'")
         answer = await asyncio.to_thread(
             self._synthesizer.synthesize,
             question=question,
-            evidence=evidence,
-            seed_context=comparison_context,
+            evidence=evidence.chunks,
+            seed_context=evidence.seed_context,
+            evidence_context=evidence.evidence_context,
+            required_evidence_groups=evidence.required_evidence_groups,
+            no_evidence_reason=evidence.no_evidence_reason,
         )
         logger.info(f"Answer generated for query '{question}': {answer}")
         return CompletionRun(
             answer=answer,
-            evidence_count=len(evidence),
-            applied_filters=retrieved.applied_filters,
+            evidence_count=len(evidence.chunks),
         )
 
     @staticmethod
@@ -319,3 +452,8 @@ class RagCompletionService:
             evidence_count=0,
             clarification_question=question,
         )
+
+
+def _normalize_organization_name(name: str) -> str:
+    """Normalize indexed organization names for exact source allow-list resolution."""
+    return " ".join(name.casefold().replace("_", " ").replace("-", " ").split())

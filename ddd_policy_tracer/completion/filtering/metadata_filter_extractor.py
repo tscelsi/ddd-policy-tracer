@@ -28,6 +28,9 @@ Supported constraints:
   year" mean the previous complete calendar period; "past N days/months/years"
   means a rolling period ending today.
 - `speaker_names`: people whose speeches the user explicitly asks to search.
+- `organization_names`: organizations whose indexed recommendations or
+  publications the user asks to compare with a member's position. Extract only
+  for explicit organization-versus-member policy alignment questions.
 - `bill_names`: bills the user explicitly asks to search.
 - `source_document_references`: speeches the user explicitly scopes the searched
   evidence to, such as a speech introduced with "in" or "from".

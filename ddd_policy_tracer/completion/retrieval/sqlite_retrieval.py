@@ -285,13 +285,13 @@ class SQLiteHybridRetriever:
                     FROM document_chunks AS chunks
                     JOIN chunk_embeddings AS embeddings
                       ON embeddings.chunk_id = chunks.chunk_id
-                    WHERE (? = 1 OR chunks.talker_id IN (
+                    WHERE (? = 1 OR chunks.source_id IN (
+                        SELECT value FROM json_each(?)
+                    ))
+                      AND (? = 1 OR chunks.talker_id IN (
                         SELECT value FROM json_each(?)
                     ))
                       AND (? = 1 OR chunks.source_document_id IN (
-                        SELECT value FROM json_each(?)
-                    ))
-                      AND (? = 1 OR chunks.source_document_id NOT IN (
                         SELECT value FROM json_each(?)
                     ))
                       AND (? = 1 OR EXISTS (
@@ -306,15 +306,17 @@ class SQLiteHybridRetriever:
                         AND (? = 1 OR chunks.published_at >= ?)
                         AND (? = 1 OR chunks.published_at < ?)
                     ))
+                      AND (? = 1 OR chunks.source_document_id NOT IN (
+                        SELECT value FROM json_each(?)
+                    ))
                     ORDER BY distance
                     LIMIT ?
                     """,
                     (
                         query_vector,
-                        *filter_parameters[1:5],
+                        *filter_parameters[1:],
                         int(not exclude_source_document_ids),
                         json.dumps(list(exclude_source_document_ids)),
-                        *filter_parameters[5:],
                         limit,
                     ),
                 ).fetchall()
@@ -407,6 +409,10 @@ class SQLiteHybridRetriever:
                   ))
                   AND (
                     ? = 1 OR (
+                        (? = 1 OR source_id IN (
+                            SELECT value FROM json_each(?)
+                        ))
+                        AND
                         (? = 1 OR talker_id IN (
                             SELECT value FROM json_each(?)
                         ))
@@ -661,6 +667,7 @@ def _metadata_filter_parameters(
 ) -> tuple[object, ...]:
     """Return parameterized constraints for the fixed vector and FTS SQL statements."""
     has_filter = filters is not None and not filters.is_empty
+    has_sources = filters is not None and bool(filters.source_ids)
     has_speakers = filters is not None and bool(filters.talker_ids)
     has_documents = filters is not None and bool(filters.source_document_ids)
     has_bills = filters is not None and bool(filters.bill_ids)
@@ -673,12 +680,15 @@ def _metadata_filter_parameters(
         date_to=filters.date_to if filters is not None else None,
     )
     talker_ids = json.dumps(filters.talker_ids if filters is not None else ())
+    source_ids = json.dumps(filters.source_ids if filters is not None else ())
     source_document_ids = json.dumps(
         filters.source_document_ids if filters is not None else (),
     )
     bill_ids = json.dumps(filters.bill_ids if filters is not None else ())
     return (
         int(not has_filter),
+        int(not has_sources),
+        source_ids,
         int(not has_speakers),
         talker_ids,
         int(not has_documents),

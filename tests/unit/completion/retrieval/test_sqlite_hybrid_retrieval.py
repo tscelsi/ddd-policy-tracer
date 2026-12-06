@@ -322,6 +322,28 @@ def test_source_document_filter_reaches_vector_and_bm25_before_candidate_limits(
     assert [result.source_document_id for result in lexical_results] == ["speech-1"]
 
 
+def test_source_id_filter_reaches_vector_and_bm25_candidate_searches(tmp_path: Path) -> None:
+    """Keep organization-source evidence separate from parliamentary passages."""
+    database_path = tmp_path / "retrieval.db"
+    _create_database(database_path)
+
+    with SQLiteHybridRetriever(database_path) as retriever:
+        filters = MetadataFilter(source_ids=("other",))
+        vector_results = retriever.search_vector(
+            query_embedding=[0.0, 0.0, 1.0],
+            limit=1,
+            filters=filters,
+        )
+        lexical_results = retriever.search_bm25(
+            query="budget roads",
+            limit=1,
+            filters=filters,
+        )
+
+    assert [result.chunk_id for result in vector_results] == ["chunk-unrelated"]
+    assert [result.chunk_id for result in lexical_results] == ["chunk-unrelated"]
+
+
 def test_bill_filter_is_applied_before_vector_and_bm25_candidate_limits(tmp_path: Path) -> None:
     """Keep bill-constrained evidence from being displaced by unrelated top candidates."""
     database_path = tmp_path / "retrieval.db"

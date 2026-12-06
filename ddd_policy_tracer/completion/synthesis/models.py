@@ -7,7 +7,12 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validat
 
 
 class EvidenceChunk(Protocol):
-    """Expose retrieved speech text and provenance for answer synthesis."""
+    """Expose retrieved evidence text and provenance for answer synthesis."""
+
+    @property
+    def source_id(self) -> str:
+        """Return the indexed publisher or corpus source for this passage."""
+        ...
 
     @property
     def chunk_id(self) -> str:

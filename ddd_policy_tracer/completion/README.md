@@ -1,8 +1,8 @@
 # Completion bounded context
 
 The `completion` package implements the application capability of turning a
-user's question into a grounded answer about parliamentary speech. Its central
-use case coordinates three steps:
+user's question into a grounded answer about indexed parliamentary and
+organizational evidence. Its central use case coordinates three steps:
 
 1. Interpret the question into independent exact-match constraints and seed
    speech references.
@@ -10,6 +10,14 @@ use case coordinates three steps:
    seed speech, and retrieve ranked candidates outside those seed speeches.
 3. Assess candidate claims against the seed claims and generate cited answers
    or abstain when the relationship is unsupported.
+
+Policy-alignment questions use two independent evidence lanes: member
+positions are retrieved from that member's Hansard passages, and organization
+recommendations are retrieved only from the requested organization's indexed
+source. Synthesis assesses whether the recommendation advances the member's
+position, not whether the passages merely share a topic. It cites both lanes
+when both are available and reports missing indexed evidence rather than
+supplying an assumed recommendation.
 
 The completion package is one bounded context. `filtering/`, `retrieval/`, and
 `synthesis/` are collaborating parts of that context, not separate bounded
@@ -71,6 +79,10 @@ their IDs are excluded from both candidate-generation paths before candidate
 limits. The relevant seed passages guide candidate search and synthesis as
 reference context, not as matches. Similarity must be supported by substantive
 claim, stance, or reasoning evidence; topic overlap alone is insufficient.
+Policy alignment retrieves the member and requested organization's indexed
+recommendations in separate source-filtered searches. The answer must compare
+support or advancement, cite both lanes when available, and disclose a missing
+lane instead of inventing evidence.
 Unknown or ambiguous document references and unsupported constraints produce a
 clarification run instead of an unfiltered search.
 
@@ -84,10 +96,10 @@ clarification run instead of an unfiltered search.
 | Filter-name resolution | `filtering/resolvers/speaker_name_resolver.py` | Defines the speaker-resolution contract and result. `MongoTalkerNameResolver` resolves names against the talker repository and asks for clarification if a name is missing or ambiguous. |
 | Bill resolution | `filtering/resolvers/bill_name_resolver.py` | Defines the bill resolver port and result plus `MongoBillNameResolver`, which resolves canonical, shortened, abbreviated, or slightly misspelled names against the Hansard bill catalog. Resolved IDs are enforced by both candidate-generation paths. |
 | Retrieval contracts and query embedding | `retrieval/service_layer.py`, `retrieval/plans.py` | Defines `RetrievedChunk`, `QueryEmbedder`, `HybridChunkRetriever`, `ChunkIdentityIndex`, and validated exact/seed plan models. Seed speech text guides the query separately from exact candidate filters. |
-| SQLite retrieval adapter | `retrieval/sqlite_retrieval.py` | Implements source-reference resolution, vector search, FTS5/BM25 search, exact metadata filtering, source-document exclusions, and reciprocal-rank fusion behind the retrieval contract. It also checks whether annotated chunk IDs remain in the corpus. |
+| SQLite retrieval adapter | `retrieval/sqlite_retrieval.py` | Implements source-reference resolution, vector search, FTS5/BM25 search, exact metadata and indexed-source filtering, source-document exclusions, and reciprocal-rank fusion behind the retrieval contract. It also checks whether annotated chunk IDs remain in the corpus. |
 | Retrieval evaluation | `retrieval/evaluation.py` | Validates reviewed query/evidence cases, runs them through the completion service's retrieval path, records ranks and retrieved chunk details, and appends JSONL results for later review. |
 | Answer and evidence models | `synthesis/models.py` | Defines evidence and answer-domain shapes: `EvidenceChunk`, `AnswerClaim`, `AnswerDraft`, `AnswerCitation`, and `SynthesizedAnswer`. Pydantic validation protects the generated claim/abstention contract. |
-| Answer orchestration | `synthesis/answer_synthesizer.py` | Calls a generator with retrieved candidate evidence and optional reference-only seed context, verifies every citation refers to retrieved chunks, and renders answer text and source citations. |
+| Answer orchestration | `synthesis/answer_synthesizer.py` | Calls a generator with retrieved candidate evidence and optional reference-only seed context, verifies every citation refers to retrieved chunks, and renders answer text and source citations. Policy-alignment answers must cite both retrieved evidence lanes. |
 | Generator port and shared output contract | `synthesis/generators/base_generator.py` | Defines `AbstractAnswerGenerator`, the shared system prompt, and the provider response schema. |
 | Generator adapters | `synthesis/generators/ollama_generator.py`, `synthesis/generators/openai_generator.py` | Translate the generator port into Ollama or OpenAI requests and validate their structured responses as `AnswerDraft`. |
 

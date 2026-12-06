@@ -1,4 +1,4 @@
-"""Synthesize answers from parliamentary evidence with traceable citations."""
+"""Synthesize answers from indexed evidence with traceable citations."""
 
 from __future__ import annotations
 
@@ -31,8 +31,11 @@ class AnswerSynthesizer:
         evidence: Sequence[EvidenceChunk],
         *,
         seed_context: str | None = None,
+        evidence_context: str | None = None,
+        required_evidence_groups: tuple[frozenset[str], ...] = (),
+        no_evidence_reason: str | None = None,
     ) -> SynthesizedAnswer:
-        """Return an answer whose inline citations resolve to retrieved speech passages."""
+        """Return an answer whose inline citations resolve to retrieved passages."""
         if not question.strip():
             raise ValueError("question must not be empty")
 
@@ -40,7 +43,7 @@ class AnswerSynthesizer:
         if len(evidence_by_id) != len(evidence):
             raise ValueError("evidence must not contain duplicate chunk IDs")
         if not evidence:
-            reason = "No evidence passages were retrieved."
+            reason = no_evidence_reason or "No evidence passages were retrieved."
             return SynthesizedAnswer(
                 text=f"I cannot answer from the retrieved evidence. {reason}",
                 citations=(),
@@ -49,13 +52,34 @@ class AnswerSynthesizer:
             )
 
         generation_question = question
+        if evidence_context is not None:
+            generation_question = (
+                f"{generation_question}\n\n"
+                "Evidence-lane context (retrieval metadata, not source evidence):\n"
+                f"{evidence_context}"
+            )
         if seed_context is not None:
             generation_question = (
-                f"{question}\n\n"
+                f"{generation_question}\n\n"
                 "Seed reference context (source speech text, not a candidate match):\n"
                 f"{seed_context}"
             )
         draft = self._generator.generate(generation_question, evidence)
+        if not draft.abstained and required_evidence_groups:
+            cited_chunk_ids = {
+                chunk_id for claim in draft.claims for chunk_id in claim.evidence_chunk_ids
+            }
+            if any(not group.intersection(cited_chunk_ids) for group in required_evidence_groups):
+                reason = (
+                    "The retrieved passages did not support a cited comparison of the "
+                    "member's position and the organization's recommendation."
+                )
+                return SynthesizedAnswer(
+                    text=f"I cannot answer from the retrieved evidence. {reason}",
+                    citations=(),
+                    abstained=True,
+                    abstention_reason=reason,
+                )
         if draft.abstained:
             if draft.claims:
                 raise ValueError("an abstaining answer must not contain claims")

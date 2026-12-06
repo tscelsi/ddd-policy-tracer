@@ -110,6 +110,7 @@ def test_openai_generator_returns_claims_linked_to_supplied_evidence() -> None:
     request_data = json.loads(request["messages"][1]["content"])
     assert request_data["question"] == "Why does she support the bill?"
     assert request_data["evidence"][0]["chunk_id"] == "chunk-haines"
+    assert request_data["evidence"][0]["source_id"] == "hansard"
     assert request_data["evidence"][0]["passage"] == _speech_chunk().chunk_text
     assert request_data["evidence"][0]["source_date"] == "2025-02-12"
 

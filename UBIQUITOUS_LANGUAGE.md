@@ -33,6 +33,17 @@
 | Insufficient Evidence | Assessment state used when available text cannot justify support/contradict labels. | Neutral (when evidence is missing) | Yes |
 | Canonical Claim | Deduplicated claim representation merged across equivalent claim candidates. | Claim Candidate | Yes |
 
+## Context: Completion (Supporting)
+
+### Canonical terms
+
+| Term | Definition | Aliases to avoid | Ambiguity flag |
+| --- | --- | --- | --- |
+| Member Position | A policy stance attributed to a member from retrieved parliamentary evidence, including its conditions and source. | Party position (unless explicitly evidenced) | No |
+| Organization Recommendation | An action explicitly recommended in indexed evidence published by the named organization. | Organization opinion (when the passage is not a recommendation) | Yes |
+| Policy Alignment | An evidence-backed assessment of whether an organization recommendation supports or advances a particular member position; shared topic alone is insufficient. | Topic overlap, similarity (as proof of support) | No |
+| Evidence Lane | A separately retrieved and cited set of passages for one side of a comparison. | Combined evidence (when attribution matters) | No |
+
 ## Context: Document Acquisition (Core)
 
 ### Canonical terms
