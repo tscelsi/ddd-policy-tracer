@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, ConfigDict, model_validator
 
 
 class MetadataFilterExtractionError(RuntimeError):
@@ -48,10 +48,35 @@ class MetadataFilter:
         )
 
 
+class EvidenceLaneExtraction(BaseModel):
+    """Describe one independently scoped subject or chronology period."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    name: str
+    speaker_names: tuple[str, ...] = ()
+    date_from: date | None = None
+    date_to: date | None = None
+
+    @model_validator(mode="after")
+    def validate_contract(self) -> EvidenceLaneExtraction:
+        """Require a distinct, usable scope for each evidence lane."""
+        if not self.name.strip():
+            raise ValueError("evidence lane name must not be blank")
+        if any(not name.strip() for name in self.speaker_names):
+            raise ValueError("evidence lane speaker names must not contain empty values")
+        if self.date_from is not None and self.date_to is not None:
+            if self.date_from > self.date_to:
+                raise ValueError("evidence lane date_from must not be later than date_to")
+        if not self.speaker_names and self.date_from is None and self.date_to is None:
+            raise ValueError("evidence lane must identify a speaker or date period")
+        return self
+
+
 class MetadataFilterExtraction(BaseModel):
     """Represent supported and unsupported constraints found in a user question."""
 
-    model_config = {"frozen": True}
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
     date_from: date | None = None
     date_to: date | None = None
@@ -60,6 +85,7 @@ class MetadataFilterExtraction(BaseModel):
     bill_names: tuple[str, ...] = ()
     source_document_references: tuple[str, ...] = ()
     seed_document_references: tuple[str, ...] = ()
+    evidence_lanes: tuple[EvidenceLaneExtraction, ...] = ()
     unsupported_filters: tuple[str, ...] = ()
     clarification_question: str | None = None
 
@@ -78,6 +104,9 @@ class MetadataFilterExtraction(BaseModel):
         for field_name in ("source_document_references", "seed_document_references"):
             if any(not value.strip() for value in getattr(self, field_name)):
                 raise ValueError(f"{field_name} must not contain empty values")
+        lane_names = tuple(lane.name.strip().casefold() for lane in self.evidence_lanes)
+        if len(set(lane_names)) != len(lane_names):
+            raise ValueError("evidence lane names must be unique")
         if any(not value.strip() for value in self.unsupported_filters):
             raise ValueError("unsupported_filters must not contain empty values")
         if self.clarification_question is not None:
@@ -96,6 +125,20 @@ METADATA_FILTER_SCHEMA: dict[str, Any] = {
         "bill_names": {"type": "array", "items": {"type": "string"}},
         "source_document_references": {"type": "array", "items": {"type": "string"}},
         "seed_document_references": {"type": "array", "items": {"type": "string"}},
+        "evidence_lanes": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string"},
+                    "speaker_names": {"type": "array", "items": {"type": "string"}},
+                    "date_from": {"type": ["string", "null"]},
+                    "date_to": {"type": ["string", "null"]},
+                },
+                "required": ["name", "speaker_names", "date_from", "date_to"],
+                "additionalProperties": False,
+            },
+        },
         "unsupported_filters": {"type": "array", "items": {"type": "string"}},
         "clarification_question": {"type": ["string", "null"]},
     },
@@ -107,6 +150,7 @@ METADATA_FILTER_SCHEMA: dict[str, Any] = {
         "bill_names",
         "source_document_references",
         "seed_document_references",
+        "evidence_lanes",
         "unsupported_filters",
         "clarification_question",
     ],

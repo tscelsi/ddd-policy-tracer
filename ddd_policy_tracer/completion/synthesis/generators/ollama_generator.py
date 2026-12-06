@@ -17,6 +17,7 @@ from ddd_policy_tracer.completion.synthesis.generators.base_generator import (
 from ddd_policy_tracer.completion.synthesis.models import (
     AnswerDraft,
     EvidenceChunk,
+    LaneEvidenceChunk,
 )
 
 
@@ -89,14 +90,7 @@ class OllamaAnswerGenerator(AbstractAnswerGenerator):
         request: dict[str, Any] = {
             "question": question,
             "evidence": [
-                {
-                    "chunk_id": chunk.chunk_id,
-                    "source_id": chunk.source_id,
-                    "source_document_id": chunk.source_document_id,
-                    "source_date": chunk.published_at,
-                    "metadata": chunk.metadata,
-                    "passage": chunk.chunk_text,
-                }
+                _evidence_context(chunk)
                 for chunk in evidence
             ],
         }
@@ -118,3 +112,23 @@ class OllamaAnswerGenerator(AbstractAnswerGenerator):
         if response.message.content is None:
             raise ValueError("Ollama returned an empty answer response")
         return AnswerDraft.model_validate_json(response.message.content)
+
+
+def _evidence_context(chunk: EvidenceChunk) -> dict[str, Any]:
+    """Serialize original provenance and add lane identity only for grouped evidence."""
+    context: dict[str, Any] = {
+        "chunk_id": chunk.chunk_id,
+        "source_document_id": chunk.source_document_id,
+        "metadata": chunk.metadata,
+        "passage": chunk.chunk_text,
+    }
+    if isinstance(chunk, LaneEvidenceChunk):
+        context["evidence_lanes"] = [
+            {
+                "name": lane.name,
+                "date_from": lane.date_from.isoformat() if lane.date_from is not None else None,
+                "date_to": lane.date_to.isoformat() if lane.date_to is not None else None,
+            }
+            for lane in chunk.lane_contexts
+        ]
+    return context

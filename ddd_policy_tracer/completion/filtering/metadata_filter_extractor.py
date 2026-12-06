@@ -44,6 +44,14 @@ reference is ambiguous and changes which evidence would be searched, ask for
 clarification rather than choosing a role. Return document references as the
 specific names or identifiers present in the question; do not invent IDs.
 
+For comparison or chronology questions, populate `evidence_lanes` with one
+entry for each requested subject or time period. Give each lane a concise,
+distinct name and its own speaker names and/or inclusive date bounds. Do not
+combine different subjects or periods in one lane. Return an empty array when
+the question does not ask for a comparison or chronology. Put speaker names
+and date bounds in the top-level fields only when they constrain every lane;
+do not repeat lane-specific constraints at the top level.
+
 Put explicit constraints on other metadata (such as party, house, chamber
 or debate category) in `unsupported_filters`; do not silently omit them. Do not
 treat a topic merely mentioned in the question as a metadata constraint. Return

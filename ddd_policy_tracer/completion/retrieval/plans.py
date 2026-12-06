@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
 
 from ddd_policy_tracer.completion.filtering.metadata_filters import MetadataFilter
 
@@ -25,12 +26,31 @@ class SeedDocumentContext:
 
 
 @dataclass(frozen=True)
+class EvidenceLane:
+    """Keep one comparison subject or chronology period paired with its filters."""
+
+    name: str
+    filters: MetadataFilter | None
+    date_from: date | None = None
+    date_to: date | None = None
+
+    def __post_init__(self) -> None:
+        """Reject unnamed or contradictory evidence lanes."""
+        if not self.name.strip():
+            raise ValueError("evidence lane name must not be empty")
+        if self.date_from is not None and self.date_to is not None:
+            if self.date_from > self.date_to:
+                raise ValueError("evidence lane date_from must not be later than date_to")
+
+
+@dataclass(frozen=True)
 class RetrievalPlan:
     """Separate exact candidate constraints from source material used as seed context."""
 
     question: str
     exact_match: MetadataFilter
     seed_contexts: tuple[SeedDocumentContext, ...] = ()
+    evidence_lanes: tuple[EvidenceLane, ...] = ()
 
     def __post_init__(self) -> None:
         """Reject incomplete questions and repeated seed identities."""
@@ -41,6 +61,9 @@ class RetrievalPlan:
         )
         if len(set(source_document_ids)) != len(source_document_ids):
             raise ValueError("seed contexts must not repeat source documents")
+        lane_names = tuple(lane.name.strip().casefold() for lane in self.evidence_lanes)
+        if len(set(lane_names)) != len(lane_names):
+            raise ValueError("evidence lanes must not repeat names")
 
     @property
     def retrieval_query(self) -> str:

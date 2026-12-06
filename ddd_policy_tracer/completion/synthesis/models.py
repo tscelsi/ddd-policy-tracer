@@ -1,6 +1,7 @@
 """Models for answer synthesis and structured output validation."""
 
 from dataclasses import dataclass
+from datetime import date
 from typing import Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
@@ -38,6 +39,43 @@ class EvidenceChunk(Protocol):
     def metadata(self) -> str | None:
         """Return speaker and source metadata stored with the passage."""
         ...
+
+
+@dataclass(frozen=True)
+class EvidenceLaneContext:
+    """Describe the subject or period associated with retrieved evidence."""
+
+    name: str
+    date_from: date | None = None
+    date_to: date | None = None
+
+
+@dataclass(frozen=True)
+class LaneEvidenceChunk:
+    """Carry lane identity alongside the original source passage."""
+
+    chunk: EvidenceChunk
+    lane_contexts: tuple[EvidenceLaneContext, ...]
+
+    @property
+    def chunk_id(self) -> str:
+        """Return the original evidence passage identity."""
+        return self.chunk.chunk_id
+
+    @property
+    def chunk_text(self) -> str:
+        """Return the original evidence passage text."""
+        return self.chunk.chunk_text
+
+    @property
+    def source_document_id(self) -> str:
+        """Return the original speech document identity."""
+        return self.chunk.source_document_id
+
+    @property
+    def metadata(self) -> str | None:
+        """Return the source metadata attached to the original passage."""
+        return self.chunk.metadata
 
 
 class AnswerClaim(BaseModel):
@@ -122,6 +160,7 @@ class AnswerCitation:
     date: str | None
     house: str | None
     chamber: str | None
+    evidence_lanes: tuple[EvidenceLaneContext, ...] = ()
 
 
 @dataclass(frozen=True)

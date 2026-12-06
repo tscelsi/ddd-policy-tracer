@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from datetime import date
 from typing import Any
 
 import httpx
@@ -15,7 +16,12 @@ from ddd_policy_tracer.completion.synthesis.generators.openai_generator import (
     OpenAIAnswerGenerator,
     OpenAIAnswerGeneratorConfig,
 )
-from ddd_policy_tracer.completion.synthesis.models import AnswerClaim, AnswerDraft
+from ddd_policy_tracer.completion.synthesis.models import (
+    AnswerClaim,
+    AnswerDraft,
+    EvidenceLaneContext,
+    LaneEvidenceChunk,
+)
 
 
 def _openai_client(
@@ -113,6 +119,54 @@ def test_openai_generator_returns_claims_linked_to_supplied_evidence() -> None:
     assert request_data["evidence"][0]["source_id"] == "hansard"
     assert request_data["evidence"][0]["passage"] == _speech_chunk().chunk_text
     assert request_data["evidence"][0]["source_date"] == "2025-02-12"
+
+
+def test_openai_generator_preserves_lane_identity_and_period_context() -> None:
+    """Include the lane and its requested period beside the original source evidence."""
+    requests: list[dict[str, Any]] = []
+
+    def capture_request(payload: dict[str, Any]) -> None:
+        """Retain the provider request for lane provenance assertions."""
+        requests.append(payload)
+
+    generator = OpenAIAnswerGenerator(
+        client=_openai_client(
+            json.dumps(
+                {
+                    "claims": [
+                        {
+                            "text": "The speaker supports the proposal.",
+                            "evidence_chunk_ids": ["chunk-haines"],
+                        },
+                    ],
+                    "abstained": False,
+                    "abstention_reason": None,
+                },
+            ),
+            capture_request,
+        ),
+    )
+    evidence = LaneEvidenceChunk(
+        _speech_chunk(),
+        (
+            EvidenceLaneContext(
+                name="Earlier period",
+                date_from=date(2020, 1, 1),
+                date_to=date(2020, 12, 31),
+            ),
+        ),
+    )
+
+    generator.generate("Trace the position over time.", [evidence])
+
+    request_data = json.loads(requests[0]["messages"][1]["content"])
+    assert request_data["evidence"][0]["evidence_lanes"] == [
+        {
+            "name": "Earlier period",
+            "date_from": "2020-01-01",
+            "date_to": "2020-12-31",
+        },
+    ]
 
 
 def test_openai_generator_preserves_an_explicit_abstention() -> None:

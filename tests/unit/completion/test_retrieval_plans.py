@@ -16,7 +16,10 @@ from torch import Tensor
 from ddd_policy_tracer.completion.filtering.metadata_filter_extractor import (
     AbstractMetadataFilterExtractor,
 )
-from ddd_policy_tracer.completion.filtering.metadata_filters import MetadataFilterExtraction
+from ddd_policy_tracer.completion.filtering.metadata_filters import (
+    EvidenceLaneExtraction,
+    MetadataFilterExtraction,
+)
 from ddd_policy_tracer.completion.filtering.resolvers.speaker_name_resolver import (
     AbstractSpeakerNameResolver,
     SpeakerResolution,
@@ -124,34 +127,37 @@ class CitingRetrievedEvidenceGenerator:
         )
 
 
-class SimilarityAssessmentGenerator:
-    """Assess candidate claims against the seed context without using a live model."""
+class ComparisonSpeakerResolver(AbstractSpeakerNameResolver):
+    """Resolve each comparison subject to its own corpus identity."""
+
+    async def resolve(self, speaker_names: Sequence[str]) -> SpeakerResolution:
+        """Return the requested subject's stable identity."""
+        identities = {"Alice": "talker-alice", "Bob": "talker-bob"}
+        return SpeakerResolution(
+            talker_ids=tuple(identities[name] for name in speaker_names),
+        )
+
+
+class LaneAwareAnswerGenerator:
+    """Capture lane assignments while producing deterministic cited claims."""
 
     def __init__(self) -> None:
-        """Prepare to record the comparison evidence supplied by the use case."""
+        """Prepare to observe the evidence passed to synthesis."""
         self.question = ""
         self.evidence: Sequence[EvidenceChunk] = ()
 
-    def generate(
-        self,
-        question: str,
-        evidence: Sequence[EvidenceChunk],
-    ) -> AnswerDraft:
-        """Abstain when topical overlap masks a materially opposing claim."""
+    def generate(self, question: str, evidence: Sequence[EvidenceChunk]) -> AnswerDraft:
+        """Return one claim citing every independently retrieved passage."""
         self.question = question
         self.evidence = evidence
-        if (
-            "Seed reference context" in question
-            and "protect workers" in question.lower()
-            and any("cannot protect workers" in chunk.chunk_text.lower() for chunk in evidence)
-        ):
-            return AnswerDraft(
-                abstained=True,
-                abstention_reason=(
-                    "The candidate shares the climate topic but takes an opposing position."
+        return AnswerDraft(
+            claims=(
+                AnswerClaim(
+                    text="The subjects discuss the climate transition.",
+                    evidence_chunk_ids=tuple(chunk.chunk_id for chunk in evidence),
                 ),
-            )
-        return CitingRetrievedEvidenceGenerator().generate(question, evidence)
+            ),
+        )
 
 
 def _create_corpus(path: Path) -> None:
@@ -362,6 +368,172 @@ async def test_mixed_speaker_scope_and_seed_keep_their_independent_roles(
     assert [citation.source_document_id for citation in run.answer.citations] == ["alice-speech"]
     assert embedding_service.text is not None
     assert "Climate transitions should protect workers." in embedding_service.text
+
+
+async def test_comparison_retrieves_and_cites_each_subject_in_its_own_lane(
+    tmp_path: Path,
+) -> None:
+    """Retrieve each comparison subject independently before applying its result limit."""
+    database_path = tmp_path / "completion.db"
+    _create_corpus(database_path)
+    generator = LaneAwareAnswerGenerator()
+    retriever = SQLiteHybridRetriever(database_path)
+    service = RagCompletionService(
+        retriever=retriever,
+        embedding_service=FixedEmbeddingService(),
+        synthesizer=AnswerSynthesizer(generator),
+        metadata_filter_extractor=ControlledPlanInterpreter(
+            MetadataFilterExtraction(
+                evidence_lanes=(
+                    EvidenceLaneExtraction(name="Alice", speaker_names=("Alice",)),
+                    EvidenceLaneExtraction(name="Bob", speaker_names=("Bob",)),
+                ),
+            ),
+        ),
+        speaker_name_resolver=ComparisonSpeakerResolver(),
+    )
+
+    try:
+        run = await service.completion("Compare Alice and Bob on climate policy.", limit=1)
+    finally:
+        retriever.close()
+
+    assert run.answer is not None
+    assert {citation.source_document_id for citation in run.answer.citations} == {
+        "alice-speech",
+        "seed-speech",
+    }
+    evidence_lanes = {
+        chunk.chunk_id: tuple(lane.name for lane in chunk.lane_contexts)
+        for chunk in generator.evidence
+    }
+    assert evidence_lanes == {
+        "alice-chunk": ("Alice",),
+        "seed-chunk": ("Bob",),
+    }
+    assert "lane `Alice`" in run.answer.text
+    assert "lane `Bob`" in run.answer.text
+    assert "Alice: evidence retrieved" in generator.question
+    assert "Bob: evidence retrieved" in generator.question
+
+
+async def test_chronology_keeps_period_dates_and_sources_with_each_lane(
+    tmp_path: Path,
+) -> None:
+    """Retrieve chronology periods independently and retain each source date."""
+    database_path = tmp_path / "completion.db"
+    _create_corpus(database_path)
+    connection = sqlite3.connect(database_path)
+    connection.execute(
+        """
+        UPDATE document_chunks
+        SET source_document_id = 'hansard_2020-03-10_hor_main_0',
+            published_at = '2020-03-10'
+        WHERE chunk_id = 'seed-chunk'
+        """,
+    )
+    connection.execute(
+        """
+        UPDATE document_chunks
+        SET source_document_id = 'hansard_2025-02-12_hor_main_0',
+            published_at = '2025-02-12'
+        WHERE chunk_id = 'alice-chunk'
+        """,
+    )
+    connection.commit()
+    connection.close()
+
+    generator = LaneAwareAnswerGenerator()
+    retriever = SQLiteHybridRetriever(database_path)
+    service = RagCompletionService(
+        retriever=retriever,
+        embedding_service=FixedEmbeddingService(),
+        synthesizer=AnswerSynthesizer(generator),
+        metadata_filter_extractor=ControlledPlanInterpreter(
+            MetadataFilterExtraction(
+                evidence_lanes=(
+                    EvidenceLaneExtraction(
+                        name="Earlier period",
+                        date_from=date(2020, 1, 1),
+                        date_to=date(2020, 12, 31),
+                    ),
+                    EvidenceLaneExtraction(
+                        name="Later period",
+                        date_from=date(2025, 1, 1),
+                        date_to=date(2025, 12, 31),
+                    ),
+                ),
+            ),
+        ),
+        speaker_name_resolver=FixedSpeakerResolver(),
+    )
+
+    try:
+        run = await service.completion("Trace the climate transition over time.", limit=1)
+    finally:
+        retriever.close()
+
+    assert run.answer is not None
+    citations = {citation.source_document_id: citation for citation in run.answer.citations}
+    assert citations["hansard_2020-03-10_hor_main_0"].date == "2020-03-10"
+    assert citations["hansard_2025-02-12_hor_main_0"].date == "2025-02-12"
+    assert citations["hansard_2020-03-10_hor_main_0"].evidence_lanes[0].name == "Earlier period"
+    assert citations["hansard_2025-02-12_hor_main_0"].evidence_lanes[0].name == "Later period"
+    assert "lane `Earlier period` (2020-01-01 to 2020-12-31)" in run.answer.text
+    assert "lane `Later period` (2025-01-01 to 2025-12-31)" in run.answer.text
+    assert "Earlier period: evidence retrieved" in generator.question
+    assert "Later period: evidence retrieved" in generator.question
+
+
+async def test_empty_lane_is_disclosed_without_reusing_another_lanes_evidence(
+    tmp_path: Path,
+) -> None:
+    """Keep a valid but empty period visible instead of borrowing another period's evidence."""
+    database_path = tmp_path / "completion.db"
+    _create_corpus(database_path)
+    generator = LaneAwareAnswerGenerator()
+    retriever = SQLiteHybridRetriever(database_path)
+    service = RagCompletionService(
+        retriever=retriever,
+        embedding_service=FixedEmbeddingService(),
+        synthesizer=AnswerSynthesizer(generator),
+        metadata_filter_extractor=ControlledPlanInterpreter(
+            MetadataFilterExtraction(
+                evidence_lanes=(
+                    EvidenceLaneExtraction(
+                        name="Earlier period",
+                        date_from=date(2025, 1, 1),
+                        date_to=date(2025, 12, 31),
+                    ),
+                    EvidenceLaneExtraction(
+                        name="Later period",
+                        date_from=date(2035, 1, 1),
+                        date_to=date(2035, 12, 31),
+                    ),
+                ),
+            ),
+        ),
+        speaker_name_resolver=FixedSpeakerResolver(),
+    )
+
+    try:
+        run = await service.completion("Trace the climate transition over time.", limit=1)
+    finally:
+        retriever.close()
+
+    assert run.answer is not None
+    assert "No evidence was retrieved for: Later period." in run.answer.text
+    assert "Later period: no evidence retrieved" in generator.question
+    assert all(
+        lane.name != "Later period"
+        for citation in run.answer.citations
+        for lane in citation.evidence_lanes
+    )
+    assert all(
+        lane.name == "Earlier period"
+        for citation in run.answer.citations
+        for lane in citation.evidence_lanes
+    )
 
 
 async def test_ambiguous_source_reference_clarifies_without_searching(

@@ -36,6 +36,7 @@ _FILTER_CONTENT = json.dumps(
         "bill_names": [],
         "source_document_references": [],
         "seed_document_references": [],
+        "evidence_lanes": [],
         "unsupported_filters": [],
         "clarification_question": None,
     },

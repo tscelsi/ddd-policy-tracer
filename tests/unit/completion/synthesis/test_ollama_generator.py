@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping, Sequence
+from datetime import date
 from typing import Any
 
 import pytest
@@ -17,7 +18,12 @@ from ddd_policy_tracer.completion.synthesis.generators.ollama_generator import (
     OllamaAnswerGenerator,
     OllamaAnswerGeneratorConfig,
 )
-from ddd_policy_tracer.completion.synthesis.models import AnswerClaim, AnswerDraft
+from ddd_policy_tracer.completion.synthesis.models import (
+    AnswerClaim,
+    AnswerDraft,
+    EvidenceLaneContext,
+    LaneEvidenceChunk,
+)
 
 
 class StubOllamaClient:
@@ -113,6 +119,47 @@ def test_ollama_generator_returns_claims_linked_to_supplied_evidence() -> None:
     assert request_data["evidence"][0]["source_id"] == "hansard"
     assert request_data["evidence"][0]["passage"] == _speech_chunk().chunk_text
     assert request_data["evidence"][0]["source_date"] == "2025-02-12"
+
+
+def test_ollama_generator_preserves_lane_identity_and_period_context() -> None:
+    """Include the lane and its requested period beside the original source evidence."""
+    client = StubOllamaClient(
+        json.dumps(
+            {
+                "claims": [
+                    {
+                        "text": "The speaker supports the proposal.",
+                        "evidence_chunk_ids": ["chunk-haines"],
+                    },
+                ],
+                "abstained": False,
+                "abstention_reason": None,
+            },
+        ),
+    )
+    generator = OllamaAnswerGenerator(client=client)
+    evidence = LaneEvidenceChunk(
+        _speech_chunk(),
+        (
+            EvidenceLaneContext(
+                name="Earlier period",
+                date_from=date(2020, 1, 1),
+                date_to=date(2020, 12, 31),
+            ),
+        ),
+    )
+
+    generator.generate("Trace the position over time.", [evidence])
+
+    assert client.request is not None
+    request_data = json.loads(client.request["messages"][1]["content"])
+    assert request_data["evidence"][0]["evidence_lanes"] == [
+        {
+            "name": "Earlier period",
+            "date_from": "2020-01-01",
+            "date_to": "2020-12-31",
+        },
+    ]
 
 
 def test_ollama_generator_preserves_an_explicit_abstention() -> None:

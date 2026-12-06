@@ -10,6 +10,8 @@ from ddd_policy_tracer.completion.synthesis.generators.base_generator import Abs
 from ddd_policy_tracer.completion.synthesis.models import (
     AnswerCitation,
     EvidenceChunk,
+    EvidenceLaneContext,
+    LaneEvidenceChunk,
     SynthesizedAnswer,
 )
 
@@ -152,6 +154,9 @@ def _citation(number: int, chunk: EvidenceChunk) -> AnswerCitation:
         date=date,
         house=house,
         chamber=chamber,
+        evidence_lanes=(
+            chunk.lane_contexts if isinstance(chunk, LaneEvidenceChunk) else ()
+        ),
     )
 
 
@@ -212,9 +217,22 @@ def _render_citation(citation: AnswerCitation) -> str:
     ]
     source_details = [detail for detail in details if detail]
     source_details.extend(
+        f"lane `{lane.name}`{_lane_date_range(lane)}"
+        for lane in citation.evidence_lanes
+    )
+    source_details.extend(
         [
             f"source `{citation.source_document_id}`",
             f"chunk `{citation.chunk_id}`",
         ],
     )
     return f"[{citation.number}] " + " | ".join(source_details)
+
+
+def _lane_date_range(lane: EvidenceLaneContext) -> str:
+    """Render a lane's chronology bounds without replacing source-date provenance."""
+    if lane.date_from is None and lane.date_to is None:
+        return ""
+    start = lane.date_from.isoformat() if lane.date_from is not None else "beginning"
+    end = lane.date_to.isoformat() if lane.date_to is not None else "present"
+    return f" ({start} to {end})"

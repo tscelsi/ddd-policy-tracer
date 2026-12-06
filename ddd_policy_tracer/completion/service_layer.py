@@ -4,16 +4,15 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Sequence
-from dataclasses import dataclass
-from datetime import datetime
+from dataclasses import dataclass, replace
+from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from ddd_policy_tracer.completion.filtering.metadata_filter_extractor import (
     AbstractMetadataFilterExtractor,
 )
 from ddd_policy_tracer.completion.filtering.metadata_filters import (
-    AppliedFilterValue,
-    AppliedMetadataFilters,
+    EvidenceLaneExtraction,
     MetadataFilter,
     MetadataFilterContext,
 )
@@ -24,6 +23,7 @@ from ddd_policy_tracer.completion.filtering.resolvers.speaker_name_resolver impo
     AbstractSpeakerNameResolver,
 )
 from ddd_policy_tracer.completion.retrieval.plans import (
+    EvidenceLane,
     RetrievalPlan,
     SeedDocumentContext,
 )
@@ -36,7 +36,11 @@ from ddd_policy_tracer.completion.retrieval.service_layer import (
 from ddd_policy_tracer.completion.synthesis.answer_synthesizer import (
     AnswerSynthesizer,
 )
-from ddd_policy_tracer.completion.synthesis.models import SynthesizedAnswer
+from ddd_policy_tracer.completion.synthesis.models import (
+    EvidenceLaneContext,
+    LaneEvidenceChunk,
+    SynthesizedAnswer,
+)
 from ddd_policy_tracer.utils.logger import get_logger
 
 logger = get_logger(__name__)
@@ -114,16 +118,16 @@ class RagCompletionService:
         limit: int = 10,
     ) -> Sequence[RetrievedChunk]:
         """Return the ranked evidence for a question."""
-        evidence = await self._retrieve_with_context(question, limit=limit)
-        return evidence.chunks
+        evidence, _, _ = await self._retrieve_with_lanes(question, limit=limit)
+        return evidence
 
-    async def _retrieve_with_context(
+    async def _retrieve_with_lanes(
         self,
         question: str,
         *,
-        limit: int,
-    ) -> _CompletionEvidence:
-        """Find candidate evidence and retain relevant seed claims for synthesis."""
+        limit: int = 10,
+    ) -> tuple[Sequence[RetrievedChunk], tuple[EvidenceLane, ...], tuple[str, ...]]:
+        """Return evidence alongside lane definitions and lanes with no matches."""
         reference_date = datetime.now(_CANBERRA).date()
         # Extract metadata constraints from the question, or raise if clarification is needed.
         logger.info(f"Extracting metadata filters for query '{question}'")
@@ -267,39 +271,110 @@ class RagCompletionService:
             exact_match=filters,
             seed_contexts=seed_contexts,
         )
+        lanes = await self._resolve_evidence_lanes(extraction.evidence_lanes, filters)
+        plan = replace(plan, evidence_lanes=lanes)
         logger.info(f"Validated retrieval plan for query '{question}': {plan}")
-        if seed_source_document_ids and not seed_contexts:
-            evidence: Sequence[RetrievedChunk] = ()
-        else:
-            query_embedding = await asyncio.to_thread(
-                embed_query,
-                plan.retrieval_query,
-                embedding_service=self._embedding_service,
-            )
-            logger.info("Query embedding generated")
-            logger.info(f"Searching hybrid evidence for query '{question}'")
-            evidence = await asyncio.to_thread(
-                self._retriever.search_hybrid,
-                query=plan.retrieval_query,
-                query_embedding=query_embedding,
-                limit=limit,
-                filters=plan.exact_match,
-                exclude_source_document_ids=seed_source_document_ids,
-            )
+        if plan.evidence_lanes:
+            return await self._retrieve_lanes(plan, limit=limit)
+        query_embedding = await asyncio.to_thread(
+            embed_query,
+            plan.retrieval_query,
+            embedding_service=self._embedding_service,
+        )
+        logger.info("Query embedding generated")
+        logger.info(f"Searching hybrid evidence for query '{question}'")
+        evidence = await asyncio.to_thread(
+            self._retriever.search_hybrid,
+            query=plan.retrieval_query,
+            query_embedding=query_embedding,
+            limit=limit,
+            filters=plan.exact_match,
+        )
         logger.info(f"Retrieved {len(evidence)} evidence passages")
         logger.debug(f"Evidence passages: {evidence}")
-        comparison_context = (
-            "\n\n".join(
-                f"Seed speech {context.source_document_id}:\n{context.text}"
-                for context in seed_contexts
+        return evidence, (), ()
+
+    async def _resolve_evidence_lanes(
+        self,
+        extracted_lanes: Sequence[EvidenceLaneExtraction],
+        common_filters: MetadataFilter,
+    ) -> tuple[EvidenceLane, ...]:
+        """Resolve every lane subject while preserving shared exact constraints."""
+        lanes: list[EvidenceLane] = []
+        for lane in extracted_lanes:
+            resolution = await self._speaker_name_resolver.resolve(lane.speaker_names)
+            if resolution.clarification_question is not None:
+                raise ClarificationRequiredError(resolution.clarification_question)
+            if lane.speaker_names and not resolution.talker_ids:
+                raise RuntimeError(
+                    "Speaker resolver returned no IDs or clarification for an evidence lane.",
+                )
+            filters = _lane_filters(
+                common_filters,
+                lane,
+                lane_talker_ids=resolution.talker_ids,
             )
-            if seed_contexts
-            else None
+            lanes.append(
+                EvidenceLane(
+                    name=lane.name,
+                    filters=filters,
+                    date_from=lane.date_from,
+                    date_to=lane.date_to,
+                ),
+            )
+        return tuple(lanes)
+
+    async def _retrieve_lanes(
+        self,
+        plan: RetrievalPlan,
+        *,
+        limit: int,
+    ) -> tuple[Sequence[RetrievedChunk], tuple[EvidenceLane, ...], tuple[str, ...]]:
+        """Search each lane with its own filter and result limit before combining evidence."""
+        evidence_by_id: dict[str, tuple[RetrievedChunk, list[EvidenceLaneContext]]] = {}
+        missing_lanes: list[str] = []
+        for lane in plan.evidence_lanes:
+            if lane.filters is None:
+                missing_lanes.append(lane.name)
+                continue
+            query = _lane_query(plan.retrieval_query, lane)
+            query_embedding = await asyncio.to_thread(
+                embed_query,
+                query,
+                embedding_service=self._embedding_service,
+            )
+            lane_evidence = await asyncio.to_thread(
+                self._retriever.search_hybrid,
+                query=query,
+                query_embedding=query_embedding,
+                limit=limit,
+                filters=lane.filters,
+            )
+            if not lane_evidence:
+                missing_lanes.append(lane.name)
+                continue
+            context = EvidenceLaneContext(
+                name=lane.name,
+                date_from=lane.date_from,
+                date_to=lane.date_to,
+            )
+            for chunk in lane_evidence:
+                existing = evidence_by_id.get(chunk.chunk_id)
+                if existing is None:
+                    evidence_by_id[chunk.chunk_id] = (chunk, [context])
+                elif context not in existing[1]:
+                    existing[1].append(context)
+
+        evidence = tuple(
+            LaneEvidenceChunk(chunk, tuple(contexts))
+            for chunk, contexts in evidence_by_id.values()
         )
-        return _CompletionEvidence(
-            chunks=evidence,
-            seed_context=comparison_context,
+        logger.info(
+            "Retrieved %s evidence passages across %s independent lanes",
+            len(evidence),
+            len(plan.evidence_lanes),
         )
+        return evidence, plan.evidence_lanes, tuple(missing_lanes)
 
     async def _retrieve_policy_alignment(
         self,
@@ -420,7 +495,7 @@ class RagCompletionService:
         """Extract constraints, clarify unresolved intent, and answer from filtered evidence."""
         logger.info(f"Generating completion for query '{question}'")
         try:
-            evidence = await self._retrieve_with_context(
+            evidence, lanes, missing_lanes = await self._retrieve_with_lanes(
                 question,
                 limit=limit,
             )
@@ -431,13 +506,15 @@ class RagCompletionService:
         logger.info(f"Retrieved {len(evidence.chunks)} evidence passages for query '{question}'")
         answer = await asyncio.to_thread(
             self._synthesizer.synthesize,
-            question=question,
-            evidence=evidence.chunks,
-            seed_context=evidence.seed_context,
-            evidence_context=evidence.evidence_context,
-            required_evidence_groups=evidence.required_evidence_groups,
-            no_evidence_reason=evidence.no_evidence_reason,
+            question=_synthesis_question(question, lanes, missing_lanes),
+            evidence=evidence,
         )
+        if missing_lanes:
+            answer = replace(
+                answer,
+                text=f"{answer.text}\n\nNo evidence was retrieved for: "
+                f"{', '.join(missing_lanes)}.",
+            )
         logger.info(f"Answer generated for query '{question}': {answer}")
         return CompletionRun(
             answer=answer,
@@ -454,6 +531,86 @@ class RagCompletionService:
         )
 
 
-def _normalize_organization_name(name: str) -> str:
-    """Normalize indexed organization names for exact source allow-list resolution."""
-    return " ".join(name.casefold().replace("_", " ").replace("-", " ").split())
+def _lane_filters(
+    common: MetadataFilter,
+    lane: EvidenceLaneExtraction,
+    *,
+    lane_talker_ids: tuple[str, ...],
+) -> MetadataFilter | None:
+    """Combine shared exact constraints with a lane, returning None for contradictions."""
+    talker_ids = _intersect_values(common.talker_ids, lane_talker_ids)
+    if talker_ids is None:
+        return None
+
+    date_from = _later_date(common.date_from, lane.date_from)
+    date_to = _earlier_date(common.date_to, lane.date_to)
+    if date_from is not None and date_to is not None and date_from > date_to:
+        return None
+    return MetadataFilter(
+        talker_ids=talker_ids,
+        date_from=date_from,
+        date_to=date_to,
+        bill_ids=common.bill_ids,
+        source_document_ids=common.source_document_ids,
+    )
+
+
+def _intersect_values(
+    common: tuple[str, ...],
+    lane: tuple[str, ...],
+) -> tuple[str, ...] | None:
+    """Intersect shared and lane identities, distinguishing conflict from no constraint."""
+    if not common:
+        return lane
+    if not lane:
+        return common
+    matching = tuple(value for value in common if value in lane)
+    return matching or None
+
+
+def _later_date(first: date | None, second: date | None) -> date | None:
+    """Return the stricter inclusive lower bound."""
+    if first is None:
+        return second
+    if second is None:
+        return first
+    return max(first, second)
+
+
+def _earlier_date(first: date | None, second: date | None) -> date | None:
+    """Return the stricter inclusive upper bound."""
+    if first is None:
+        return second
+    if second is None:
+        return first
+    return min(first, second)
+
+
+def _lane_query(query: str, lane: EvidenceLane) -> str:
+    """Keep the lane's identity and chronology visible to its embedding and retrieval."""
+    period = ""
+    if lane.date_from is not None or lane.date_to is not None:
+        start = lane.date_from.isoformat() if lane.date_from is not None else "beginning"
+        end = lane.date_to.isoformat() if lane.date_to is not None else "present"
+        period = f" ({start} to {end})"
+    return f"{query}\n\nEvidence lane: {lane.name}{period}"
+
+
+def _synthesis_question(
+    question: str,
+    lanes: tuple[EvidenceLane, ...],
+    missing_lanes: tuple[str, ...],
+) -> str:
+    """Tell synthesis which lanes exist and which returned no evidence."""
+    if not lanes:
+        return question
+    missing = set(missing_lanes)
+    lane_status = "\n".join(
+        f"- {lane.name}: "
+        f"{'no evidence retrieved' if lane.name in missing else 'evidence retrieved'}"
+        for lane in lanes
+    )
+    return (
+        f"{question}\n\nEvidence lanes, kept distinct:\n{lane_status}\n"
+        "Do not use evidence from one lane to answer for another."
+    )
