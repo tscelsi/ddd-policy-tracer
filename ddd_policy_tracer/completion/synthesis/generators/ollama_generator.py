@@ -92,13 +92,14 @@ class OllamaAnswerGenerator(AbstractAnswerGenerator):
                 {
                     "chunk_id": chunk.chunk_id,
                     "source_document_id": chunk.source_document_id,
+                    "source_date": chunk.published_at,
                     "metadata": chunk.metadata,
                     "passage": chunk.chunk_text,
                 }
                 for chunk in evidence
             ],
         }
-        response = self._client.chat(  # type: ignore[call-arg]
+        response = self._client.chat(
             model=self.config.model,
             messages=[
                 {"role": "system", "content": SYSTEM_PROMPT},

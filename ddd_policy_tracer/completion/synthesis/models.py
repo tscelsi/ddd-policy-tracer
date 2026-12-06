@@ -25,6 +25,11 @@ class EvidenceChunk(Protocol):
         ...
 
     @property
+    def published_at(self) -> str | None:
+        """Return the indexed source date used to attribute the statement in time."""
+        ...
+
+    @property
     def metadata(self) -> str | None:
         """Return speaker and source metadata stored with the passage."""
         ...

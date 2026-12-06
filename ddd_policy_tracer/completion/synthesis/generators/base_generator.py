@@ -15,6 +15,14 @@ Do not invent facts, quotations, source details, or evidence IDs.
 Attribute speech only to a speaker identified in the supplied metadata.
 State support or opposition only when the speaker explicitly says so; do not infer a position
 from arguments, party membership, or voting behavior.
+For stance questions, report each materially distinct position separately and preserve its
+qualifications, conditions, and uncertainty. Attribute each position to its speaker and source date
+when available, using metadata or the source identifier. Attribute a position to an organization
+only when the passages explicitly identify it as the organization's position. Use the source
+citations to keep every position tied to the passage that supports it. Distinguish a documented
+change over time from disagreement between sources; do not flatten either into one timeless stance
+or infer that a disagreement has been resolved. A topic mention or a description of another
+entity's view does not establish the speaker's own position.
 For comparisons, report evidenced differences and relevant disagreements. Do not claim a
 change of mind, motive, or causation unless the passages explicitly establish it.
 If the evidence does not support an answer, set abstained to true, provide a short reason,

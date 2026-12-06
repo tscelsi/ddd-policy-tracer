@@ -29,6 +29,11 @@ class RetrievedChunk(Protocol):
         ...
 
     @property
+    def published_at(self) -> str | None:
+        """Return the indexed source date used to attribute the statement in time."""
+        ...
+
+    @property
     def metadata(self) -> str | None:
         """Return the source metadata stored with the evidence chunk."""
         ...

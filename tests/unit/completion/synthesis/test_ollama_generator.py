@@ -60,6 +60,7 @@ def _speech_chunk() -> SQLiteChunkResult:
         chunk_text="I support the bill because it helps children.",
         topics=None,
         metadata='{"doc_metadata":{"talker":{"name":"Helen Haines"}}}',
+        published_at="2025-02-12",
     )
 
 
@@ -98,11 +99,19 @@ def test_ollama_generator_returns_claims_linked_to_supplied_evidence() -> None:
     assert client.request["model"] == "test-model"
     assert client.request["stream"] is False
     assert client.request["format"]["type"] == "object"
+    system_message = " ".join(client.request["messages"][0]["content"].lower().split())
+    assert "report each materially distinct position separately" in system_message
+    assert "attribute each position to its speaker and source date when available" in system_message
+    assert "preserve its qualifications, conditions, and uncertainty" in system_message
+    assert "distinguish a documented change over time from disagreement between sources" in (
+        system_message
+    )
     user_message = client.request["messages"][1]
     request_data = json.loads(user_message["content"])
     assert request_data["question"] == "Why does she support the bill?"
     assert request_data["evidence"][0]["chunk_id"] == "chunk-haines"
     assert request_data["evidence"][0]["passage"] == _speech_chunk().chunk_text
+    assert request_data["evidence"][0]["source_date"] == "2025-02-12"
 
 
 def test_ollama_generator_preserves_an_explicit_abstention() -> None:

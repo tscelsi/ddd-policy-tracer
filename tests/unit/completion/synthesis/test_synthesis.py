@@ -33,6 +33,7 @@ def _speech_chunk(
     chunk_id: str = "chunk-haines",
     source_document_id: str = "282335_2025-02-12_hor_main_16_0_0_7_0",
     chunk_text: str = "I support the bill because it helps children and parents.",
+    published_at: str | None = None,
 ) -> SQLiteChunkResult:
     """Build a retrieved speech chunk with citation provenance."""
     return SQLiteChunkResult(
@@ -45,6 +46,7 @@ def _speech_chunk(
         chunk_text=chunk_text,
         topics=None,
         metadata='{"doc_metadata":{"talker":{"name":"Helen Haines"}}}',
+        published_at=published_at,
     )
 
 
@@ -78,6 +80,32 @@ def test_synthesis_renders_a_cited_claim_with_source_provenance() -> None:
     )
     assert answer.citations[0].chunk_id == "chunk-haines"
     assert answer.citations[0].passage == evidence.chunk_text
+
+
+def test_synthesis_uses_published_date_when_document_id_has_no_date() -> None:
+    """Keep source time visible when a corpus document ID omits its date."""
+    evidence = _speech_chunk(
+        source_document_id="hansard-document",
+        published_at="2025-02-12",
+    )
+    generator = StubAnswerGenerator(
+        AnswerDraft(
+            claims=(
+                AnswerClaim(
+                    text="Helen Haines supported the bill.",
+                    evidence_chunk_ids=(evidence.chunk_id,),
+                ),
+            ),
+        ),
+    )
+
+    answer = AnswerSynthesizer(generator).synthesize(
+        question="What position did Helen Haines take?",
+        evidence=[evidence],
+    )
+
+    assert answer.citations[0].date == "2025-02-12"
+    assert "Helen Haines | 2025-02-12" in answer.text
 
 
 def test_synthesis_rejects_a_claim_that_cites_unretrieved_evidence() -> None:

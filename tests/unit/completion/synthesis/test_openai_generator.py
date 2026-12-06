@@ -62,6 +62,7 @@ def _speech_chunk() -> SQLiteChunkResult:
         chunk_text="I support the bill because it helps children.",
         topics=None,
         metadata='{"doc_metadata":{"talker":{"name":"Helen Haines"}}}',
+        published_at="2025-02-12",
     )
 
 
@@ -110,6 +111,7 @@ def test_openai_generator_returns_claims_linked_to_supplied_evidence() -> None:
     assert request_data["question"] == "Why does she support the bill?"
     assert request_data["evidence"][0]["chunk_id"] == "chunk-haines"
     assert request_data["evidence"][0]["passage"] == _speech_chunk().chunk_text
+    assert request_data["evidence"][0]["source_date"] == "2025-02-12"
 
 
 def test_openai_generator_preserves_an_explicit_abstention() -> None:

@@ -70,6 +70,7 @@ class OpenAIAnswerGenerator(AbstractAnswerGenerator):
                 {
                     "chunk_id": chunk.chunk_id,
                     "source_document_id": chunk.source_document_id,
+                    "source_date": chunk.published_at,
                     "metadata": chunk.metadata,
                     "passage": chunk.chunk_text,
                 }

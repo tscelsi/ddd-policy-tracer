@@ -103,6 +103,13 @@ class AnswerSynthesizer:
 def _citation(number: int, chunk: EvidenceChunk) -> AnswerCitation:
     """Build citation details from the evidence record rather than generated text."""
     date, house, chamber = _document_context(chunk.source_document_id)
+    if date is None and chunk.published_at is not None:
+        published_date = chunk.published_at[:10]
+        date = (
+            published_date
+            if re.fullmatch(r"\d{4}-\d{2}-\d{2}", published_date)
+            else None
+        )
     return AnswerCitation(
         number=number,
         chunk_id=chunk.chunk_id,
