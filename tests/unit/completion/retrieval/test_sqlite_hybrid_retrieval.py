@@ -269,6 +269,52 @@ def test_hybrid_search_applies_filters_before_candidate_limits(tmp_path: Path) -
     assert results[0].talker_id == "talker-1"
 
 
+def test_source_document_filter_reaches_vector_and_bm25_before_candidate_limits(
+    tmp_path: Path,
+) -> None:
+    """Keep the requested speech eligible before each independent candidate top-k."""
+    database_path = tmp_path / "retrieval.db"
+    _create_database(database_path)
+
+    with SQLiteHybridRetriever(database_path) as retriever:
+        filters = MetadataFilter(source_document_ids=("speech-1",))
+        vector_results = retriever.search_vector(
+            query_embedding=[1.0, 0.0, 0.0],
+            limit=1,
+            filters=filters,
+        )
+        lexical_results = retriever.search_bm25(
+            query="renewable energy",
+            limit=1,
+            filters=filters,
+        )
+
+    assert [result.source_document_id for result in vector_results] == ["speech-1"]
+    assert [result.source_document_id for result in lexical_results] == ["speech-1"]
+
+
+def test_bill_filter_is_applied_before_vector_and_bm25_candidate_limits(tmp_path: Path) -> None:
+    """Keep bill-constrained evidence from being displaced by unrelated top candidates."""
+    database_path = tmp_path / "retrieval.db"
+    _create_database(database_path)
+
+    with SQLiteHybridRetriever(database_path) as retriever:
+        filters = MetadataFilter(bill_ids=("bill-1",))
+        vector_results = retriever.search_vector(
+            query_embedding=[1.0, 0.0, 0.0],
+            limit=1,
+            filters=filters,
+        )
+        lexical_results = retriever.search_bm25(
+            query="renewable energy",
+            limit=1,
+            filters=filters,
+        )
+
+    assert [result.chunk_id for result in vector_results] == ["chunk-vector"]
+    assert [result.chunk_id for result in lexical_results] == ["chunk-vector"]
+
+
 def test_hybrid_search_combines_speaker_or_and_date_and(tmp_path: Path) -> None:
     """Match any requested speaker while requiring all selected filter fields."""
     database_path = tmp_path / "retrieval.db"

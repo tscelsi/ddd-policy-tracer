@@ -14,13 +14,9 @@ from ddd_policy_tracer.completion._evaluation.main import (
 )
 from ddd_policy_tracer.completion.filtering.metadata_filters import (
     MetadataFilter,
-    MetadataFilterContext,
     MetadataFilterExtraction,
 )
-from ddd_policy_tracer.completion.filtering.resolvers import (
-    BillResolution,
-    SpeakerResolution,
-)
+from ddd_policy_tracer.completion.filtering.resolvers import SpeakerResolution
 from ddd_policy_tracer.completion.service_layer import (
     RagCompletionService,
     UnsupportedFilterError,
@@ -64,6 +60,21 @@ class FakeRetriever:
         """Store the ranked chunk identities."""
         self.ranked_ids = ranked_ids
         self.corpus_ids = set(ranked_ids) if corpus_ids is None else corpus_ids
+
+    def resolve_source_document_references(
+        self,
+        references: Sequence[str],
+    ) -> dict[str, tuple[str, ...]]:
+        """Resolve only document references present in the fake corpus."""
+        return {reference: (reference,) for reference in references if reference in self.corpus_ids}
+
+    def source_document_texts(self, source_document_ids: Sequence[str]) -> dict[str, str]:
+        """Return placeholder text for any requested fake seed documents."""
+        return {
+            source_document_id: "evidence"
+            for source_document_id in source_document_ids
+            if source_document_id in self.corpus_ids
+        }
 
     def search_hybrid(
         self,

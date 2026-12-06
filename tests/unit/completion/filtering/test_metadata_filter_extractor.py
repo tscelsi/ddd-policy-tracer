@@ -33,6 +33,8 @@ _FILTER_CONTENT = json.dumps(
         "date_to": "2025-01-31",
         "speaker_names": ["Tanya Plibersek"],
         "bill_names": [],
+        "source_document_references": [],
+        "seed_document_references": [],
         "unsupported_filters": [],
         "clarification_question": None,
     },

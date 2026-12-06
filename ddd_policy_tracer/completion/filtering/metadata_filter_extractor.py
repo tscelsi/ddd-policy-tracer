@@ -10,6 +10,7 @@ from typing import Any, Protocol
 
 from ollama import ChatResponse, Client
 from openai import OpenAI
+from pydantic import ValidationError
 
 from ddd_policy_tracer.completion.filtering.metadata_filters import (
     METADATA_FILTER_SCHEMA,
@@ -28,6 +29,17 @@ Supported constraints:
   means a rolling period ending today.
 - `speaker_names`: people whose speeches the user explicitly asks to search.
 - `bill_names`: bills the user explicitly asks to search.
+- `source_document_references`: speeches the user explicitly scopes the searched
+  evidence to, such as a speech introduced with "in" or "from".
+- `seed_document_references`: speeches the user asks to use as starting context
+  for discovery, such as with "similar to" or "other speeches like".
+
+Keep exact source-document scope separate from seed context. A seed reference
+must never be repeated as an exact source-document constraint unless the
+question independently scopes candidates to that same speech. If the role of a
+reference is ambiguous and changes which evidence would be searched, ask for
+clarification rather than choosing a role. Return document references as the
+specific names or identifiers present in the question; do not invent IDs.
 
 Put explicit constraints on other metadata (such as party, house, chamber
 or debate category) in `unsupported_filters`; do not silently omit them. Do not
@@ -117,7 +129,7 @@ class OllamaMetadataFilterExtractor(AbstractMetadataFilterExtractor):
         context: MetadataFilterContext | None = None,
     ) -> MetadataFilterExtraction:
         """Extract supported and unsupported retrieval constraints from a question."""
-        response = self._client.chat(  # type: ignore[call-arg]
+        response = self._client.chat(
             model=self.config.model,
             messages=_messages(question, reference_date, context),
             format=METADATA_FILTER_SCHEMA,
@@ -132,7 +144,7 @@ class OllamaMetadataFilterExtractor(AbstractMetadataFilterExtractor):
             raise MetadataFilterExtractionError(
                 "Ollama returned an empty metadata-filter response.",
             )
-        return MetadataFilterExtraction.model_validate_json(response.message.content)
+        return _parse_extraction(response.message.content, provider="Ollama")
 
 
 class OpenAIMetadataFilterExtractor(AbstractMetadataFilterExtractor):
@@ -156,9 +168,9 @@ class OpenAIMetadataFilterExtractor(AbstractMetadataFilterExtractor):
         context: MetadataFilterContext | None = None,
     ) -> MetadataFilterExtraction:
         """Extract supported and unsupported retrieval constraints from a question."""
-        response = self._client.chat.completions.create(
+        response = self._client.chat.completions.create(  # type: ignore[call-overload]
             model=self.config.model,
-            messages=_messages(question, reference_date, context),  # type: ignore[arg-type]
+            messages=_messages(question, reference_date),
             response_format={
                 "type": "json_schema",
                 "json_schema": {
@@ -182,7 +194,7 @@ class OpenAIMetadataFilterExtractor(AbstractMetadataFilterExtractor):
             raise MetadataFilterExtractionError(
                 "OpenAI returned an empty metadata-filter response.",
             )
-        return MetadataFilterExtraction.model_validate_json(message.content)
+        return _parse_extraction(message.content, provider="OpenAI")
 
 
 def _messages(
@@ -241,3 +253,13 @@ def _messages(
             ),
         },
     ]
+
+
+def _parse_extraction(content: str, *, provider: str) -> MetadataFilterExtraction:
+    """Validate structured plan output and report malformed provider data explicitly."""
+    try:
+        return MetadataFilterExtraction.model_validate_json(content)
+    except ValidationError as exc:
+        raise MetadataFilterExtractionError(
+            f"{provider} returned invalid metadata-filter output.",
+        ) from exc

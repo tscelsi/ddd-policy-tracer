@@ -50,6 +50,20 @@ class QueryEmbedder(Protocol):
 class HybridChunkRetriever(Protocol):
     """Port for retrieving ranked chunk evidence from a corpus."""
 
+    def resolve_source_document_references(
+        self,
+        references: Sequence[str],
+    ) -> dict[str, tuple[str, ...]]:
+        """Resolve exact speech references to indexed source-document identities."""
+        ...
+
+    def source_document_texts(
+        self,
+        source_document_ids: Sequence[str],
+    ) -> dict[str, str]:
+        """Return full source text for indexed seed documents."""
+        ...
+
     def search_hybrid(
         self,
         *,

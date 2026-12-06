@@ -175,6 +175,73 @@ class SQLiteHybridRetriever:
             connection.close()
         return {str(row[0]) for row in rows}
 
+    def resolve_source_document_references(
+        self,
+        references: Sequence[str],
+    ) -> dict[str, tuple[str, ...]]:
+        """Resolve stable IDs or exact indexed debate titles without broadening references."""
+        if not references:
+            return {}
+        connection = self._open_database(load_vector_extension=False)
+        try:
+            resolved: dict[str, tuple[str, ...]] = {}
+            for reference in references:
+                rows = connection.execute(
+                    """
+                    SELECT DISTINCT source_document_id
+                    FROM document_chunks AS chunks
+                    WHERE lower(source_document_id) = lower(?)
+                       OR EXISTS (
+                            SELECT 1
+                            FROM json_each(
+                                CASE
+                                    WHEN json_valid(chunks.metadata)
+                                    THEN json_extract(
+                                        chunks.metadata,
+                                        '$.doc_metadata.debate_titles'
+                                    )
+                                    ELSE '[]'
+                                END
+                            ) AS title
+                            WHERE lower(trim(title.value)) = lower(?)
+                       )
+                    """,
+                    (reference, reference),
+                ).fetchall()
+                resolved[reference] = tuple(sorted(str(row[0]) for row in rows))
+        finally:
+            connection.close()
+        return resolved
+
+    def source_document_texts(
+        self,
+        source_document_ids: Sequence[str],
+    ) -> dict[str, str]:
+        """Return ordered chunk text joined for each requested seed speech."""
+        if not source_document_ids:
+            return {}
+        connection = self._open_database(load_vector_extension=False)
+        try:
+            rows = connection.execute(
+                """
+                SELECT source_document_id, chunk_text
+                FROM document_chunks
+                WHERE source_document_id IN (SELECT value FROM json_each(?))
+                ORDER BY source_document_id, chunk_index
+                """,
+                (json.dumps(list(source_document_ids)),),
+            ).fetchall()
+        finally:
+            connection.close()
+
+        chunks_by_document: dict[str, list[str]] = {}
+        for source_document_id, chunk_text in rows:
+            chunks_by_document.setdefault(str(source_document_id), []).append(str(chunk_text))
+        return {
+            source_document_id: "\n".join(chunks)
+            for source_document_id, chunks in chunks_by_document.items()
+        }
+
     def search_vector(
         self,
         *,
@@ -187,63 +254,99 @@ class SQLiteHybridRetriever:
         if not query_embedding:
             raise ValueError("query_embedding must contain at least one value")
         query_vector = serialize_float32([float(value) for value in query_embedding])
-        filter_parameters = _metadata_filter_parameters(filters)
         connection = self._open_database(load_vector_extension=True)
         try:
-            rows = connection.execute(
-                """
-                SELECT chunks.chunk_id,
-                       chunks.source_id,
-                       chunks.source_document_id,
-                       chunks.chunk_index,
-                       chunks.start_char,
-                       chunks.end_char,
-                       chunks.chunk_text,
-                       chunks.topics,
-                       chunks.metadata,
-                       chunks.published_at,
-                       chunks.speaker_name,
-                       chunks.talker_id,
-                       chunks.party,
-                       chunks.electorate,
-                       chunks.house,
-                       chunks.chamber,
-                       chunks.bill_ids,
-                       chunks.debate_category,
-                       chunks.debate_titles,
-                       chunks.speech_part_type,
-                       chunks.speech_id,
-                       nearest.distance
-                FROM (
-                    SELECT chunk_id, distance
-                    FROM chunk_embeddings
-                    WHERE embedding MATCH ? AND k = ?
-                      AND chunk_id IN (
-                          SELECT chunk_id FROM document_chunks
-                          WHERE source_id != 'hansard' OR is_current = 1
-                      )
-                      AND (
-                        ? = 1 OR chunk_id IN (
-                            SELECT chunk_id
-                            FROM document_chunks
-                            WHERE (? = 1 OR talker_id IN (
-                                SELECT value FROM json_each(?)
-                            ))
-                              AND (? = 1 OR (
-                                source_id = 'hansard'
-                                AND (? = 1 OR published_at >= ?)
-                                AND (? = 1 OR published_at < ?)
-                            ))
+            if filters is not None and not filters.is_empty:
+                filter_parameters = _metadata_filter_parameters(filters)
+                rows = connection.execute(
+                    """
+                    SELECT chunks.chunk_id,
+                           chunks.source_id,
+                           chunks.source_document_id,
+                           chunks.chunk_index,
+                           chunks.start_char,
+                           chunks.end_char,
+                           chunks.chunk_text,
+                           chunks.topics,
+                           chunks.metadata,
+                           chunks.published_at,
+                           chunks.speaker_name,
+                           chunks.talker_id,
+                           chunks.party,
+                           chunks.electorate,
+                           chunks.house,
+                           chunks.chamber,
+                           chunks.bill_ids,
+                           chunks.debate_category,
+                           chunks.debate_titles,
+                           chunks.speech_part_type,
+                           vec_distance_L2(embeddings.embedding, ?) AS distance
+                    FROM document_chunks AS chunks
+                    JOIN chunk_embeddings AS embeddings
+                      ON embeddings.chunk_id = chunks.chunk_id
+                    WHERE (? = 1 OR chunks.talker_id IN (
+                        SELECT value FROM json_each(?)
+                    ))
+                      AND (? = 1 OR chunks.source_document_id IN (
+                        SELECT value FROM json_each(?)
+                    ))
+                      AND (? = 1 OR EXISTS (
+                        SELECT 1
+                        FROM json_each(COALESCE(chunks.bill_ids, '[]')) AS document_bill
+                        WHERE document_bill.value IN (
+                            SELECT value FROM json_each(?)
                         )
-                      )
+                    ))
+                      AND (? = 1 OR (
+                        chunks.source_id = 'hansard'
+                        AND (? = 1 OR chunks.published_at >= ?)
+                        AND (? = 1 OR chunks.published_at < ?)
+                    ))
                     ORDER BY distance
-                ) AS nearest
-                JOIN document_chunks AS chunks
-                  ON chunks.chunk_id = nearest.chunk_id
-                ORDER BY nearest.distance
-                """,
-                (query_vector, limit, *filter_parameters),
-            ).fetchall()
+                    LIMIT ?
+                    """,
+                    (
+                        query_vector,
+                        *filter_parameters[1:],
+                        limit,
+                    ),
+                ).fetchall()
+            else:
+                rows = connection.execute(
+                    """
+                    SELECT chunks.chunk_id,
+                           chunks.source_id,
+                           chunks.source_document_id,
+                           chunks.chunk_index,
+                           chunks.start_char,
+                           chunks.end_char,
+                           chunks.chunk_text,
+                           chunks.topics,
+                           chunks.metadata,
+                           chunks.published_at,
+                           chunks.speaker_name,
+                           chunks.talker_id,
+                           chunks.party,
+                           chunks.electorate,
+                           chunks.house,
+                           chunks.chamber,
+                           chunks.bill_ids,
+                           chunks.debate_category,
+                           chunks.debate_titles,
+                           chunks.speech_part_type,
+                           nearest.distance
+                    FROM (
+                        SELECT chunk_id, distance
+                        FROM chunk_embeddings
+                        WHERE embedding MATCH ? AND k = ?
+                        ORDER BY distance
+                    ) AS nearest
+                    JOIN document_chunks AS chunks
+                      ON chunks.chunk_id = nearest.chunk_id
+                    ORDER BY nearest.distance
+                    """,
+                    (query_vector, limit),
+                ).fetchall()
         finally:
             connection.close()
 
@@ -295,6 +398,16 @@ class SQLiteHybridRetriever:
                     ? = 1 OR (
                         (? = 1 OR talker_id IN (
                             SELECT value FROM json_each(?)
+                        ))
+                        AND (? = 1 OR source_document_id IN (
+                            SELECT value FROM json_each(?)
+                        ))
+                        AND (? = 1 OR EXISTS (
+                            SELECT 1
+                            FROM json_each(COALESCE(bill_ids, '[]')) AS document_bill
+                            WHERE document_bill.value IN (
+                                SELECT value FROM json_each(?)
+                            )
                         ))
                         AND (? = 1 OR (
                             source_id = 'hansard'
@@ -529,6 +642,8 @@ def _metadata_filter_parameters(
     """Return parameterized constraints for the fixed vector and FTS SQL statements."""
     has_filter = filters is not None and not filters.is_empty
     has_speakers = filters is not None and bool(filters.talker_ids)
+    has_documents = filters is not None and bool(filters.source_document_ids)
+    has_bills = filters is not None and bool(filters.bill_ids)
     has_dates = filters is not None and (
         filters.date_from is not None or filters.date_to is not None
     )
@@ -538,11 +653,18 @@ def _metadata_filter_parameters(
         date_to=filters.date_to if filters is not None else None,
     )
     talker_ids = json.dumps(filters.talker_ids if filters is not None else ())
+    source_document_ids = json.dumps(
+        filters.source_document_ids if filters is not None else (),
+    )
     bill_ids = json.dumps(filters.bill_ids if filters is not None else ())
     return (
         int(not has_filter),
         int(not has_speakers),
         talker_ids,
+        int(not has_documents),
+        source_document_ids,
+        int(not has_bills),
+        bill_ids,
         int(not has_dates),
         int(start is None),
         start,

@@ -70,6 +70,29 @@ class StubRetriever:
         self.query: str | None = None
         self.filters: MetadataFilter | None = None
 
+    def resolve_source_document_references(
+        self,
+        references: Sequence[str],
+    ) -> dict[str, tuple[str, ...]]:
+        """Resolve only source identities included in the prepared test evidence."""
+        known_ids = {result.source_document_id for result in self.results}
+        return {
+            reference: (reference,) if reference in known_ids else ()
+            for reference in references
+        }
+
+    def source_document_texts(self, source_document_ids: Sequence[str]) -> dict[str, str]:
+        """Return prepared speech text for requested seed documents."""
+        return {
+            document_id: "\n".join(
+                result.chunk_text
+                for result in self.results
+                if result.source_document_id == document_id
+            )
+            for document_id in source_document_ids
+            if any(result.source_document_id == document_id for result in self.results)
+        }
+
     def search_hybrid(
         self,
         *,
@@ -313,8 +336,8 @@ def test_completion_returns_clarification_without_retrieval() -> None:
         "abstention_reason": None,
         "clarification_required": True,
         "clarification_question": (
-            "I can currently narrow Hansard searches by speaker, date, and bill, "
-            "but not by party. Could you rephrase your request?"
+            "I cannot safely apply the requested constraint(s) party to the indexed Hansard "
+            "evidence. Could you rephrase your request?"
         ),
         "applied_filters": None,
     }

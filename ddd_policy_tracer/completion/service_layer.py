@@ -23,6 +23,10 @@ from ddd_policy_tracer.completion.filtering.resolvers.bill_name_resolver import 
 from ddd_policy_tracer.completion.filtering.resolvers.speaker_name_resolver import (
     AbstractSpeakerNameResolver,
 )
+from ddd_policy_tracer.completion.retrieval.plans import (
+    RetrievalPlan,
+    SeedDocumentContext,
+)
 from ddd_policy_tracer.completion.retrieval.service_layer import (
     HybridChunkRetriever,
     QueryEmbedder,
@@ -31,8 +35,8 @@ from ddd_policy_tracer.completion.retrieval.service_layer import (
 )
 from ddd_policy_tracer.completion.synthesis.answer_synthesizer import (
     AnswerSynthesizer,
-    SynthesizedAnswer,
 )
+from ddd_policy_tracer.completion.synthesis.models import SynthesizedAnswer
 from ddd_policy_tracer.utils.logger import get_logger
 
 logger = get_logger(__name__)
@@ -86,7 +90,7 @@ class RagCompletionService:
         synthesizer: AnswerSynthesizer,
         metadata_filter_extractor: AbstractMetadataFilterExtractor,
         speaker_name_resolver: AbstractSpeakerNameResolver,
-        bill_name_resolver: AbstractBillNameResolver,
+        bill_name_resolver: AbstractBillNameResolver | None = None,
     ) -> None:
         """Accept reusable ports for extraction, speaker resolution, retrieval, and answers."""
         self._retriever = retriever
@@ -135,8 +139,8 @@ class RagCompletionService:
         if extraction.unsupported_filters:
             unsupported = ", ".join(extraction.unsupported_filters)
             raise UnsupportedFilterError(
-                "I can currently narrow Hansard searches by speaker, date, and bill, "
-                f"but not by {unsupported}. Could you rephrase your request?",
+                "I cannot safely apply the requested constraint(s) "
+                f"{unsupported} to the indexed Hansard evidence. Could you rephrase your request?",
             )
         # Resolve speaker names to talker IDs for filtering, or raise if clarification is needed.
         logger.info(f"Resolving speaker names for query '{question}': {extraction.speaker_names}")
@@ -151,59 +155,106 @@ class RagCompletionService:
             )
         # Resolve bill names to bill IDs for filtering, or raise if clarification is needed.
         logger.info(f"Resolving bill names for query '{question}': {extraction.bill_names}")
-        bill_resolution = await self._bill_name_resolver.resolve(
-            extraction.bill_names,
-        )
-        if bill_resolution.clarification_question is not None:
-            raise ClarificationRequiredError(bill_resolution.clarification_question)
-        if extraction.bill_names and not bill_resolution.bill_ids:
-            raise RuntimeError(
-                "Bill resolver returned no IDs or clarification for requested names.",
+        bill_ids: tuple[str, ...] = ()
+        if extraction.bill_names:
+            if self._bill_name_resolver is None:
+                raise UnsupportedFilterError(
+                    "Bill references cannot be resolved by the configured completion service.",
+                )
+            bill_resolution = await self._bill_name_resolver.resolve(
+                extraction.bill_names,
             )
+            if bill_resolution.clarification_question is not None:
+                raise ClarificationRequiredError(bill_resolution.clarification_question)
+            if not bill_resolution.bill_ids:
+                raise RuntimeError(
+                    "Bill resolver returned no IDs or clarification for requested names.",
+                )
+            bill_ids = bill_resolution.bill_ids
+
+        document_references = tuple(
+            dict.fromkeys(
+                (*extraction.source_document_references, *extraction.seed_document_references),
+            ),
+        )
+        document_ids_by_reference: dict[str, tuple[str, ...]] = {}
+        if document_references:
+            document_ids_by_reference = await asyncio.to_thread(
+                self._retriever.resolve_source_document_references,
+                document_references,
+            )
+        for reference in document_references:
+            matches = document_ids_by_reference.get(reference, ())
+            if not matches:
+                raise ClarificationRequiredError(
+                    f"I couldn't find the Hansard speech “{reference}”. "
+                    "Could you provide a more specific speech identifier?",
+                )
+            if len(matches) > 1:
+                raise ClarificationRequiredError(
+                    f"I found multiple Hansard speeches matching “{reference}”. "
+                    "Could you provide a date or other identifying detail?",
+                )
+
+        source_document_ids = tuple(
+            dict.fromkeys(
+                source_document_id
+                for reference in extraction.source_document_references
+                for source_document_id in document_ids_by_reference[reference]
+            ),
+        )
+        seed_source_document_ids = tuple(
+            dict.fromkeys(
+                document_ids_by_reference[reference][0]
+                for reference in extraction.seed_document_references
+            ),
+        )
         filters = MetadataFilter(
             talker_ids=speaker_resolution.talker_ids,
             date_from=extraction.date_from,
             date_to=extraction.date_to,
-            bill_ids=bill_resolution.bill_ids,
+            bill_ids=bill_ids,
+            source_document_ids=source_document_ids,
         )
-        if len(speaker_resolution.canonical_names) != len(speaker_resolution.talker_ids):
-            raise RuntimeError("Speaker resolver must return a canonical name for each ID.")
-        if len(bill_resolution.canonical_names) != len(bill_resolution.bill_ids):
-            raise RuntimeError("Bill resolver must return a canonical name for each ID.")
-        applied_filters = AppliedMetadataFilters(
-            date_from=extraction.date_from,
-            date_to=extraction.date_to,
-            speakers=tuple(
-                AppliedFilterValue(id=talker_id, name=name)
-                for talker_id, name in zip(
-                    speaker_resolution.talker_ids,
-                    speaker_resolution.canonical_names,
-                    strict=True,
+        seed_contexts: tuple[SeedDocumentContext, ...] = ()
+        if seed_source_document_ids:
+            seed_texts = await asyncio.to_thread(
+                self._retriever.source_document_texts,
+                seed_source_document_ids,
+            )
+            missing_seed_ids = set(seed_source_document_ids) - seed_texts.keys()
+            if missing_seed_ids:
+                missing = ", ".join(sorted(missing_seed_ids))
+                raise ClarificationRequiredError(
+                    f"I couldn't retrieve the requested seed speech {missing}. "
+                    "Could you choose another speech?",
                 )
-            ),
-            bills=tuple(
-                AppliedFilterValue(id=bill_id, name=name)
-                for bill_id, name in zip(
-                    bill_resolution.bill_ids,
-                    bill_resolution.canonical_names,
-                    strict=True,
+            seed_contexts = tuple(
+                SeedDocumentContext(
+                    source_document_id=source_document_id,
+                    text=seed_texts[source_document_id],
                 )
-            ),
+                for source_document_id in seed_source_document_ids
+            )
+        plan = RetrievalPlan(
+            question=question,
+            exact_match=filters,
+            seed_contexts=seed_contexts,
         )
-        logger.info(f"Metadata filters extracted for query '{question}': {filters}")
+        logger.info(f"Validated retrieval plan for query '{question}': {plan}")
         query_embedding = await asyncio.to_thread(
             embed_query,
-            question,
+            plan.retrieval_query,
             embedding_service=self._embedding_service,
         )
         logger.info("Query embedding generated")
         logger.info(f"Searching hybrid evidence for query '{question}'")
         evidence = await asyncio.to_thread(
             self._retriever.search_hybrid,
-            query=question,
+            query=plan.retrieval_query,
             query_embedding=query_embedding,
             limit=limit,
-            filters=filters,
+            filters=plan.exact_match,
         )
         logger.info(f"Retrieved {len(evidence)} evidence passages")
         logger.debug(f"Evidence passages: {evidence}")
