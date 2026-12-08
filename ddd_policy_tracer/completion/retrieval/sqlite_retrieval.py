@@ -41,6 +41,7 @@ _VECTOR_QUERY_WITH_BILL_FILTER = """
            chunks.debate_category,
            chunks.debate_titles,
            chunks.speech_part_type,
+           chunks.speech_id,
            nearest.distance
     FROM (
         SELECT chunk_id, distance
@@ -74,6 +75,7 @@ _VECTOR_QUERY_WITH_METADATA_FILTERS = """
            chunks.debate_category,
            chunks.debate_titles,
            chunks.speech_part_type,
+           chunks.speech_id,
            nearest.distance
     FROM (
         SELECT chunk_id, distance
@@ -281,6 +283,7 @@ class SQLiteHybridRetriever:
                            chunks.debate_category,
                            chunks.debate_titles,
                            chunks.speech_part_type,
+                           chunks.speech_id,
                            vec_distance_L2(embeddings.embedding, ?) AS distance
                     FROM document_chunks AS chunks
                     JOIN chunk_embeddings AS embeddings
@@ -314,7 +317,7 @@ class SQLiteHybridRetriever:
                     """,
                     (
                         query_vector,
-                        *filter_parameters[1:],
+                        *filter_parameters[1:14],
                         int(not exclude_source_document_ids),
                         json.dumps(list(exclude_source_document_ids)),
                         limit,
@@ -343,6 +346,7 @@ class SQLiteHybridRetriever:
                            chunks.debate_category,
                            chunks.debate_titles,
                            chunks.speech_part_type,
+                           chunks.speech_id,
                            nearest.distance
                     FROM (
                         SELECT chunk_id, distance
@@ -670,7 +674,6 @@ def _metadata_filter_parameters(
     has_sources = filters is not None and bool(filters.source_ids)
     has_speakers = filters is not None and bool(filters.talker_ids)
     has_documents = filters is not None and bool(filters.source_document_ids)
-    has_bills = filters is not None and bool(filters.bill_ids)
     has_dates = filters is not None and (
         filters.date_from is not None or filters.date_to is not None
     )

@@ -6,12 +6,15 @@ import asyncio
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime
+from time import perf_counter
 from zoneinfo import ZoneInfo
 
 from ddd_policy_tracer.completion.filtering.metadata_filter_extractor import (
     AbstractMetadataFilterExtractor,
 )
 from ddd_policy_tracer.completion.filtering.metadata_filters import (
+    AppliedFilterValue,
+    AppliedMetadataFilters,
     EvidenceLaneExtraction,
     MetadataFilter,
     MetadataFilterContext,
@@ -37,6 +40,7 @@ from ddd_policy_tracer.completion.synthesis.answer_synthesizer import (
     AnswerSynthesizer,
 )
 from ddd_policy_tracer.completion.synthesis.models import (
+    EvidenceChunk,
     EvidenceLaneContext,
     LaneEvidenceChunk,
     SynthesizedAnswer,
@@ -72,6 +76,7 @@ class CompletionRun:
     evidence_count: int
     clarification_question: str | None = None
     applied_filters: AppliedMetadataFilters | None = None
+    stage_timings_ms: tuple[tuple[str, float], ...] = ()
 
     @property
     def clarification_required(self) -> bool:
@@ -83,7 +88,11 @@ class CompletionRun:
 class _CompletionEvidence:
     """Keep retrieved passages with the context and citation rules for synthesis."""
 
-    chunks: Sequence[RetrievedChunk]
+    chunks: Sequence[EvidenceChunk]
+    lanes: tuple[EvidenceLane, ...]
+    missing_lanes: tuple[str, ...]
+    applied_filters: AppliedMetadataFilters
+    stage_timings_ms: tuple[tuple[str, float], ...]
     seed_context: str | None = None
     evidence_context: str | None = None
     required_evidence_groups: tuple[frozenset[str], ...] = ()
@@ -118,16 +127,23 @@ class RagCompletionService:
         limit: int = 10,
     ) -> Sequence[RetrievedChunk]:
         """Return the ranked evidence for a question."""
-        evidence, _, _ = await self._retrieve_with_lanes(question, limit=limit)
-        return evidence
+        evidence = await self._retrieve_with_lanes(question, limit=limit)
+        return evidence.chunks
 
     async def _retrieve_with_lanes(
         self,
         question: str,
         *,
         limit: int = 10,
-    ) -> tuple[Sequence[RetrievedChunk], tuple[EvidenceLane, ...], tuple[str, ...]]:
-        """Return evidence alongside lane definitions and lanes with no matches."""
+        context: MetadataFilterContext | None = None,
+    ) -> _CompletionEvidence:
+        """Return retrieved evidence with its validated plan and applied filter state."""
+        stage_timings: dict[str, float] = {
+            "metadata_filter": 0.0,
+            "embedding": 0.0,
+            "hybrid_retrieval": 0.0,
+        }
+        filter_started = perf_counter()
         reference_date = datetime.now(_CANBERRA).date()
         # Extract metadata constraints from the question, or raise if clarification is needed.
         logger.info(f"Extracting metadata filters for query '{question}'")
@@ -166,6 +182,7 @@ class RagCompletionService:
         # Resolve bill names to bill IDs for filtering, or raise if clarification is needed.
         logger.info(f"Resolving bill names for query '{question}': {extraction.bill_names}")
         bill_ids: tuple[str, ...] = ()
+        canonical_bill_names: tuple[str, ...] = ()
         if extraction.bill_names:
             if self._bill_name_resolver is None:
                 raise UnsupportedFilterError(
@@ -181,6 +198,7 @@ class RagCompletionService:
                     "Bill resolver returned no IDs or clarification for requested names.",
                 )
             bill_ids = bill_resolution.bill_ids
+            canonical_bill_names = bill_resolution.canonical_names
 
         document_references = tuple(
             dict.fromkeys(
@@ -226,6 +244,21 @@ class RagCompletionService:
             bill_ids=bill_ids,
             source_document_ids=source_document_ids,
         )
+        applied_filters = AppliedMetadataFilters(
+            date_from=extraction.date_from,
+            date_to=extraction.date_to,
+            speakers=_applied_filter_values(
+                speaker_resolution.talker_ids,
+                speaker_resolution.canonical_names,
+                extraction.speaker_names,
+            ),
+            bills=_applied_filter_values(
+                bill_ids,
+                canonical_bill_names,
+                extraction.bill_names,
+            ),
+        )
+        _record_stage_timing(stage_timings, "metadata_filter", filter_started)
         if extraction.organization_names:
             if not extraction.speaker_names:
                 raise ClarificationRequiredError(
@@ -238,16 +271,17 @@ class RagCompletionService:
                 speaker_names=extraction.speaker_names,
                 organization_names=extraction.organization_names,
                 limit=limit,
+                applied_filters=applied_filters,
+                stage_timings=stage_timings,
             )
         seed_contexts: tuple[SeedDocumentContext, ...] = ()
         if seed_source_document_ids:
-            seed_query_embedding = await asyncio.to_thread(
-                embed_query,
+            seed_query_embedding = await self._embed_query(
                 question,
-                embedding_service=self._embedding_service,
+                stage_timings,
             )
-            relevant_seed_evidence = await asyncio.to_thread(
-                self._retriever.search_hybrid,
+            relevant_seed_evidence = await self._search_hybrid(
+                stage_timings,
                 query=question,
                 query_embedding=seed_query_embedding,
                 limit=min(limit, 5),
@@ -274,25 +308,66 @@ class RagCompletionService:
         lanes = await self._resolve_evidence_lanes(extraction.evidence_lanes, filters)
         plan = replace(plan, evidence_lanes=lanes)
         logger.info(f"Validated retrieval plan for query '{question}': {plan}")
+        candidate_exclusions = tuple(
+            source_document_id
+            for source_document_id in seed_source_document_ids
+            if source_document_id not in source_document_ids
+        )
+        if seed_source_document_ids and not seed_contexts:
+            missing_lanes = tuple(lane.name for lane in plan.evidence_lanes)
+            return _CompletionEvidence(
+                chunks=(),
+                lanes=plan.evidence_lanes,
+                missing_lanes=(*missing_lanes, "seed speech evidence"),
+                applied_filters=applied_filters,
+                stage_timings_ms=tuple(stage_timings.items()),
+                no_evidence_reason=(
+                    "The referenced seed speech has no indexed passages, so related "
+                    "evidence cannot be assessed."
+                ),
+            )
         if plan.evidence_lanes:
-            return await self._retrieve_lanes(plan, limit=limit)
-        query_embedding = await asyncio.to_thread(
-            embed_query,
-            plan.retrieval_query,
-            embedding_service=self._embedding_service,
-        )
-        logger.info("Query embedding generated")
-        logger.info(f"Searching hybrid evidence for query '{question}'")
-        evidence = await asyncio.to_thread(
-            self._retriever.search_hybrid,
-            query=plan.retrieval_query,
-            query_embedding=query_embedding,
-            limit=limit,
-            filters=plan.exact_match,
-        )
+            evidence, result_lanes, missing_lanes = await self._retrieve_lanes(
+                plan,
+                limit=limit,
+                exclude_source_document_ids=candidate_exclusions,
+                stage_timings=stage_timings,
+            )
+        else:
+            query_embedding = await self._embed_query(
+                plan.retrieval_query,
+                stage_timings,
+            )
+            logger.info("Query embedding generated")
+            logger.info(f"Searching hybrid evidence for query '{question}'")
+            evidence = await self._search_hybrid(
+                stage_timings,
+                query=plan.retrieval_query,
+                query_embedding=query_embedding,
+                limit=limit,
+                filters=plan.exact_match,
+                exclude_source_document_ids=candidate_exclusions,
+            )
+            result_lanes = ()
+            missing_lanes = ()
         logger.info(f"Retrieved {len(evidence)} evidence passages")
         logger.debug(f"Evidence passages: {evidence}")
-        return evidence, (), ()
+        seed_context = (
+            "\n\n".join(
+                f"Seed speech {seed.source_document_id}:\n{seed.text}"
+                for seed in seed_contexts
+            )
+            if seed_contexts
+            else None
+        )
+        return _CompletionEvidence(
+            chunks=evidence,
+            lanes=result_lanes,
+            missing_lanes=missing_lanes,
+            applied_filters=applied_filters,
+            stage_timings_ms=tuple(stage_timings.items()),
+            seed_context=seed_context,
+        )
 
     async def _resolve_evidence_lanes(
         self,
@@ -329,7 +404,9 @@ class RagCompletionService:
         plan: RetrievalPlan,
         *,
         limit: int,
-    ) -> tuple[Sequence[RetrievedChunk], tuple[EvidenceLane, ...], tuple[str, ...]]:
+        exclude_source_document_ids: Sequence[str] = (),
+        stage_timings: dict[str, float],
+    ) -> tuple[Sequence[EvidenceChunk], tuple[EvidenceLane, ...], tuple[str, ...]]:
         """Search each lane with its own filter and result limit before combining evidence."""
         evidence_by_id: dict[str, tuple[RetrievedChunk, list[EvidenceLaneContext]]] = {}
         missing_lanes: list[str] = []
@@ -338,17 +415,17 @@ class RagCompletionService:
                 missing_lanes.append(lane.name)
                 continue
             query = _lane_query(plan.retrieval_query, lane)
-            query_embedding = await asyncio.to_thread(
-                embed_query,
+            query_embedding = await self._embed_query(
                 query,
-                embedding_service=self._embedding_service,
+                stage_timings,
             )
-            lane_evidence = await asyncio.to_thread(
-                self._retriever.search_hybrid,
+            lane_evidence = await self._search_hybrid(
+                stage_timings,
                 query=query,
                 query_embedding=query_embedding,
                 limit=limit,
                 filters=lane.filters,
+                exclude_source_document_ids=exclude_source_document_ids,
             )
             if not lane_evidence:
                 missing_lanes.append(lane.name)
@@ -384,6 +461,8 @@ class RagCompletionService:
         speaker_names: Sequence[str],
         organization_names: Sequence[str],
         limit: int,
+        applied_filters: AppliedMetadataFilters,
+        stage_timings: dict[str, float],
     ) -> _CompletionEvidence:
         """Retrieve member positions and indexed organization recommendations separately."""
         member_filter = MetadataFilter(
@@ -411,27 +490,19 @@ class RagCompletionService:
         )
 
         member_embedding, organization_embedding = await asyncio.gather(
-            asyncio.to_thread(
-                embed_query,
-                member_query,
-                embedding_service=self._embedding_service,
-            ),
-            asyncio.to_thread(
-                embed_query,
-                organization_query,
-                embedding_service=self._embedding_service,
-            ),
+            self._embed_query(member_query, stage_timings),
+            self._embed_query(organization_query, stage_timings),
         )
         member_evidence, organization_evidence = await asyncio.gather(
-            asyncio.to_thread(
-                self._retriever.search_hybrid,
+            self._search_hybrid(
+                stage_timings,
                 query=member_query,
                 query_embedding=member_embedding,
                 limit=limit,
                 filters=member_filter,
             ),
-            asyncio.to_thread(
-                self._retriever.search_hybrid,
+            self._search_hybrid(
+                stage_timings,
                 query=organization_query,
                 query_embedding=organization_embedding,
                 limit=limit,
@@ -480,6 +551,10 @@ class RagCompletionService:
             )
         return _CompletionEvidence(
             chunks=combined_evidence,
+            lanes=(),
+            missing_lanes=tuple(missing_lanes),
+            applied_filters=applied_filters,
+            stage_timings_ms=tuple(stage_timings.items()),
             evidence_context=evidence_context,
             required_evidence_groups=required_evidence_groups,
             no_evidence_reason=no_evidence_reason,
@@ -493,33 +568,85 @@ class RagCompletionService:
         context: MetadataFilterContext | None = None,
     ) -> CompletionRun:
         """Extract constraints, clarify unresolved intent, and answer from filtered evidence."""
+        completion_started = perf_counter()
         logger.info(f"Generating completion for query '{question}'")
         try:
-            evidence, lanes, missing_lanes = await self._retrieve_with_lanes(
+            evidence = await self._retrieve_with_lanes(
                 question,
                 limit=limit,
+                context=context,
             )
         except (ClarificationRequiredError, UnsupportedFilterError) as exc:
             return self._clarification_run(
                 str(exc),
             )
         logger.info(f"Retrieved {len(evidence.chunks)} evidence passages for query '{question}'")
+        generation_started = perf_counter()
         answer = await asyncio.to_thread(
             self._synthesizer.synthesize,
-            question=_synthesis_question(question, lanes, missing_lanes),
-            evidence=evidence,
+            question=_synthesis_question(question, evidence.lanes, evidence.missing_lanes),
+            evidence=evidence.chunks,
+            seed_context=evidence.seed_context,
+            evidence_context=evidence.evidence_context,
+            required_evidence_groups=evidence.required_evidence_groups,
+            no_evidence_reason=evidence.no_evidence_reason,
         )
-        if missing_lanes:
+        stage_timings = dict(evidence.stage_timings_ms)
+        _record_stage_timing(stage_timings, "generation", generation_started)
+        _record_stage_timing(stage_timings, "completion", completion_started)
+        if evidence.missing_lanes:
             answer = replace(
                 answer,
                 text=f"{answer.text}\n\nNo evidence was retrieved for: "
-                f"{', '.join(missing_lanes)}.",
+                f"{', '.join(evidence.missing_lanes)}.",
             )
         logger.info(f"Answer generated for query '{question}': {answer}")
         return CompletionRun(
             answer=answer,
             evidence_count=len(evidence.chunks),
+            applied_filters=evidence.applied_filters,
+            stage_timings_ms=tuple(stage_timings.items()),
         )
+
+    async def _embed_query(
+        self,
+        query: str,
+        stage_timings: dict[str, float],
+    ) -> list[float]:
+        """Embed one retrieval query and record its elapsed time."""
+        started = perf_counter()
+        try:
+            return await asyncio.to_thread(
+                embed_query,
+                query,
+                embedding_service=self._embedding_service,
+            )
+        finally:
+            _record_stage_timing(stage_timings, "embedding", started)
+
+    async def _search_hybrid(
+        self,
+        stage_timings: dict[str, float],
+        *,
+        query: str,
+        query_embedding: Sequence[float],
+        limit: int,
+        filters: MetadataFilter | None,
+        exclude_source_document_ids: Sequence[str] = (),
+    ) -> Sequence[RetrievedChunk]:
+        """Search hybrid candidates and record the time spent in retrieval."""
+        started = perf_counter()
+        try:
+            return await asyncio.to_thread(
+                self._retriever.search_hybrid,
+                query=query,
+                query_embedding=query_embedding,
+                limit=limit,
+                filters=filters,
+                exclude_source_document_ids=exclude_source_document_ids,
+            )
+        finally:
+            _record_stage_timing(stage_timings, "hybrid_retrieval", started)
 
     @staticmethod
     def _clarification_run(question: str) -> CompletionRun:
@@ -548,11 +675,41 @@ def _lane_filters(
         return None
     return MetadataFilter(
         talker_ids=talker_ids,
+        source_ids=common.source_ids,
         date_from=date_from,
         date_to=date_to,
         bill_ids=common.bill_ids,
         source_document_ids=common.source_document_ids,
     )
+
+
+def _applied_filter_values(
+    ids: tuple[str, ...],
+    canonical_names: Sequence[str],
+    requested_names: Sequence[str],
+) -> tuple[AppliedFilterValue, ...]:
+    """Pair resolved identities with their canonical or requested labels."""
+    names = canonical_names or requested_names
+    if len(ids) != len(names):
+        raise RuntimeError("Resolved metadata identities do not match their requested names.")
+    return tuple(
+        AppliedFilterValue(id=identity, name=name)
+        for identity, name in zip(ids, names, strict=True)
+    )
+
+
+def _normalize_organization_name(name: str) -> str:
+    """Normalize organization names for exact source allow-list resolution."""
+    return " ".join(name.casefold().replace("_", " ").replace("-", " ").split())
+
+
+def _record_stage_timing(
+    timings: dict[str, float],
+    stage: str,
+    started: float,
+) -> None:
+    """Accumulate elapsed milliseconds for one completion stage."""
+    timings[stage] = timings.get(stage, 0.0) + (perf_counter() - started) * 1000
 
 
 def _intersect_values(

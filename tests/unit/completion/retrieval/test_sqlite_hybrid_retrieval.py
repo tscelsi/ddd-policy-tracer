@@ -387,7 +387,7 @@ def test_hybrid_search_combines_speaker_or_and_date_and(tmp_path: Path) -> None:
     assert {result.chunk_id for result in results} == {"chunk-lexical"}
 
 
-def test_bill_filter_is_applied_before_vector_and_bm25_candidate_limits(
+def test_bill_filter_is_applied_before_all_candidate_limits(
     tmp_path: Path,
 ) -> None:
     """Keep only matching Hansard bills eligible for both candidate rankings."""

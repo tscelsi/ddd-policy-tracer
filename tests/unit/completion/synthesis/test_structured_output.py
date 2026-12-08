@@ -6,6 +6,9 @@ import json
 
 import pytest
 
+from ddd_policy_tracer.completion.synthesis.generators.base_generator import (
+    parse_answer_response,
+)
 from ddd_policy_tracer.completion.synthesis.models import (
     AnswerClaim,
     AnswerDraft,
@@ -22,7 +25,7 @@ def test_parser_builds_pydantic_answer_models_and_normalizes_text() -> None:
         },
     )
 
-    draft = AnswerDraft.model_validate_json(content)
+    draft = parse_answer_response(content, provider="Provider")
 
     assert draft == AnswerDraft(
         claims=(AnswerClaim(text="A supported claim.", evidence_chunk_ids=("chunk-1",)),),
@@ -75,13 +78,13 @@ def test_parser_rejects_responses_that_violate_the_answer_contract(
 ) -> None:
     """Report Pydantic validation failures with the provider's name."""
     with pytest.raises(ValueError, match="Provider answer response failed validation"):
-        AnswerDraft.model_validate_json(json.dumps(payload))
+        parse_answer_response(json.dumps(payload), provider="Provider")
 
 
 def test_parser_rejects_invalid_json_with_provider_context() -> None:
     """Report malformed JSON as a provider response validation failure."""
     with pytest.raises(ValueError, match="Provider answer response failed validation"):
-        AnswerDraft.model_validate_json("{")
+        parse_answer_response("{", provider="Provider")
 
 
 def test_answer_draft_keeps_default_empty_value_for_internal_construction() -> None:

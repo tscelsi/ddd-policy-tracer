@@ -68,9 +68,19 @@ class LaneEvidenceChunk:
         return self.chunk.chunk_text
 
     @property
+    def source_id(self) -> str:
+        """Return the indexed source identity of the original evidence."""
+        return self.chunk.source_id
+
+    @property
     def source_document_id(self) -> str:
         """Return the original speech document identity."""
         return self.chunk.source_document_id
+
+    @property
+    def published_at(self) -> str | None:
+        """Return the original evidence publication date."""
+        return self.chunk.published_at
 
     @property
     def metadata(self) -> str | None:

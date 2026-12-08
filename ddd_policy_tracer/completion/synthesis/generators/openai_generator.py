@@ -13,6 +13,7 @@ from ddd_policy_tracer.completion.synthesis.generators.base_generator import (
     ANSWER_SCHEMA,
     SYSTEM_PROMPT,
     AbstractAnswerGenerator,
+    parse_answer_response,
 )
 from ddd_policy_tracer.completion.synthesis.models import (
     AnswerDraft,
@@ -98,14 +99,16 @@ class OpenAIAnswerGenerator(AbstractAnswerGenerator):
             raise ValueError(f"OpenAI refused to generate an answer: {message.refusal}")
         if message.content is None:
             raise ValueError("OpenAI returned an empty answer response")
-        return AnswerDraft.model_validate_json(message.content)
+        return parse_answer_response(message.content, provider="OpenAI")
 
 
 def _evidence_context(chunk: EvidenceChunk) -> dict[str, Any]:
     """Serialize original provenance and add lane identity only for grouped evidence."""
     context: dict[str, Any] = {
         "chunk_id": chunk.chunk_id,
+        "source_id": chunk.source_id,
         "source_document_id": chunk.source_document_id,
+        "source_date": chunk.published_at,
         "metadata": chunk.metadata,
         "passage": chunk.chunk_text,
     }

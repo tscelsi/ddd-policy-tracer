@@ -14,9 +14,10 @@ from ddd_policy_tracer.completion._evaluation.main import (
 )
 from ddd_policy_tracer.completion.filtering.metadata_filters import (
     MetadataFilter,
+    MetadataFilterContext,
     MetadataFilterExtraction,
 )
-from ddd_policy_tracer.completion.filtering.resolvers import SpeakerResolution
+from ddd_policy_tracer.completion.filtering.resolvers import BillResolution, SpeakerResolution
 from ddd_policy_tracer.completion.service_layer import (
     RagCompletionService,
     UnsupportedFilterError,
@@ -44,9 +45,11 @@ class FakeChunk:
     def __init__(self, chunk_id: str) -> None:
         """Keep the chunk identity used to report target ranks."""
         self.chunk_id = chunk_id
+        self.source_id = "hansard"
         self.chunk_text = "evidence"
         self.source_document_id = "speech"
         self.metadata = None
+        self.published_at: str | None = None
 
 
 class FakeRetriever:
@@ -212,6 +215,7 @@ def test_review_transition_records_human_decision_without_auto_approval() -> Non
 
     assert reviewed["review_status"] == "approved"
     provenance = reviewed["review_provenance"]
+    assert isinstance(provenance, dict)
     assert provenance["reviewer"] == "analyst"
     assert provenance["status"] == "approved"
     assert provenance["note"] == "All required passages directly support this query."

@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any, Protocol
 
+from pydantic import ValidationError
+
 from ddd_policy_tracer.completion.synthesis.models import AnswerDraft, EvidenceChunk
 
 SYSTEM_PROMPT = """\
@@ -70,3 +72,19 @@ class AbstractAnswerGenerator(Protocol):
     ) -> AnswerDraft:
         """Return claims with evidence IDs or an explicit abstention."""
         ...
+
+
+def parse_answer_response(content: str, *, provider: str) -> AnswerDraft:
+    """Validate a provider's JSON answer and expose failures with provider context."""
+    try:
+        return AnswerDraft.model_validate_json(
+            content,
+            context={"provider_response": True},
+        )
+    except ValidationError as exc:
+        detail = (
+            "Expected valid JSON."
+            if any(error["type"] == "json_invalid" for error in exc.errors())
+            else "The response does not match the answer schema."
+        )
+        raise ValueError(f"{provider} answer response failed validation. {detail}") from exc

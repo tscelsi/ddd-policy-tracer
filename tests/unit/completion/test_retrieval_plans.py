@@ -18,6 +18,7 @@ from ddd_policy_tracer.completion.filtering.metadata_filter_extractor import (
 )
 from ddd_policy_tracer.completion.filtering.metadata_filters import (
     EvidenceLaneExtraction,
+    MetadataFilterContext,
     MetadataFilterExtraction,
 )
 from ddd_policy_tracer.completion.filtering.resolvers.speaker_name_resolver import (
@@ -28,7 +29,12 @@ from ddd_policy_tracer.completion.retrieval.sqlite_retrieval import SQLiteHybrid
 from ddd_policy_tracer.completion.service_layer import RagCompletionService
 from ddd_policy_tracer.completion.synthesis.answer_synthesizer import AnswerSynthesizer
 from ddd_policy_tracer.completion.synthesis.generators.base_generator import AbstractAnswerGenerator
-from ddd_policy_tracer.completion.synthesis.models import AnswerClaim, AnswerDraft, EvidenceChunk
+from ddd_policy_tracer.completion.synthesis.models import (
+    AnswerClaim,
+    AnswerDraft,
+    EvidenceChunk,
+    LaneEvidenceChunk,
+)
 
 _DOCUMENTS = (
     (
@@ -96,6 +102,7 @@ class ControlledPlanInterpreter(AbstractMetadataFilterExtractor):
         question: str,
         *,
         reference_date: date,
+        context: MetadataFilterContext | None = None,
     ) -> MetadataFilterExtraction:
         """Return the configured structured interpretation without a model call."""
         return self.result
@@ -124,6 +131,24 @@ class CitingRetrievedEvidenceGenerator:
                     evidence_chunk_ids=tuple(chunk.chunk_id for chunk in evidence),
                 ),
             ),
+        )
+
+
+class SimilarityAssessmentGenerator(AbstractAnswerGenerator):
+    """Reject candidate passages that oppose the seed's stated position."""
+
+    def __init__(self) -> None:
+        """Prepare to inspect the seed context and selected candidate evidence."""
+        self.question = ""
+        self.evidence: Sequence[EvidenceChunk] = ()
+
+    def generate(self, question: str, evidence: Sequence[EvidenceChunk]) -> AnswerDraft:
+        """Return an evidence-based abstention for the deliberately contrary fixture."""
+        self.question = question
+        self.evidence = evidence
+        return AnswerDraft(
+            abstained=True,
+            abstention_reason="The candidate expresses an opposing position.",
         )
 
 
@@ -185,7 +210,9 @@ def _create_corpus(path: Path) -> None:
             bill_ids TEXT,
             debate_category TEXT,
             debate_titles TEXT,
-            speech_part_type TEXT
+            speech_part_type TEXT,
+            speech_id TEXT,
+            is_current INTEGER DEFAULT 1
         )
         """,
     )
@@ -406,6 +433,7 @@ async def test_comparison_retrieves_and_cites_each_subject_in_its_own_lane(
     evidence_lanes = {
         chunk.chunk_id: tuple(lane.name for lane in chunk.lane_contexts)
         for chunk in generator.evidence
+        if isinstance(chunk, LaneEvidenceChunk)
     }
     assert evidence_lanes == {
         "alice-chunk": ("Alice",),
@@ -438,6 +466,13 @@ async def test_chronology_keeps_period_dates_and_sources_with_each_lane(
         SET source_document_id = 'hansard_2025-02-12_hor_main_0',
             published_at = '2025-02-12'
         WHERE chunk_id = 'alice-chunk'
+        """,
+    )
+    connection.execute(
+        """
+        UPDATE document_chunks
+        SET published_at = '2035-02-12'
+        WHERE chunk_id IN ('other-chunk', 'contrary-chunk')
         """,
     )
     connection.commit()

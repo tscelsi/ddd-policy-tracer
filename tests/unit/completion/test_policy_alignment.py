@@ -16,7 +16,10 @@ from torch import Tensor
 from ddd_policy_tracer.completion.filtering.metadata_filter_extractor import (
     AbstractMetadataFilterExtractor,
 )
-from ddd_policy_tracer.completion.filtering.metadata_filters import MetadataFilterExtraction
+from ddd_policy_tracer.completion.filtering.metadata_filters import (
+    MetadataFilterContext,
+    MetadataFilterExtraction,
+)
 from ddd_policy_tracer.completion.filtering.resolvers.speaker_name_resolver import (
     AbstractSpeakerNameResolver,
     SpeakerResolution,
@@ -65,6 +68,7 @@ class ControlledPlanInterpreter(AbstractMetadataFilterExtractor):
         question: str,
         *,
         reference_date: date,
+        context: MetadataFilterContext | None = None,
     ) -> MetadataFilterExtraction:
         """Return the deterministic two-sided evidence plan."""
         return MetadataFilterExtraction(
@@ -166,7 +170,9 @@ def _create_corpus(path: Path, recommendation: str) -> None:
             bill_ids TEXT,
             debate_category TEXT,
             debate_titles TEXT,
-            speech_part_type TEXT
+            speech_part_type TEXT,
+            speech_id TEXT,
+            is_current INTEGER DEFAULT 1
         )
         """,
     )
@@ -254,7 +260,7 @@ def _remove_organization_evidence(path: Path) -> None:
 def _completion_service(
     database_path: Path,
     embedding_service: FixedEmbeddingService,
-    generator: PolicyAlignmentGenerator,
+    generator: AbstractAnswerGenerator,
 ) -> tuple[RagCompletionService, SQLiteHybridRetriever]:
     """Wire production planning, retrieval, and citation behavior around fakes."""
     retriever = SQLiteHybridRetriever(database_path)

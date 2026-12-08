@@ -181,7 +181,7 @@ class OpenAIMetadataFilterExtractor(AbstractMetadataFilterExtractor):
         """Extract supported and unsupported retrieval constraints from a question."""
         response = self._client.chat.completions.create(  # type: ignore[call-overload]
             model=self.config.model,
-            messages=_messages(question, reference_date),
+            messages=_messages(question, reference_date, context),
             response_format={
                 "type": "json_schema",
                 "json_schema": {

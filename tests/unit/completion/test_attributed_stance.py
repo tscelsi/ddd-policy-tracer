@@ -16,7 +16,10 @@ from torch import Tensor
 from ddd_policy_tracer.completion.filtering.metadata_filter_extractor import (
     AbstractMetadataFilterExtractor,
 )
-from ddd_policy_tracer.completion.filtering.metadata_filters import MetadataFilterExtraction
+from ddd_policy_tracer.completion.filtering.metadata_filters import (
+    MetadataFilterContext,
+    MetadataFilterExtraction,
+)
 from ddd_policy_tracer.completion.filtering.resolvers.speaker_name_resolver import (
     AbstractSpeakerNameResolver,
     SpeakerResolution,
@@ -85,6 +88,7 @@ class ControlledPlanInterpreter(AbstractMetadataFilterExtractor):
         question: str,
         *,
         reference_date: date,
+        context: MetadataFilterContext | None = None,
     ) -> MetadataFilterExtraction:
         """Return the prepared interpretation without a provider call."""
         return self.result
@@ -139,7 +143,9 @@ def _create_corpus(path: Path) -> None:
             bill_ids TEXT,
             debate_category TEXT,
             debate_titles TEXT,
-            speech_part_type TEXT
+            speech_part_type TEXT,
+            speech_id TEXT,
+            is_current INTEGER DEFAULT 1
         )
         """,
     )

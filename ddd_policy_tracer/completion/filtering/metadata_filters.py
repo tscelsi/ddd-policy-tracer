@@ -48,6 +48,88 @@ class MetadataFilter:
         )
 
 
+@dataclass(frozen=True)
+class AppliedFilterValue:
+    """Keep a resolved metadata identity paired with its canonical label."""
+
+    id: str
+    name: str
+
+    def __post_init__(self) -> None:
+        """Reject unresolved or unnamed filter identities."""
+        if not self.id.strip() or not self.name.strip():
+            raise ValueError("applied filter identities and names must not be empty")
+
+
+@dataclass(frozen=True)
+class AppliedMetadataFilters:
+    """Represent the exact speaker, bill, and date scope used for retrieval."""
+
+    date_from: date | None = None
+    date_to: date | None = None
+    speakers: tuple[AppliedFilterValue, ...] = ()
+    bills: tuple[AppliedFilterValue, ...] = ()
+
+    def __post_init__(self) -> None:
+        """Reject contradictory date bounds and repeated resolved identities."""
+        if self.date_from is not None and self.date_to is not None:
+            if self.date_from > self.date_to:
+                raise ValueError("date_from must not be later than date_to")
+        for field_name in ("speakers", "bills"):
+            values = getattr(self, field_name)
+            ids = tuple(value.id for value in values)
+            if len(set(ids)) != len(ids):
+                raise ValueError(f"{field_name} must not contain duplicate identities")
+
+    @property
+    def is_empty(self) -> bool:
+        """Report whether no metadata constraints were applied."""
+        return (
+            self.date_from is None
+            and self.date_to is None
+            and not self.speakers
+            and not self.bills
+        )
+
+    def to_retrieval_filter(self) -> MetadataFilter:
+        """Convert resolved identities to the retrieval adapter's filter contract."""
+        return MetadataFilter(
+            talker_ids=tuple(speaker.id for speaker in self.speakers),
+            date_from=self.date_from,
+            date_to=self.date_to,
+            bill_ids=tuple(bill.id for bill in self.bills),
+        )
+
+
+@dataclass(frozen=True)
+class ClarificationExchange:
+    """Record one question and answer used to resolve retrieval intent."""
+
+    question: str
+    answer: str
+
+    def __post_init__(self) -> None:
+        """Reject empty clarification turns."""
+        if not self.question.strip() or not self.answer.strip():
+            raise ValueError("clarification questions and answers must not be empty")
+
+
+@dataclass(frozen=True)
+class MetadataFilterContext:
+    """Carry prior resolved filters and user clarification into a follow-up."""
+
+    applied_filters: AppliedMetadataFilters | None = None
+    correction: str | None = None
+    clarification_history: tuple[ClarificationExchange, ...] = ()
+
+    def __post_init__(self) -> None:
+        """Require follow-up context to contain a correction or clarification."""
+        if self.correction is not None and not self.correction.strip():
+            raise ValueError("correction must not be empty")
+        if self.correction is None and not self.clarification_history:
+            raise ValueError("context must include a correction or clarification history")
+
+
 class EvidenceLaneExtraction(BaseModel):
     """Describe one independently scoped subject or chronology period."""
 

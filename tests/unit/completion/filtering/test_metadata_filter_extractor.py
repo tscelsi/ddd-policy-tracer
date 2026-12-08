@@ -13,12 +13,12 @@ from ollama import ChatResponse, Message
 from openai import OpenAI
 
 from ddd_policy_tracer.completion.filtering.metadata_filter_extractor import (
-    METADATA_FILTER_SCHEMA,
     MetadataFilterExtractorConfig,
     OllamaMetadataFilterExtractor,
     OpenAIMetadataFilterExtractor,
 )
 from ddd_policy_tracer.completion.filtering.metadata_filters import (
+    METADATA_FILTER_SCHEMA,
     AppliedFilterValue,
     AppliedMetadataFilters,
     ClarificationExchange,
@@ -207,3 +207,31 @@ def test_openai_extractor_uses_strict_schema_and_matches_shared_contract() -> No
     assert extracted.speaker_names == ("Tanya Plibersek",)
     assert requests[0]["response_format"]["json_schema"]["strict"] is True
     assert requests[0]["response_format"]["json_schema"]["schema"] == METADATA_FILTER_SCHEMA
+
+
+def test_openai_extractor_sends_followup_context_without_rewriting_question() -> None:
+    """Preserve prior filters and clarification details for OpenAI follow-up extraction."""
+    requests: list[dict[str, Any]] = []
+    extractor = OpenAIMetadataFilterExtractor(
+        MetadataFilterExtractorConfig(model="test-model"),
+        client=_openai_client(_FILTER_CONTENT, requests),
+    )
+
+    extractor.extract(
+        "What did Tanya Plibersek say?",
+        reference_date=date(2025, 2, 15),
+        context=MetadataFilterContext(
+            applied_filters=AppliedMetadataFilters(
+                speakers=(AppliedFilterValue(id="talker-1", name="Tanya Plibersek"),),
+            ),
+            correction="Also include February.",
+        ),
+    )
+
+    request_content = requests[0]["messages"][1]["content"]
+    request = json.loads(request_content)
+    assert request["question"] == "What did Tanya Plibersek say?"
+    assert request["followup_context"]["correction"] == "Also include February."
+    assert request["followup_context"]["current_applied_filters"]["speakers"] == [
+        {"id": "talker-1", "name": "Tanya Plibersek"},
+    ]

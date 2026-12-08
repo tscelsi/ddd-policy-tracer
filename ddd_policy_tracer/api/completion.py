@@ -242,6 +242,11 @@ async def create_completion(
         ) from exc
     completion_response = CompletionResponse.from_run(run)
     total_ms = (perf_counter() - request_started) * 1000
+    timing_values = dict(run.stage_timings_ms)
+    timing_values["completion"] = total_ms
+    response.headers["Server-Timing"] = ", ".join(
+        f"{stage};dur={duration:.2f}" for stage, duration in timing_values.items()
+    )
     logger.info(
         "completion_timing",
         extra={
