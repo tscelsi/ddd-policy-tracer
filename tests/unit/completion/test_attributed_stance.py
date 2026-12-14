@@ -20,9 +20,9 @@ from ddd_policy_tracer.completion.filtering.metadata_filters import (
     MetadataFilterContext,
     MetadataFilterExtraction,
 )
-from ddd_policy_tracer.completion.filtering.resolvers.speaker_name_resolver import (
-    AbstractSpeakerNameResolver,
-    SpeakerResolution,
+from ddd_policy_tracer.completion.filtering.resolvers.base_resolver import (
+    AbstractBaseResolver,
+    ResolutionResult,
 )
 from ddd_policy_tracer.completion.retrieval.sqlite_retrieval import SQLiteHybridRetriever
 from ddd_policy_tracer.completion.service_layer import RagCompletionService
@@ -94,14 +94,14 @@ class ControlledPlanInterpreter(AbstractMetadataFilterExtractor):
         return self.result
 
 
-class FixedSpeakerResolver(AbstractSpeakerNameResolver):
+class FixedSpeakerResolver(AbstractBaseResolver):
     """Resolve the requested speaker to the matching corpus identity."""
 
-    async def resolve(self, speaker_names: Sequence[str]) -> SpeakerResolution:
+    async def resolve(self, to_resolve: Sequence[str]) -> ResolutionResult:
         """Return Helen's stable identity for a scoped stance question."""
-        if speaker_names:
-            return SpeakerResolution(talker_ids=("talker-helen",))
-        return SpeakerResolution()
+        if to_resolve:
+            return ResolutionResult(ids=("talker-helen",))
+        return ResolutionResult()
 
 
 class PreparedAnswerGenerator(AbstractAnswerGenerator):

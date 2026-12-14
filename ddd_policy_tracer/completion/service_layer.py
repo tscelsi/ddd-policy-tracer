@@ -19,11 +19,8 @@ from ddd_policy_tracer.completion.filtering.metadata_filters import (
     MetadataFilter,
     MetadataFilterContext,
 )
-from ddd_policy_tracer.completion.filtering.resolvers.bill_name_resolver import (
-    AbstractBillNameResolver,
-)
-from ddd_policy_tracer.completion.filtering.resolvers.speaker_name_resolver import (
-    AbstractSpeakerNameResolver,
+from ddd_policy_tracer.completion.filtering.resolvers.resolver_manager import (
+    ResolverManager,
 )
 from ddd_policy_tracer.completion.retrieval.plans import (
     EvidenceLane,
@@ -54,12 +51,6 @@ _ORGANIZATION_SOURCES = {
     "australia institute": "australia_institute",
     "lowy institute": "lowy_institute",
 }
-
-
-class UnsupportedFilterError(ValueError):
-    """Raise when a user-specified filter cannot be applied to the Hansard corpus."""
-
-    pass
 
 
 class ClarificationRequiredError(ValueError):
@@ -99,6 +90,12 @@ class _CompletionEvidence:
     no_evidence_reason: str | None = None
 
 
+class UnsupportedFilterError(ValueError):
+    """Raise when a user-specified filter cannot be applied to the Hansard corpus."""
+
+    pass
+
+
 class RagCompletionService:
     """Run metadata filtering before hybrid evidence retrieval and synthesis."""
 
@@ -109,16 +106,14 @@ class RagCompletionService:
         embedding_service: QueryEmbedder,
         synthesizer: AnswerSynthesizer,
         metadata_filter_extractor: AbstractMetadataFilterExtractor,
-        speaker_name_resolver: AbstractSpeakerNameResolver,
-        bill_name_resolver: AbstractBillNameResolver | None = None,
+        resolver_manager: ResolverManager,
     ) -> None:
         """Accept reusable ports for extraction, speaker resolution, retrieval, and answers."""
         self._retriever = retriever
         self._embedding_service = embedding_service
         self._synthesizer = synthesizer
         self._metadata_filter_extractor = metadata_filter_extractor
-        self._speaker_name_resolver = speaker_name_resolver
-        self._bill_name_resolver = bill_name_resolver
+        self._resolver_manager = resolver_manager
 
     async def retrieve(
         self,
@@ -147,19 +142,12 @@ class RagCompletionService:
         reference_date = datetime.now(_CANBERRA).date()
         # Extract metadata constraints from the question, or raise if clarification is needed.
         logger.info(f"Extracting metadata filters for query '{question}'")
-        if context is None:
-            extraction = await asyncio.to_thread(
-                self._metadata_filter_extractor.extract,
-                question,
-                reference_date=reference_date,
-            )
-        else:
-            extraction = await asyncio.to_thread(
-                self._metadata_filter_extractor.extract,
-                question,
-                reference_date=reference_date,
-                context=context,
-            )
+        extraction = await asyncio.to_thread(
+            self._metadata_filter_extractor.extract,
+            question,
+            reference_date=reference_date,
+            context=context,
+        )
         if extraction.clarification_question is not None:
             raise ClarificationRequiredError(extraction.clarification_question)
         if extraction.unsupported_filters:
@@ -168,38 +156,28 @@ class RagCompletionService:
                 "I cannot safely apply the requested constraint(s) "
                 f"{unsupported} to the indexed Hansard evidence. Could you rephrase your request?",
             )
-        # Resolve speaker names to talker IDs for filtering, or raise if clarification is needed.
-        logger.info(f"Resolving speaker names for query '{question}': {extraction.speaker_names}")
-        speaker_resolution = await self._speaker_name_resolver.resolve(
-            extraction.speaker_names,
+        result = await self._resolver_manager.resolve_all(
+            ("MongoTalkerNameResolver", extraction.speaker_names),
+            ("MongoBillNameResolver", extraction.bill_names),
         )
+        # Resolve speaker names to talker IDs for filtering, or raise if clarification is needed.
+        logger.info(f"Resolving talker names for query '{question}': {extraction.speaker_names}")
+        speaker_resolution = result["MongoTalkerNameResolver"]
+        bill_resolution = result["MongoBillNameResolver"]
         if speaker_resolution.clarification_question is not None:
             raise ClarificationRequiredError(speaker_resolution.clarification_question)
-        if extraction.speaker_names and not speaker_resolution.talker_ids:
+        if extraction.speaker_names and not speaker_resolution.ids:
             raise RuntimeError(
-                "Speaker resolver returned no IDs or clarification for requested names.",
+                "Talker resolver returned no IDs or clarification for requested names.",
             )
-        # Resolve bill names to bill IDs for filtering, or raise if clarification is needed.
-        logger.info(f"Resolving bill names for query '{question}': {extraction.bill_names}")
-        bill_ids: tuple[str, ...] = ()
-        canonical_bill_names: tuple[str, ...] = ()
-        if extraction.bill_names:
-            if self._bill_name_resolver is None:
-                raise UnsupportedFilterError(
-                    "Bill references cannot be resolved by the configured completion service.",
-                )
-            bill_resolution = await self._bill_name_resolver.resolve(
-                extraction.bill_names,
+        if bill_resolution.clarification_question is not None:
+            raise ClarificationRequiredError(bill_resolution.clarification_question)
+        if extraction.bill_names and not bill_resolution.ids:
+            raise RuntimeError(
+                "Bill resolver returned no IDs or clarification for requested names.",
             )
-            if bill_resolution.clarification_question is not None:
-                raise ClarificationRequiredError(bill_resolution.clarification_question)
-            if not bill_resolution.bill_ids:
-                raise RuntimeError(
-                    "Bill resolver returned no IDs or clarification for requested names.",
-                )
-            bill_ids = bill_resolution.bill_ids
-            canonical_bill_names = bill_resolution.canonical_names
-
+        bill_ids = bill_resolution.ids
+        canonical_bill_names = bill_resolution.canonical_names
         document_references = tuple(
             dict.fromkeys(
                 (*extraction.source_document_references, *extraction.seed_document_references),
@@ -238,7 +216,7 @@ class RagCompletionService:
             ),
         )
         filters = MetadataFilter(
-            talker_ids=speaker_resolution.talker_ids,
+            talker_ids=speaker_resolution.ids,
             date_from=extraction.date_from,
             date_to=extraction.date_to,
             bill_ids=bill_ids,
@@ -248,7 +226,7 @@ class RagCompletionService:
             date_from=extraction.date_from,
             date_to=extraction.date_to,
             speakers=_applied_filter_values(
-                speaker_resolution.talker_ids,
+                speaker_resolution.ids,
                 speaker_resolution.canonical_names,
                 extraction.speaker_names,
             ),
@@ -259,21 +237,6 @@ class RagCompletionService:
             ),
         )
         _record_stage_timing(stage_timings, "metadata_filter", filter_started)
-        if extraction.organization_names:
-            if not extraction.speaker_names:
-                raise ClarificationRequiredError(
-                    "Which member's position should I compare with the organization's "
-                    "recommendation?",
-                )
-            return await self._retrieve_policy_alignment(
-                question=question,
-                filters=filters,
-                speaker_names=extraction.speaker_names,
-                organization_names=extraction.organization_names,
-                limit=limit,
-                applied_filters=applied_filters,
-                stage_timings=stage_timings,
-            )
         seed_contexts: tuple[SeedDocumentContext, ...] = ()
         if seed_source_document_ids:
             seed_query_embedding = await self._embed_query(
@@ -354,8 +317,7 @@ class RagCompletionService:
         logger.debug(f"Evidence passages: {evidence}")
         seed_context = (
             "\n\n".join(
-                f"Seed speech {seed.source_document_id}:\n{seed.text}"
-                for seed in seed_contexts
+                f"Seed speech {seed.source_document_id}:\n{seed.text}" for seed in seed_contexts
             )
             if seed_contexts
             else None
@@ -377,17 +339,20 @@ class RagCompletionService:
         """Resolve every lane subject while preserving shared exact constraints."""
         lanes: list[EvidenceLane] = []
         for lane in extracted_lanes:
-            resolution = await self._speaker_name_resolver.resolve(lane.speaker_names)
+            resolution = await self._resolver_manager.resolve_one(
+                "MongoTalkerNameResolver",
+                lane.speaker_names,
+            )
             if resolution.clarification_question is not None:
                 raise ClarificationRequiredError(resolution.clarification_question)
-            if lane.speaker_names and not resolution.talker_ids:
+            if lane.speaker_names and not resolution.ids:
                 raise RuntimeError(
                     "Speaker resolver returned no IDs or clarification for an evidence lane.",
                 )
             filters = _lane_filters(
                 common_filters,
                 lane,
-                lane_talker_ids=resolution.talker_ids,
+                lane_talker_ids=resolution.ids,
             )
             lanes.append(
                 EvidenceLane(
@@ -443,8 +408,7 @@ class RagCompletionService:
                     existing[1].append(context)
 
         evidence = tuple(
-            LaneEvidenceChunk(chunk, tuple(contexts))
-            for chunk, contexts in evidence_by_id.values()
+            LaneEvidenceChunk(chunk, tuple(contexts)) for chunk, contexts in evidence_by_id.values()
         )
         logger.info(
             "Retrieved %s evidence passages across %s independent lanes",
@@ -464,7 +428,12 @@ class RagCompletionService:
         applied_filters: AppliedMetadataFilters,
         stage_timings: dict[str, float],
     ) -> _CompletionEvidence:
-        """Retrieve member positions and indexed organization recommendations separately."""
+        """Retrieve member positions and indexed organization recommendations separately.
+
+        NOTE: currently unused, but retained for future reference. I don't think will ever use,
+        probably will introduce an orchestrator agent that looks up organisations online instead or
+        something.
+        """
         member_filter = MetadataFilter(
             talker_ids=filters.talker_ids,
             source_ids=("hansard",),

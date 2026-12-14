@@ -10,6 +10,10 @@ from dataclasses import dataclass
 from difflib import SequenceMatcher
 from typing import Protocol
 
+from ddd_policy_tracer.completion.filtering.resolvers.base_resolver import (
+    AbstractBaseResolver,
+    ResolutionResult,
+)
 from ddd_policy_tracer.ingestion.hansard.bill_repository import AbstractBillRepository
 from ddd_policy_tracer.ingestion.hansard.models import Bill
 
@@ -56,7 +60,7 @@ class AbstractBillNameResolver(Protocol):
         ...
 
 
-class MongoBillNameResolver(AbstractBillNameResolver):
+class MongoBillNameResolver(AbstractBaseResolver):
     """Resolve canonical and shortened bill names against a cached catalog."""
 
     def __init__(self, repository: AbstractBillRepository) -> None:
@@ -65,19 +69,17 @@ class MongoBillNameResolver(AbstractBillNameResolver):
         self._bills: tuple[Bill, ...] | None = None
         self._catalog_lock = asyncio.Lock()
 
-    async def resolve(self, bill_names: Sequence[str]) -> BillResolution:
+    async def resolve(self, to_resolve: Sequence[str]) -> ResolutionResult:
         """Return unique bill IDs, or a clarification for the first unresolved name."""
-        if not bill_names:
-            return BillResolution()
+        if not to_resolve:
+            return ResolutionResult()
         bills = await self._load_catalog()
         resolved: dict[str, str] = {}
-        for bill_name in bill_names:
-            matches = {
-                bill.id: bill.name for bill in bills if _matches_bill(bill_name, bill)
-            }
+        for bill_name in to_resolve:
+            matches = {bill.id: bill.name for bill in bills if _matches_bill(bill_name, bill)}
             if len(matches) != 1:
                 reason = "I couldn't find" if not matches else "I found multiple matches for"
-                return BillResolution(
+                return ResolutionResult(
                     clarification_question=(
                         f"{reason} the Hansard bill “{bill_name}”. "
                         "Please provide a more specific identifier, such as the bill's "
@@ -85,8 +87,8 @@ class MongoBillNameResolver(AbstractBillNameResolver):
                     ),
                 )
             resolved.update(matches)
-        return BillResolution(
-            bill_ids=tuple(resolved),
+        return ResolutionResult(
+            ids=tuple(resolved),
             canonical_names=tuple(resolved.values()),
         )
 

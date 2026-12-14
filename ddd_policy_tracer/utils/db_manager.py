@@ -9,7 +9,7 @@ import sqlite_vec
 
 from ddd_policy_tracer.paths import DATA_DIR
 
-DB_PATH = DATA_DIR / "new2.db"
+DB_PATH = DATA_DIR / "new4.db"
 
 ASYNC_CONN: aiosqlite.Connection | None = None
 

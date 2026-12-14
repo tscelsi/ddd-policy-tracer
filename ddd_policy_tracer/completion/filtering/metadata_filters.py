@@ -85,10 +85,7 @@ class AppliedMetadataFilters:
     def is_empty(self) -> bool:
         """Report whether no metadata constraints were applied."""
         return (
-            self.date_from is None
-            and self.date_to is None
-            and not self.speakers
-            and not self.bills
+            self.date_from is None and self.date_to is None and not self.speakers and not self.bills
         )
 
     def to_retrieval_filter(self) -> MetadataFilter:
@@ -163,7 +160,6 @@ class MetadataFilterExtraction(BaseModel):
     date_from: date | None = None
     date_to: date | None = None
     speaker_names: tuple[str, ...] = ()
-    organization_names: tuple[str, ...] = ()
     bill_names: tuple[str, ...] = ()
     source_document_references: tuple[str, ...] = ()
     seed_document_references: tuple[str, ...] = ()
@@ -179,8 +175,6 @@ class MetadataFilterExtraction(BaseModel):
                 raise ValueError("date_from must not be later than date_to")
         if any(not name.strip() for name in self.speaker_names):
             raise ValueError("speaker_names must not contain empty values")
-        if any(not name.strip() for name in self.organization_names):
-            raise ValueError("organization_names must not contain empty values")
         if any(not bill_name.strip() for bill_name in self.bill_names):
             raise ValueError("bill_names must not contain empty values")
         for field_name in ("source_document_references", "seed_document_references"):
@@ -203,7 +197,6 @@ METADATA_FILTER_SCHEMA: dict[str, Any] = {
         "date_from": {"type": ["string", "null"]},
         "date_to": {"type": ["string", "null"]},
         "speaker_names": {"type": "array", "items": {"type": "string"}},
-        "organization_names": {"type": "array", "items": {"type": "string"}},
         "bill_names": {"type": "array", "items": {"type": "string"}},
         "source_document_references": {"type": "array", "items": {"type": "string"}},
         "seed_document_references": {"type": "array", "items": {"type": "string"}},
@@ -228,7 +221,6 @@ METADATA_FILTER_SCHEMA: dict[str, Any] = {
         "date_from",
         "date_to",
         "speaker_names",
-        "organization_names",
         "bill_names",
         "source_document_references",
         "seed_document_references",

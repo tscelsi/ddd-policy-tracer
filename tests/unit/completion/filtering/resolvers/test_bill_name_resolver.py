@@ -6,8 +6,8 @@ from collections.abc import Sequence
 
 import pytest
 
+from ddd_policy_tracer.completion.filtering.resolvers.base_resolver import ResolutionResult
 from ddd_policy_tracer.completion.filtering.resolvers.bill_name_resolver import (
-    BillResolution,
     MongoBillNameResolver,
 )
 from ddd_policy_tracer.ingestion.hansard.models import Bill
@@ -59,8 +59,8 @@ async def test_bill_name_matches_full_shortened_and_colloquial_names(query: str)
 
     result = await resolver.resolve([query])
 
-    assert result == BillResolution(
-        bill_ids=("r7311",),
+    assert result == ResolutionResult(
+        ids=("r7311",),
         canonical_names=(_UNIVERSITIES_BILL.name,),
     )
 
@@ -71,8 +71,8 @@ async def test_resolver_matches_canonical_id_case_insensitively() -> None:
 
     result = await resolver.resolve(["R7311"])
 
-    assert result == BillResolution(
-        bill_ids=("r7311",),
+    assert result == ResolutionResult(
+        ids=("r7311",),
         canonical_names=(_UNIVERSITIES_BILL.name,),
     )
 
@@ -84,7 +84,7 @@ async def test_bill_name_rejects_blank_or_generic_names(query: str) -> None:
 
     result = await resolver.resolve([query])
 
-    assert result.bill_ids == ()
+    assert result.ids == ()
     assert result.clarification_question is not None
 
 
@@ -96,8 +96,8 @@ async def test_resolver_returns_bill_id_for_short_name_and_caches_catalog() -> N
     first = await resolver.resolve(["Universities Accord"])
     second = await resolver.resolve(["Uni Accord"])
 
-    expected = BillResolution(
-        bill_ids=("r7311",),
+    expected = ResolutionResult(
+        ids=("r7311",),
         canonical_names=(_UNIVERSITIES_BILL.name,),
     )
     assert first == expected
@@ -120,7 +120,7 @@ async def test_resolver_requests_clarification_for_ambiguous_short_name() -> Non
 
     result = await resolver.resolve(["Universities Accord"])
 
-    assert result.bill_ids == ()
+    assert result.ids == ()
     assert result.clarification_question is not None
     assert "multiple matches" in result.clarification_question
 
@@ -131,5 +131,5 @@ async def test_resolver_returns_empty_result_without_loading_catalog_for_no_name
 
     result = await MongoBillNameResolver(repository).resolve([])
 
-    assert result == BillResolution()
+    assert result == ResolutionResult()
     assert repository.read_count == 0

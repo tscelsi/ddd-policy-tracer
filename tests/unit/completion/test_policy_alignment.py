@@ -20,9 +20,9 @@ from ddd_policy_tracer.completion.filtering.metadata_filters import (
     MetadataFilterContext,
     MetadataFilterExtraction,
 )
-from ddd_policy_tracer.completion.filtering.resolvers.speaker_name_resolver import (
-    AbstractSpeakerNameResolver,
-    SpeakerResolution,
+from ddd_policy_tracer.completion.filtering.resolvers.base_resolver import (
+    AbstractBaseResolver,
+    ResolutionResult,
 )
 from ddd_policy_tracer.completion.retrieval.sqlite_retrieval import SQLiteHybridRetriever
 from ddd_policy_tracer.completion.service_layer import RagCompletionService
@@ -36,9 +36,7 @@ _RECOMMENDATIONS = {
         "Recommendation: fund household solar grants to reduce emissions, "
         "without introducing a national carbon price."
     ),
-    "supportive": (
-        "Recommendation: introduce a national carbon price to reduce emissions."
-    ),
+    "supportive": ("Recommendation: introduce a national carbon price to reduce emissions."),
 }
 
 
@@ -73,16 +71,15 @@ class ControlledPlanInterpreter(AbstractMetadataFilterExtractor):
         """Return the deterministic two-sided evidence plan."""
         return MetadataFilterExtraction(
             speaker_names=("Senator Lee",),
-            organization_names=("Australia Institute",),
         )
 
 
-class FixedSpeakerResolver(AbstractSpeakerNameResolver):
+class FixedSpeakerResolver(AbstractBaseResolver):
     """Resolve the member to the indexed parliamentary identity."""
 
-    async def resolve(self, speaker_names: Sequence[str]) -> SpeakerResolution:
+    async def resolve(self, to_resolve: Sequence[str]) -> ResolutionResult:
         """Return the prepared member identity when a speaker was requested."""
-        return SpeakerResolution(talker_ids=("talker-lee",) if speaker_names else ())
+        return ResolutionResult(ids=("talker-lee",) if to_resolve else ())
 
 
 class PolicyAlignmentGenerator(AbstractAnswerGenerator):
@@ -102,9 +99,7 @@ class PolicyAlignmentGenerator(AbstractAnswerGenerator):
             chunk for chunk in evidence if chunk.source_id == "australia_institute"
         )
         advances_position = "introduce a national carbon price" in recommendation.chunk_text
-        relationship = (
-            "advances" if advances_position else "does not advance"
-        )
+        relationship = "advances" if advances_position else "does not advance"
         return AnswerDraft(
             claims=(
                 AnswerClaim(
@@ -224,9 +219,7 @@ def _create_corpus(path: Path, recommendation: str) -> None:
                 len(text),
                 text,
                 json.dumps(
-                    {"doc_metadata": {"talker": {"name": speaker}}}
-                    if speaker
-                    else {},
+                    {"doc_metadata": {"talker": {"name": speaker}}} if speaker else {},
                 ),
                 speaker,
                 talker_id,

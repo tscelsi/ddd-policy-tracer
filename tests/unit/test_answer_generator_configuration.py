@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import pytest
 
+from ddd_policy_tracer.app import create_answer_generator, create_query_variant_drafter
 from ddd_policy_tracer.completion._evaluation.query_variants import (
     OllamaQueryVariantDrafter,
     OpenAIQueryVariantDrafter,
 )
-from ddd_policy_tracer.app import create_answer_generator, create_query_variant_drafter
 from ddd_policy_tracer.completion.synthesis.generators.ollama_generator import OllamaAnswerGenerator
 from ddd_policy_tracer.completion.synthesis.generators.openai_generator import OpenAIAnswerGenerator
 

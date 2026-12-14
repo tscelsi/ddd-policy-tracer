@@ -26,6 +26,7 @@ from ddd_policy_tracer.completion.filtering.resolvers import (
     MongoBillNameResolver,
     MongoTalkerNameResolver,
 )
+from ddd_policy_tracer.completion.filtering.resolvers.resolver_manager import ResolverManager
 from ddd_policy_tracer.completion.retrieval.sqlite_retrieval import SQLiteHybridRetriever
 from ddd_policy_tracer.completion.service_layer import RagCompletionService
 from ddd_policy_tracer.completion.synthesis.answer_synthesizer import (
@@ -138,13 +139,18 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[dict[str, object], None]:
             mongo_client,
             os.environ.get("HANSARD_MONGO_DATABASE", "tmp"),
         )
+        resolver_manager = ResolverManager(
+            resolvers=[
+                MongoTalkerNameResolver(talker_repository),
+                MongoBillNameResolver(bill_repository),
+            ],
+        )
         completion_service = RagCompletionService(
             retriever=retriever,
             embedding_service=embed_service,
             synthesizer=AnswerSynthesizer(create_answer_generator()),
             metadata_filter_extractor=create_metadata_filter_extractor(),
-            speaker_name_resolver=MongoTalkerNameResolver(talker_repository),
-            bill_name_resolver=MongoBillNameResolver(bill_repository),
+            resolver_manager=resolver_manager,
         )
         app_started = True
         yield {

@@ -17,7 +17,7 @@ from ddd_policy_tracer.completion.filtering.metadata_filters import (
     MetadataFilterContext,
     MetadataFilterExtraction,
 )
-from ddd_policy_tracer.completion.filtering.resolvers import BillResolution, SpeakerResolution
+from ddd_policy_tracer.completion.filtering.resolvers.base_resolver import ResolutionResult
 from ddd_policy_tracer.completion.service_layer import (
     RagCompletionService,
     UnsupportedFilterError,
@@ -119,20 +119,12 @@ class FakeMetadataFilterExtractor:
         return MetadataFilterExtraction()
 
 
-class FakeSpeakerResolver:
-    """Resolve no requested speaker names for evaluation tests."""
+class FakeResolver:
+    """Resolve no requests for evaluation tests."""
 
-    async def resolve(self, speaker_names: Sequence[str]) -> SpeakerResolution:
-        """Return an empty resolution when no speaker filter is requested."""
-        return SpeakerResolution()
-
-
-class FakeBillResolver:
-    """Resolve no requested bill names for evaluation tests."""
-
-    async def resolve(self, bill_names: Sequence[str]) -> BillResolution:
-        """Return an empty resolution when no bill filter is requested."""
-        return BillResolution()
+    async def resolve(self, to_resolve: Sequence[str]) -> ResolutionResult:
+        """Return an empty resolution."""
+        return ResolutionResult()
 
 
 class FakeAnswerGenerator:
@@ -155,8 +147,8 @@ def build_completion_service(
             embedding_service=FakeEmbedder(),
             synthesizer=AnswerSynthesizer(FakeAnswerGenerator()),
             metadata_filter_extractor=extractor,
-            speaker_name_resolver=FakeSpeakerResolver(),
-            bill_name_resolver=FakeBillResolver(),
+            speaker_name_resolver=FakeResolver(),
+            bill_name_resolver=FakeResolver(),
         ),
         extractor,
     )

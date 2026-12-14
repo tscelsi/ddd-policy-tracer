@@ -1,24 +1,16 @@
 """Export resolvers for metadata filtering."""
 
-from ddd_policy_tracer.ingestion.hansard.models import Talker
-from ddd_policy_tracer.ingestion.hansard.talker_repository import AbstractTalkerRepository
-
+from .base_resolver import AbstractBaseResolver, ResolutionResult
 from .bill_name_resolver import (
-    AbstractBillNameResolver,
-    BillResolution,
     MongoBillNameResolver,
 )
-from .speaker_name_resolver import (
+from .talker_name_resolver import (
     MongoTalkerNameResolver,
-    SpeakerResolution,
 )
 
 __all__ = [
-    "AbstractBillNameResolver",
-    "AbstractTalkerRepository",
-    "BillResolution",
+    "AbstractBaseResolver",
     "MongoBillNameResolver",
     "MongoTalkerNameResolver",
-    "SpeakerResolution",
-    "Talker",
+    "ResolutionResult",
 ]

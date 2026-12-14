@@ -21,9 +21,9 @@ from ddd_policy_tracer.completion.filtering.metadata_filters import (
     MetadataFilterContext,
     MetadataFilterExtraction,
 )
-from ddd_policy_tracer.completion.filtering.resolvers.speaker_name_resolver import (
-    AbstractSpeakerNameResolver,
-    SpeakerResolution,
+from ddd_policy_tracer.completion.filtering.resolvers.base_resolver import (
+    AbstractBaseResolver,
+    ResolutionResult,
 )
 from ddd_policy_tracer.completion.retrieval.sqlite_retrieval import SQLiteHybridRetriever
 from ddd_policy_tracer.completion.service_layer import RagCompletionService
@@ -108,14 +108,14 @@ class ControlledPlanInterpreter(AbstractMetadataFilterExtractor):
         return self.result
 
 
-class FixedSpeakerResolver(AbstractSpeakerNameResolver):
+class FixedSpeakerResolver(AbstractBaseResolver):
     """Resolve the test speaker name to its stable corpus identity."""
 
-    async def resolve(self, speaker_names: Sequence[str]) -> SpeakerResolution:
+    async def resolve(self, to_resolve: Sequence[str]) -> ResolutionResult:
         """Return only the prepared identity for a requested speaker."""
         identities = {"Alice": "talker-alice", "Carol": "talker-carol"}
-        return SpeakerResolution(
-            talker_ids=tuple(identities[name] for name in speaker_names if name in identities),
+        return ResolutionResult(
+            ids=tuple(identities[name] for name in to_resolve if name in identities),
         )
 
 
@@ -152,14 +152,14 @@ class SimilarityAssessmentGenerator(AbstractAnswerGenerator):
         )
 
 
-class ComparisonSpeakerResolver(AbstractSpeakerNameResolver):
+class ComparisonSpeakerResolver(AbstractBaseResolver):
     """Resolve each comparison subject to its own corpus identity."""
 
-    async def resolve(self, speaker_names: Sequence[str]) -> SpeakerResolution:
+    async def resolve(self, to_resolve: Sequence[str]) -> ResolutionResult:
         """Return the requested subject's stable identity."""
         identities = {"Alice": "talker-alice", "Bob": "talker-bob"}
-        return SpeakerResolution(
-            talker_ids=tuple(identities[name] for name in speaker_names),
+        return ResolutionResult(
+            ids=tuple(identities[name] for name in to_resolve if name in identities),
         )
 
 

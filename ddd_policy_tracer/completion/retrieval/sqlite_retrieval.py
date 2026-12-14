@@ -16,6 +16,7 @@ from sqlite_vec import serialize_float32
 from ddd_policy_tracer.completion.filtering.metadata_filters import (
     MetadataFilter,
 )
+from ddd_policy_tracer.completion.retrieval.service_layer import HybridChunkRetriever
 from ddd_policy_tracer.utils.time_helpers import utc_published_at_bounds
 
 _RRF_K = 60
@@ -133,7 +134,7 @@ class SQLiteChunkResult:
     speech_id: str | None = None
 
 
-class SQLiteHybridRetriever:
+class SQLiteHybridRetriever(HybridChunkRetriever):
     """Search SQLite chunk text and sqlite-vec embeddings with hybrid ranking."""
 
     def __init__(self, database_path: Path) -> None:
