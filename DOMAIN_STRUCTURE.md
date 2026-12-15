@@ -37,6 +37,7 @@
   - Upstream from Document Acquisition and Analysis chunk persistence.
   - Persistence adapter: SQLite chunk index with sqlite-vec embeddings and FTS5 lexical search.
   - Retrieval operations: cosine-similarity ranking and BM25 ranking over eligible chunks, followed by reciprocal-rank fusion.
+  - Read-only exploration: browse current chunk text and its persisted speaker, bill, date, house, chamber, and debate metadata; a displayed chunk is not a full speech.
   - Operator workflow: select persisted chunks in the local terminal viewer, review grounded query variants, and explicitly approve cases in the shared JSON fixture.
   - Evaluation: only approved answerable cases count; every gold chunk ID must rank in the top ten. Approved unanswerable cases are reported separately without a pass threshold.
 
@@ -63,6 +64,7 @@
 - Analysis -> Future Graph Context: emit graph-ready assertions and provenance metadata.
 - Retrieval -> SQLite Chunk Index: read persisted chunks and embeddings for vector and lexical candidate ranking.
 - Question Completion -> Retrieval: apply resolved speaker, bill, and date constraints before vector and lexical candidate limits.
+- Chunk Browser -> SQLite Chunk Index: read current chunk records and aggregate their stored metadata for member and bill browse views.
 - Question Completion -> Frontend: return either a clarification request or a completion answer with the exact applied metadata filters.
 
 ## Aggregate candidates

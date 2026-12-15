@@ -12,6 +12,7 @@ from fastapi import FastAPI
 from pymongo import AsyncMongoClient
 
 from ddd_policy_tracer.api.completion import router as completion_router
+from ddd_policy_tracer.api.explore import router as explore_router
 from ddd_policy_tracer.completion._evaluation.query_variants import (
     OllamaQueryVariantDrafter,
     OpenAIQueryVariantDrafter,
@@ -26,6 +27,7 @@ from ddd_policy_tracer.completion.filtering.resolvers import (
     MongoBillNameResolver,
     MongoTalkerNameResolver,
 )
+from ddd_policy_tracer.completion.retrieval.sqlite_explorer import SQLiteChunkExplorer
 from ddd_policy_tracer.completion.retrieval.sqlite_retrieval import SQLiteHybridRetriever
 from ddd_policy_tracer.completion.service_layer import RagCompletionService
 from ddd_policy_tracer.completion.synthesis.answer_synthesizer import (
@@ -127,6 +129,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[dict[str, object], None]:
             database_connection = await database_manager.get_db()
             await SQLiteDocumentChunkRepository(database_manager).init()
         retriever = SQLiteHybridRetriever(database_path)
+        chunk_explorer = SQLiteChunkExplorer(database_path)
         mongo_client = AsyncMongoClient(
             os.environ.get("MONGODB_URI", "mongodb://localhost:27017"),
         )
@@ -150,6 +153,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[dict[str, object], None]:
         yield {
             "embed_service": embed_service,
             "rag_completion_service": completion_service,
+            "chunk_explorer": chunk_explorer,
         }
     finally:
         if retriever is not None:
@@ -172,6 +176,7 @@ app = FastAPI(
 
 
 app.include_router(completion_router, prefix="/api")
+app.include_router(explore_router, prefix="/api")
 
 
 if __name__ == "__main__":
