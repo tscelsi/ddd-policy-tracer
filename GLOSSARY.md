@@ -23,6 +23,9 @@ An ordered segment within a speech, such as an initial contribution, continuatio
 **Document Chunk**:
 A bounded text passage derived from one speech for analysis. Each chunk remains traceable to its speech and proceedings record.
 
+**Chunk Excerpt**:
+The text of one stored Document Chunk shown in a browse or evidence view. It is not the full speech or proceedings record.
+
 **Current Analysis Version**:
 The newest source version with successfully persisted chunks. Earlier chunk versions remain historical; a newly acquired version does not replace the current analysis version until its chunk batch is saved.
 

@@ -1,6 +1,7 @@
-# Completion Chat Frontend
+# Hansard Insights Frontend
 
-This Next.js app provides a chat interface for the Python completion API.
+This Next.js app provides a chunk browser for the Python API and a chat
+interface for question completion.
 
 ## Run locally
 
@@ -14,7 +15,16 @@ This Next.js app provides a chat interface for the Python completion API.
 
 3. Open `http://localhost:3000`.
 
-The browser sends `POST /api/completion` to Next.js on port 3000. The Next.js server then proxies it to the Python API, which defaults to `http://127.0.0.1:5000`; set `COMPLETION_API_BASE_URL` in the frontend environment to use a different API origin. See `.env.example`.
+The dashboard pages read chunk, speaker, and bill-reference views from the Python
+API. The chat sends `POST /api/completion` through the same API. The service
+defaults to `http://127.0.0.1:5000`; set `COMPLETION_API_BASE_URL` in the
+frontend environment to use a different API origin. See `.env.example`.
+
+The dashboard presents stored text chunks as excerpts, not as full speeches.
+Bill IDs and related debate headings come from chunk metadata; the dataset does
+not include the bill analytics or AI sentiment summaries from the reference app.
+The Python API must be configured with `RAG_DATABASE_PATH` pointing to the
+SQLite database that contains `document_chunks`.
 
 New questions are independent searches. When the API needs clarification, the
 reply continues that search; completed answers also provide a **Correct
