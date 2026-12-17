@@ -603,13 +603,9 @@ class SQLiteSpeechExplorer:
         )
         where_sql, values = _where_clause(filters)
         if query:
-            where_sql += (
-                " AND (s.talker_name LIKE ? ESCAPE '\\' "
-                "OR s.first_name LIKE ? ESCAPE '\\' "
-                "OR s.talker_id LIKE ? ESCAPE '\\')"
-            )
-            pattern = f"%{_escape_like(query)}%"
-            values = (*values, pattern, pattern, pattern)
+            name_sql, name_values = _member_name_clause(query)
+            where_sql += f" AND {name_sql}"
+            values = (*values, *name_values)
         offset = (page - 1) * page_size
         if sort is SpeakerSort.NAME:
             order_sql = _SPEAKER_NAME_ORDER_SQL.format(direction=direction.value.upper())
@@ -1368,6 +1364,30 @@ def _json_string_list(value: object) -> list[str]:
 def _optional_text(value: object) -> str | None:
     """Represent a nullable or blank SQLite text value as an optional string."""
     return str(value) if value is not None and value != "" else None
+
+
+def _member_name_clause(query: str) -> tuple[str, tuple[str, ...]]:
+    """Match members whose names hold every word of the query, in any order.
+
+    Hansard stores names as "Surname, First", so a search for "First Surname"
+    is split into words and each word may match the stored name, the first or
+    last name, or the talker id.
+    """
+    words = query.replace(",", " ").split()
+    clauses: list[str] = []
+    values: list[str] = []
+    for word in words:
+        clauses.append(
+            "(s.talker_name LIKE ? ESCAPE '\\' "
+            "OR s.first_name LIKE ? ESCAPE '\\' "
+            "OR s.last_name LIKE ? ESCAPE '\\' "
+            "OR s.talker_id LIKE ? ESCAPE '\\')",
+        )
+        pattern = f"%{_escape_like(word)}%"
+        values.extend((pattern, pattern, pattern, pattern))
+    if not clauses:
+        return "1 = 1", ()
+    return " AND ".join(clauses), tuple(values)
 
 
 def _escape_like(value: str) -> str:

@@ -507,3 +507,29 @@ def test_explore_http_routes_expose_whole_speeches(tmp_path: Path) -> None:
     assert first_sitting.json()["liveliest_speeches"][0]["interjection_count"] == 2
     assert missing_sitting.status_code == 404
     assert bad_sitting.status_code == 422
+
+
+def test_members_are_found_by_first_and_last_name_in_any_order(tmp_path: Path) -> None:
+    """Find a member stored as "Surname, First" by searching "First Surname"."""
+    database_path = tmp_path / "speeches.db"
+    _create_database(database_path)
+    explorer = SQLiteSpeechExplorer(database_path)
+
+    def names(query: str) -> list[str]:
+        page = explorer.list_speakers(
+            query=query,
+            party=None,
+            electorate=None,
+            house=None,
+            date_from=None,
+            date_to=None,
+            page=1,
+            page_size=10,
+        )
+        return [speaker.speaker_name for speaker in page.items]
+
+    assert names("Alex Example") == ["Alex Example"]
+    assert names("example alex") == ["Alex Example"]
+    assert names("Example, Alex") == ["Alex Example"]
+    assert names("  blair  ") == ["Blair Sample"]
+    assert names("Alex Sample") == []
