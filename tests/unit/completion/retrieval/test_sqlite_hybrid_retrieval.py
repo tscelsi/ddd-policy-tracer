@@ -273,10 +273,12 @@ def test_seed_exclusion_happens_before_each_candidate_limit(tmp_path: Path) -> N
     """Keep the seed out of the top candidate slot in both search lanes."""
     database_path = tmp_path / "retrieval.db"
     _create_database(database_path)
+    # Lean toward speech-2 so it does not tie with speech-3 once speech-1 is excluded.
+    query_embedding = [0.1, 1.0, 0.0]
 
     with SQLiteHybridRetriever(database_path) as retriever:
         vector_results = retriever.search_vector(
-            query_embedding=[0.0, 1.0, 0.0],
+            query_embedding=query_embedding,
             limit=1,
             exclude_source_document_ids=("speech-1",),
         )
@@ -287,7 +289,7 @@ def test_seed_exclusion_happens_before_each_candidate_limit(tmp_path: Path) -> N
         )
         hybrid_results = retriever.search_hybrid(
             query="renewable energy",
-            query_embedding=[0.0, 1.0, 0.0],
+            query_embedding=query_embedding,
             limit=1,
             candidate_limit=1,
             exclude_source_document_ids=("speech-1",),
@@ -455,6 +457,41 @@ def test_hybrid_search_supports_a_worker_thread(tmp_path: Path) -> None:
         {result.chunk_id for result in search_results} == {"chunk-vector", "chunk-lexical"}
         for search_results in results
     )
+
+
+def test_excluded_vector_search_uses_the_knn_index_not_a_full_scan(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Keep "who else" page searches off the per-row embedding scan that hung completions.
+
+    Scoring every stored embedding with vec_distance_L2 reads one sqlite-vec blob per
+    chunk, which took minutes on the full corpus whenever a page exclusion was set.
+    """
+    database_path = tmp_path / "retrieval.db"
+    _create_database(database_path)
+    statements: list[str] = []
+    retriever = SQLiteHybridRetriever(database_path)
+    open_database = retriever._open_database
+
+    def traced_open_database(*, load_vector_extension: bool) -> sqlite3.Connection:
+        connection = open_database(load_vector_extension=load_vector_extension)
+        connection.set_trace_callback(statements.append)
+        return connection
+
+    monkeypatch.setattr(retriever, "_open_database", traced_open_database)
+
+    with retriever:
+        results = retriever.search_vector(
+            query_embedding=[0.1, 1.0, 0.0],
+            limit=2,
+            exclude_speech_ids=("unrelated-speech",),
+            exclude_talker_ids=("talker-1",),
+        )
+
+    assert [result.chunk_id for result in results] == ["chunk-lexical"]
+    assert not any("vec_distance_L2" in statement for statement in statements)
+    assert any("embedding MATCH" in statement for statement in statements)
 
 
 def test_bm25_search_returns_no_results_for_nonmatching_query(tmp_path: Path) -> None:

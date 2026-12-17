@@ -21,7 +21,7 @@ from ddd_policy_tracer.utils.time_helpers import utc_published_at_bounds
 
 _RRF_K = 60
 _FTS_TOKEN = re.compile(r"\w+", flags=re.UNICODE)
-_VECTOR_QUERY_WITH_BILL_FILTER = """
+_NEAREST_ELIGIBLE_CHUNKS_QUERY = """
     SELECT chunks.chunk_id,
            chunks.source_id,
            chunks.source_document_id,
@@ -49,53 +49,6 @@ _VECTOR_QUERY_WITH_BILL_FILTER = """
         FROM chunk_embeddings
         WHERE embedding MATCH ? AND k = ?
           AND chunk_id IN (SELECT value FROM json_each(?))
-        ORDER BY distance
-    ) AS nearest
-    JOIN document_chunks AS chunks
-      ON chunks.chunk_id = nearest.chunk_id
-    ORDER BY nearest.distance
-"""
-_VECTOR_QUERY_WITH_METADATA_FILTERS = """
-    SELECT chunks.chunk_id,
-           chunks.source_id,
-           chunks.source_document_id,
-           chunks.chunk_index,
-           chunks.start_char,
-           chunks.end_char,
-           chunks.chunk_text,
-           chunks.topics,
-           chunks.metadata,
-           chunks.published_at,
-           chunks.speaker_name,
-           chunks.talker_id,
-           chunks.party,
-           chunks.electorate,
-           chunks.house,
-           chunks.chamber,
-           chunks.bill_ids,
-           chunks.debate_category,
-           chunks.debate_titles,
-           chunks.speech_part_type,
-           chunks.speech_id,
-           nearest.distance
-    FROM (
-        SELECT chunk_id, distance
-        FROM chunk_embeddings
-        WHERE embedding MATCH ? AND k = ?
-          AND (
-            ? = 1 OR chunk_id IN (
-                SELECT chunk_id
-                FROM document_chunks
-                WHERE (? = 1 OR talker_id IN (
-                    SELECT value FROM json_each(?)
-                ))
-                  AND (? = 1 OR (
-                    source_id = 'hansard'
-                    AND (? = 1 OR published_at >= ?)
-                    AND (? = 1 OR published_at < ?)
-                ))
-            )
-        )
         ORDER BY distance
     ) AS nearest
     JOIN document_chunks AS chunks
@@ -268,82 +221,18 @@ class SQLiteHybridRetriever(HybridChunkRetriever):
                 or exclude_speech_ids
                 or exclude_talker_ids
             ):
-                filter_parameters = _metadata_filter_parameters(filters)
+                eligible_chunk_ids = _eligible_chunk_ids(
+                    connection,
+                    filters,
+                    exclude_source_document_ids=exclude_source_document_ids,
+                    exclude_speech_ids=exclude_speech_ids,
+                    exclude_talker_ids=exclude_talker_ids,
+                )
+                if not eligible_chunk_ids:
+                    return []
                 rows = connection.execute(
-                    """
-                    SELECT chunks.chunk_id,
-                           chunks.source_id,
-                           chunks.source_document_id,
-                           chunks.chunk_index,
-                           chunks.start_char,
-                           chunks.end_char,
-                           chunks.chunk_text,
-                           chunks.topics,
-                           chunks.metadata,
-                           chunks.published_at,
-                           chunks.speaker_name,
-                           chunks.talker_id,
-                           chunks.party,
-                           chunks.electorate,
-                           chunks.house,
-                           chunks.chamber,
-                           chunks.bill_ids,
-                           chunks.debate_category,
-                           chunks.debate_titles,
-                           chunks.speech_part_type,
-                           chunks.speech_id,
-                           vec_distance_L2(embeddings.embedding, ?) AS distance
-                    FROM document_chunks AS chunks
-                    JOIN chunk_embeddings AS embeddings
-                      ON embeddings.chunk_id = chunks.chunk_id
-                    WHERE (? = 1 OR chunks.source_id IN (
-                        SELECT value FROM json_each(?)
-                    ))
-                      AND (? = 1 OR chunks.talker_id IN (
-                        SELECT value FROM json_each(?)
-                    ))
-                      AND (? = 1 OR chunks.source_document_id IN (
-                        SELECT value FROM json_each(?)
-                    ))
-                      AND (? = 1 OR EXISTS (
-                        SELECT 1
-                        FROM json_each(COALESCE(chunks.bill_ids, '[]')) AS document_bill
-                        WHERE document_bill.value IN (
-                            SELECT value FROM json_each(?)
-                        )
-                    ))
-                      AND (? = 1 OR (
-                        chunks.source_id = 'hansard'
-                        AND (? = 1 OR chunks.published_at >= ?)
-                        AND (? = 1 OR chunks.published_at < ?)
-                    ))
-                      AND (? = 1 OR chunks.source_document_id NOT IN (
-                        SELECT value FROM json_each(?)
-                    ))
-                      AND (? = 1 OR chunks.speech_id IN (
-                        SELECT value FROM json_each(?)
-                    ))
-                      AND (? = 1 OR COALESCE(chunks.speech_id, '') NOT IN (
-                        SELECT value FROM json_each(?)
-                    ))
-                      AND (? = 1 OR COALESCE(chunks.talker_id, '') NOT IN (
-                        SELECT value FROM json_each(?)
-                    ))
-                    ORDER BY distance
-                    LIMIT ?
-                    """,
-                    (
-                        query_vector,
-                        *filter_parameters[1:14],
-                        int(not exclude_source_document_ids),
-                        json.dumps(list(exclude_source_document_ids)),
-                        *_candidate_identity_parameters(
-                            filters,
-                            exclude_speech_ids=exclude_speech_ids,
-                            exclude_talker_ids=exclude_talker_ids,
-                        ),
-                        limit,
-                    ),
+                    _NEAREST_ELIGIBLE_CHUNKS_QUERY,
+                    (query_vector, limit, json.dumps(eligible_chunk_ids)),
                 ).fetchall()
             else:
                 rows = connection.execute(
@@ -770,41 +659,69 @@ def _candidate_identity_parameters(
     )
 
 
-def _bill_eligible_chunk_ids(
+def _eligible_chunk_ids(
     connection: sqlite3.Connection,
-    filters: MetadataFilter,
+    filters: MetadataFilter | None,
+    *,
+    exclude_source_document_ids: Sequence[str],
+    exclude_speech_ids: Sequence[str],
+    exclude_talker_ids: Sequence[str],
 ) -> list[str]:
-    """Resolve all active constraints to eligible chunk IDs before vector top-k."""
-    has_speakers = bool(filters.talker_ids)
-    has_dates = filters.date_from is not None or filters.date_to is not None
-    start, end = utc_published_at_bounds(
-        date_from=filters.date_from,
-        date_to=filters.date_to,
-    )
+    """Resolve filters and exclusions to chunk IDs before the vector top-k.
+
+    Reading embeddings row by row from a sqlite-vec table costs a blob read per
+    chunk, so scoring every chunk with ``vec_distance_L2`` takes minutes on a
+    full corpus. Restricting the indexed KNN query to these IDs instead keeps a
+    filtered search as fast as an unfiltered one.
+    """
+    filter_parameters = _metadata_filter_parameters(filters)
     rows = connection.execute(
         """
-        SELECT DISTINCT chunks.chunk_id
+        SELECT chunks.chunk_id
         FROM document_chunks AS chunks
-        JOIN json_each(chunks.bill_ids) AS chunk_bill
-        WHERE chunks.source_id = 'hansard'
-          AND chunk_bill.value IN (SELECT value FROM json_each(?))
+        WHERE (? = 1 OR chunks.source_id IN (
+            SELECT value FROM json_each(?)
+        ))
           AND (? = 1 OR chunks.talker_id IN (
-              SELECT value FROM json_each(?)
-          ))
+            SELECT value FROM json_each(?)
+        ))
+          AND (? = 1 OR chunks.source_document_id IN (
+            SELECT value FROM json_each(?)
+        ))
+          AND (? = 1 OR EXISTS (
+            SELECT 1
+            FROM json_each(COALESCE(chunks.bill_ids, '[]')) AS document_bill
+            WHERE document_bill.value IN (
+                SELECT value FROM json_each(?)
+            )
+        ))
           AND (? = 1 OR (
-              (? = 1 OR chunks.published_at >= ?)
-              AND (? = 1 OR chunks.published_at < ?)
-          ))
+            chunks.source_id = 'hansard'
+            AND (? = 1 OR chunks.published_at >= ?)
+            AND (? = 1 OR chunks.published_at < ?)
+        ))
+          AND (? = 1 OR chunks.source_document_id NOT IN (
+            SELECT value FROM json_each(?)
+        ))
+          AND (? = 1 OR chunks.speech_id IN (
+            SELECT value FROM json_each(?)
+        ))
+          AND (? = 1 OR COALESCE(chunks.speech_id, '') NOT IN (
+            SELECT value FROM json_each(?)
+        ))
+          AND (? = 1 OR COALESCE(chunks.talker_id, '') NOT IN (
+            SELECT value FROM json_each(?)
+        ))
         """,
         (
-            json.dumps(filters.bill_ids),
-            int(not has_speakers),
-            json.dumps(filters.talker_ids),
-            int(not has_dates),
-            int(start is None),
-            start,
-            int(end is None),
-            end,
+            *filter_parameters[1:14],
+            int(not exclude_source_document_ids),
+            json.dumps(list(exclude_source_document_ids)),
+            *_candidate_identity_parameters(
+                filters,
+                exclude_speech_ids=exclude_speech_ids,
+                exclude_talker_ids=exclude_talker_ids,
+            ),
         ),
     ).fetchall()
     return [str(row[0]) for row in rows]
