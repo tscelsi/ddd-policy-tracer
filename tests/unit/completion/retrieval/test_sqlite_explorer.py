@@ -351,6 +351,24 @@ def test_bill_debate_summary_shows_where_when_and_who(tmp_path: Path) -> None:
     assert explorer.get_bill_debate_summary("missing") is None
 
 
+def test_speaking_timeline_shows_when_a_member_spoke(tmp_path: Path) -> None:
+    """Count a member's speeches per sitting day and chamber."""
+    database_path = tmp_path / "speeches.db"
+    _create_database(database_path)
+    explorer = SQLiteSpeechExplorer(database_path)
+
+    alex = explorer.get_speaking_timeline("talker-a")
+    blair = explorer.get_speaking_timeline("talker-b")
+
+    # Alex's continuation is part of one speech, and Blair's interjection is not Blair's speech.
+    assert [(s.date, s.house, s.chamber, s.speech_count) for s in alex.sittings] == [
+        ("2025-02-01", "hor", "main", 1),
+    ]
+    assert [s.date for s in blair.sittings] == ["2025-02-02"]
+    # The chair only interjects, so has no speeches to place on a timeline.
+    assert explorer.get_speaking_timeline("10000").sittings == []
+
+
 def test_sitting_day_summary_shows_the_business_of_one_date(tmp_path: Path) -> None:
     """Summarize one date's chambers, debates, parties, speakers and interruptions."""
     database_path = tmp_path / "speeches.db"
@@ -457,6 +475,8 @@ def test_explore_http_routes_expose_whole_speeches(tmp_path: Path) -> None:
         missing = client.get("/api/explore/speeches/missing")
         page = client.get("/api/explore/speeches?page_size=1&speaker_id=talker-a")
         speaker = client.get("/api/explore/speakers/talker-a")
+        timeline = client.get("/api/explore/speakers/talker-a/timeline")
+        missing_timeline = client.get("/api/explore/speakers/missing/timeline")
         bill = client.get("/api/explore/bills/bill-1")
         bill_summary = client.get("/api/explore/bills/bill-2/summary")
         missing_bill_summary = client.get("/api/explore/bills/missing/summary")
@@ -486,6 +506,8 @@ def test_explore_http_routes_expose_whole_speeches(tmp_path: Path) -> None:
     assert page.json()["total"] == 1
     assert page.json()["items"][0]["interjection_count"] == 2
     assert speaker.json()["speech_count"] == 1
+    assert timeline.json()["sittings"][0]["speech_count"] == 1
+    assert missing_timeline.json()["sittings"] == []
     assert bill.json()["speech_count"] == 1
     assert bill_summary.json()["speakers"][0]["speaker_name"] == "Blair Sample"
     assert bill_summary.json()["parties"][0]["word_count"] == 6

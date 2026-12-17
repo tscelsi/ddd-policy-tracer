@@ -314,6 +314,24 @@ class BillDebateSummary:
 
 
 @dataclass(frozen=True)
+class SpeakingDay:
+    """Count the speeches one member gave on one sitting day, in one chamber."""
+
+    date: str
+    house: str
+    chamber: str
+    speech_count: int
+
+
+@dataclass(frozen=True)
+class SpeakingTimeline:
+    """Describe when a member gave their speeches, per sitting day and chamber."""
+
+    talker_id: str
+    sittings: list[SpeakingDay]
+
+
+@dataclass(frozen=True)
 class PartyWords:
     """Count the words one party's members said in their own speeches."""
 
@@ -678,6 +696,32 @@ class SQLiteSpeechExplorer:
                 (talker_id,),
             ).fetchone()
         return _speaker_record(row) if row is not None else None
+
+    def get_speaking_timeline(self, talker_id: str) -> SpeakingTimeline:
+        """Return when one member gave their speeches; empty when they never gave one."""
+        member_speeches = f"SELECT s.* FROM ({_SPEECHES_SQL}) AS s WHERE s.talker_id = ?"  # noqa: S608
+        with closing(self._connect()) as connection:
+            sitting_rows = connection.execute(
+                f"""
+                SELECT date, house, chamber, COUNT(*) AS speech_count
+                FROM ({member_speeches})
+                GROUP BY date, house, chamber
+                ORDER BY date, house, chamber
+                """,  # noqa: S608
+                (talker_id,),
+            ).fetchall()
+        return SpeakingTimeline(
+            talker_id=talker_id,
+            sittings=[
+                SpeakingDay(
+                    date=str(row["date"]),
+                    house=str(row["house"]),
+                    chamber=str(row["chamber"]),
+                    speech_count=int(row["speech_count"]),
+                )
+                for row in sitting_rows
+            ],
+        )
 
     def list_bills(
         self,

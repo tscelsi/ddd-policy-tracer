@@ -585,3 +585,32 @@ function asArray(value: unknown, field: string): unknown[] {
   }
   return value;
 }
+
+export interface SpeakingDay {
+  date: string;
+  house: string;
+  chamber: string;
+  speech_count: number;
+}
+
+export interface SpeakingTimeline {
+  talker_id: string;
+  sittings: SpeakingDay[];
+}
+
+/** Validate when a member gave their speeches, per sitting day and chamber. */
+export function parseSpeakingTimeline(value: unknown): SpeakingTimeline {
+  const item = asRecord(value, "speaking timeline");
+  return {
+    talker_id: asString(item.talker_id, "talker_id"),
+    sittings: asArray(item.sittings, "sittings").map((entry) => {
+      const sitting = asRecord(entry, "sitting");
+      return {
+        date: asString(sitting.date, "date"),
+        house: asString(sitting.house, "house"),
+        chamber: asString(sitting.chamber, "chamber"),
+        speech_count: asNumber(sitting.speech_count, "speech_count"),
+      };
+    }),
+  };
+}

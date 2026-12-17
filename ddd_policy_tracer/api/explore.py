@@ -20,6 +20,7 @@ from ddd_policy_tracer.completion.retrieval.sqlite_explorer import (
     SpeakerPage,
     SpeakerRecord,
     SpeakerSort,
+    SpeakingTimeline,
     SpeechCorpusUnavailableError,
     SpeechFilters,
     SpeechPage,
@@ -110,6 +111,26 @@ class SpeakerResponse(BaseModel):
     speech_count: int
     interjection_count: int
     latest_date: str | None
+
+
+class SpeakingDayResponse(BaseModel):
+    """Expose the speeches one member gave on one sitting day, in one chamber."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    date: str
+    house: str
+    chamber: str
+    speech_count: int
+
+
+class SpeakingTimelineResponse(BaseModel):
+    """Expose when a member gave their speeches, per sitting day and chamber."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    talker_id: str
+    sittings: list[SpeakingDayResponse]
 
 
 class SpeakerPageResponse(BaseModel):
@@ -447,6 +468,12 @@ def read_speaker(talker_id: str, explorer: Explorer) -> SpeakerRecord:
     if speaker is None:
         raise HTTPException(status_code=404, detail="Speaker not found.")
     return speaker
+
+
+@router.get("/explore/speakers/{talker_id}/timeline", response_model=SpeakingTimelineResponse)
+def read_speaking_timeline(talker_id: str, explorer: Explorer) -> SpeakingTimeline:
+    """Return when a member gave their speeches; empty for a member who never gave one."""
+    return _browse(lambda: explorer.get_speaking_timeline(talker_id))
 
 
 @router.get("/explore/bills", response_model=BillPageResponse)

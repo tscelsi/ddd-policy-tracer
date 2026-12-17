@@ -20,13 +20,16 @@ import {
   SpeechCard,
   type SearchParams,
 } from "@/components/ExplorerComponents";
+import { SittingTimeline } from "@/components/SittingTimeline";
 import {
   fetchExplore,
   parseFilterOptions,
   parseSpeaker,
+  parseSpeakingTimeline,
   parseSpeechPage,
   queryString,
 } from "@/lib/explore";
+import { unitNoun } from "@/lib/timeline";
 import { MEMBER_SPEECH_SORT, chooseSortOrder } from "@/lib/sorting";
 
 export const dynamic = "force-dynamic";
@@ -59,8 +62,9 @@ export default async function MemberDetailPage({
     ...order,
   };
   const memberId = encodeURIComponent(id);
-  const [member, speeches, options] = await Promise.all([
+  const [member, timeline, speeches, options] = await Promise.all([
     fetchExplore(`speakers/${memberId}`, parseSpeaker),
+    fetchExplore(`speakers/${memberId}/timeline`, parseSpeakingTimeline),
     fetchExplore(
       `speeches${queryString({
         ...filters,
@@ -99,7 +103,22 @@ export default async function MemberDetailPage({
           />
         </ColumnGrid>
       </Section>
-      <Section className="border-b-0" title="Speeches">
+      {timeline.sittings.length > 0 && (
+        <Section aria-label="When they spoke">
+          <SittingTimeline
+            barHref={(bar) =>
+              `/members/${memberId}${queryString({ date_from: bar.from_date, date_to: bar.to_date })}#speeches`
+            }
+            note={(unit) =>
+              `Each bar is ${unitNoun(unit)}; its height is the number of speeches ${member.speaker_name} gave in it. Select a bar to list those speeches.`
+            }
+            number={1}
+            sittings={timeline.sittings}
+            title="When they spoke"
+          />
+        </Section>
+      )}
+      <Section className="border-b-0" id="speeches" title="Speeches">
         <FilterForm clearHref={`/members/${memberId}`}>
           <FilterField id="member-speech-query" label="Text search">
             <FilterInput
