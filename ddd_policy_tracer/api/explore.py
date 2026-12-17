@@ -22,6 +22,7 @@ from ddd_policy_tracer.completion.retrieval.sqlite_explorer import (
     BillRecord,
     BillSort,
     CorpusOverview,
+    MemberActivity,
     SittingDaySummary,
     SortDirection,
     SpeakerPage,
@@ -248,6 +249,81 @@ class BillDebateSummaryResponse(BaseModel):
     speakers: list[BillSpeakerResponse]
     stages: list[BillStageResponse]
     interjections: list[InterjectionFlowResponse]
+
+
+class MemberDayResponse(BaseModel):
+    """Expose the speeches one member gave on one sitting date."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    date: str
+    speech_count: int
+
+
+class MemberActivityRecordResponse(BaseModel):
+    """Expose what one member did in a period, and their speeches in the period before."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    talker_id: str
+    speaker_name: str
+    party: str | None
+    electorate: str | None
+    speech_count: int
+    word_count: int
+    sitting_day_count: int
+    interjections_made: int
+    interjections_received: int
+    previous_speech_count: int
+    days: list[MemberDayResponse]
+
+
+class BillVoiceResponse(BaseModel):
+    """Expose one member's speeches on a bill within a period."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    talker_id: str
+    speaker_name: str
+    party: str | None
+    speech_count: int
+    word_count: int
+
+
+class ActiveBillResponse(BaseModel):
+    """Expose a bill debated in a period and the members who said most on it."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    bill_id: str
+    title: str | None
+    speech_count: int
+    speaker_count: int
+    word_count: int
+    latest_date: str
+    voices: list[BillVoiceResponse]
+
+
+class MemberActivityResponse(BaseModel):
+    """Expose which members were most active in a period, and on what."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    date_from: str | None
+    date_to: str | None
+    previous_from: str | None
+    previous_to: str | None
+    sitting_dates: list[str]
+    speech_count: int
+    speaker_count: int
+    word_count: int
+    interjection_count: int
+    members: list[MemberActivityRecordResponse]
+    risers: list[MemberActivityRecordResponse]
+    interjectors: list[MemberActivityRecordResponse]
+    interrupted: list[MemberActivityRecordResponse]
+    bills: list[ActiveBillResponse]
+    parties: list[BillPartyShareResponse]
 
 
 class PartyWordsResponse(BaseModel):
@@ -558,6 +634,29 @@ def read_speakers(
             page_size=page_size,
             sort=sort,
             direction=direction,
+        ),
+    )
+
+
+@router.get("/explore/activity", response_model=MemberActivityResponse)
+def read_member_activity(
+    explorer: Explorer,
+    query: Annotated[str | None, Query(max_length=200)] = None,
+    party: str | None = None,
+    electorate: str | None = None,
+    house: str | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
+) -> MemberActivity:
+    """Return who was most active in a period (by default the latest 90 days), and on what."""
+    return _browse(
+        lambda: explorer.get_member_activity(
+            query=query,
+            party=party,
+            electorate=electorate,
+            house=house,
+            date_from=date_from.isoformat() if date_from else None,
+            date_to=date_to.isoformat() if date_to else None,
         ),
     )
 

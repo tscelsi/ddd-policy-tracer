@@ -765,3 +765,126 @@ function asBoolean(value: unknown, field: string): boolean {
   }
   return value;
 }
+
+export interface MemberDay {
+  date: string;
+  speech_count: number;
+}
+
+export interface MemberActivityRecord {
+  talker_id: string;
+  speaker_name: string;
+  party: string | null;
+  electorate: string | null;
+  speech_count: number;
+  word_count: number;
+  sitting_day_count: number;
+  interjections_made: number;
+  interjections_received: number;
+  previous_speech_count: number;
+  days: MemberDay[];
+}
+
+export interface BillVoice {
+  talker_id: string;
+  speaker_name: string;
+  party: string | null;
+  speech_count: number;
+  word_count: number;
+}
+
+export interface ActiveBill {
+  bill_id: string;
+  title: string | null;
+  speech_count: number;
+  speaker_count: number;
+  word_count: number;
+  latest_date: string;
+  voices: BillVoice[];
+}
+
+export interface MemberActivity {
+  date_from: string | null;
+  date_to: string | null;
+  previous_from: string | null;
+  previous_to: string | null;
+  sitting_dates: string[];
+  speech_count: number;
+  speaker_count: number;
+  word_count: number;
+  interjection_count: number;
+  members: MemberActivityRecord[];
+  risers: MemberActivityRecord[];
+  interjectors: MemberActivityRecord[];
+  interrupted: MemberActivityRecord[];
+  bills: ActiveBill[];
+  parties: BillPartyShare[];
+}
+
+/** Validate who was most active in a period, and on which bills. */
+export function parseMemberActivity(value: unknown): MemberActivity {
+  const item = asRecord(value, "member activity");
+  const records = (field: string) =>
+    asArray(item[field], field).map(parseMemberActivityRecord);
+  return {
+    date_from: asNullableString(item.date_from, "date_from"),
+    date_to: asNullableString(item.date_to, "date_to"),
+    previous_from: asNullableString(item.previous_from, "previous_from"),
+    previous_to: asNullableString(item.previous_to, "previous_to"),
+    sitting_dates: asStringArray(item.sitting_dates, "sitting_dates"),
+    speech_count: asNumber(item.speech_count, "speech_count"),
+    speaker_count: asNumber(item.speaker_count, "speaker_count"),
+    word_count: asNumber(item.word_count, "word_count"),
+    interjection_count: asNumber(item.interjection_count, "interjection_count"),
+    members: records("members"),
+    risers: records("risers"),
+    interjectors: records("interjectors"),
+    interrupted: records("interrupted"),
+    bills: asArray(item.bills, "bills").map((entry) => {
+      const bill = asRecord(entry, "bill");
+      return {
+        bill_id: asString(bill.bill_id, "bill_id"),
+        title: asNullableString(bill.title, "title"),
+        speech_count: asNumber(bill.speech_count, "speech_count"),
+        speaker_count: asNumber(bill.speaker_count, "speaker_count"),
+        word_count: asNumber(bill.word_count, "word_count"),
+        latest_date: asString(bill.latest_date, "latest_date"),
+        voices: asArray(bill.voices, "voices").map((voiceEntry) => {
+          const voice = asRecord(voiceEntry, "voice");
+          return {
+            talker_id: asString(voice.talker_id, "talker_id"),
+            speaker_name: asString(voice.speaker_name, "speaker_name"),
+            party: asNullableString(voice.party, "party"),
+            speech_count: asNumber(voice.speech_count, "speech_count"),
+            word_count: asNumber(voice.word_count, "word_count"),
+          };
+        }),
+      };
+    }),
+    parties: asArray(item.parties, "parties").map(parsePartyShare),
+  };
+}
+
+/** Validate what one member did in a period. */
+function parseMemberActivityRecord(value: unknown): MemberActivityRecord {
+  const member = asRecord(value, "active member");
+  return {
+    talker_id: asString(member.talker_id, "talker_id"),
+    speaker_name: asString(member.speaker_name, "speaker_name"),
+    party: asNullableString(member.party, "party"),
+    electorate: asNullableString(member.electorate, "electorate"),
+    speech_count: asNumber(member.speech_count, "speech_count"),
+    word_count: asNumber(member.word_count, "word_count"),
+    sitting_day_count: asNumber(member.sitting_day_count, "sitting_day_count"),
+    interjections_made: asNumber(member.interjections_made, "interjections_made"),
+    interjections_received: asNumber(member.interjections_received, "interjections_received"),
+    previous_speech_count: asNumber(member.previous_speech_count, "previous_speech_count"),
+    days: asArray(member.days, "days").map((entry) => {
+      const day = asRecord(entry, "member day");
+      return {
+        date: asString(day.date, "date"),
+        speech_count: asNumber(day.speech_count, "speech_count"),
+      };
+    }),
+  };
+}

@@ -369,6 +369,70 @@ def test_speaking_timeline_shows_when_a_member_spoke(tmp_path: Path) -> None:
     assert explorer.get_speaking_timeline("10000").sittings == []
 
 
+def test_member_activity_ranks_who_was_busiest_in_the_latest_period(tmp_path: Path) -> None:
+    """Rank members by words, interruptions and growth over the latest days, with their bills."""
+    database_path = tmp_path / "speeches.db"
+    _create_database(database_path)
+    explorer = SQLiteSpeechExplorer(database_path)
+
+    activity = explorer.get_member_activity()
+
+    # Without dates the period reaches back 90 days from the latest speech.
+    assert (activity.date_from, activity.date_to) == ("2024-11-05", "2025-02-02")
+    assert (activity.previous_from, activity.previous_to) == ("2024-08-07", "2024-11-04")
+    assert activity.sitting_dates == ["2025-02-01", "2025-02-02"]
+    assert (activity.speech_count, activity.speaker_count, activity.word_count) == (2, 2, 17)
+    # Blair's interjection counts; the chair's does not.
+    assert activity.interjection_count == 1
+    alex, blair = activity.members
+    assert (alex.speaker_name, alex.word_count, alex.speech_count) == ("Alex Example", 11, 1)
+    assert alex.interjections_received == 2
+    assert [(day.date, day.speech_count) for day in alex.days] == [("2025-02-01", 1)]
+    assert (blair.word_count, blair.interjections_made) == (6, 1)
+    assert [m.talker_id for m in activity.interjectors] == ["talker-b"]
+    assert [m.talker_id for m in activity.interrupted] == ["talker-a"]
+    assert [m.talker_id for m in activity.risers] == ["talker-a", "talker-b"]
+    assert [bill.bill_id for bill in activity.bills] == ["bill-1", "bill-2"]
+    assert activity.bills[0].title == "Housing Bill 2025"
+    assert [(v.speaker_name, v.word_count) for v in activity.bills[0].voices] == [
+        ("Alex Example", 11),
+    ]
+    assert [(p.party, p.word_count) for p in activity.parties] == [("Red", 11), ("Blue", 6)]
+
+
+def test_member_activity_follows_the_member_filters_and_chosen_dates(tmp_path: Path) -> None:
+    """Rank only matching members, and compare a chosen period with the one before it."""
+    database_path = tmp_path / "speeches.db"
+    _create_database(database_path)
+    explorer = SQLiteSpeechExplorer(database_path)
+
+    blue = explorer.get_member_activity(party="Blue")
+    second_day = explorer.get_member_activity(date_from="2025-02-02", date_to="2025-02-02")
+    by_name = explorer.get_member_activity(query="alex example")
+
+    assert [m.talker_id for m in blue.members] == ["talker-b"]
+    assert [bill.bill_id for bill in blue.bills] == ["bill-2"]
+    assert blue.sitting_dates == ["2025-02-01", "2025-02-02"]
+    assert (second_day.previous_from, second_day.previous_to) == ("2025-02-01", "2025-02-01")
+    assert [(m.talker_id, m.previous_speech_count) for m in second_day.members] == [
+        ("talker-b", 0),
+    ]
+    assert second_day.interjectors == []
+    assert [m.talker_id for m in by_name.members] == ["talker-a"]
+
+
+def test_member_activity_is_empty_without_saved_speeches(tmp_path: Path) -> None:
+    """Report no period at all when nothing has been said in the chosen house."""
+    database_path = tmp_path / "speeches.db"
+    _create_database(database_path)
+    explorer = SQLiteSpeechExplorer(database_path)
+
+    senate = explorer.get_member_activity(house="senate")
+
+    assert senate.date_to is None
+    assert senate.members == []
+
+
 def test_sitting_day_summary_shows_the_business_of_one_date(tmp_path: Path) -> None:
     """Summarize one date's chambers, debates, parties, speakers and interruptions."""
     database_path = tmp_path / "speeches.db"
@@ -476,6 +540,7 @@ def test_explore_http_routes_expose_whole_speeches(tmp_path: Path) -> None:
         page = client.get("/api/explore/speeches?page_size=1&speaker_id=talker-a")
         speaker = client.get("/api/explore/speakers/talker-a")
         timeline = client.get("/api/explore/speakers/talker-a/timeline")
+        activity = client.get("/api/explore/activity?date_to=2025-02-01")
         missing_timeline = client.get("/api/explore/speakers/missing/timeline")
         bill = client.get("/api/explore/bills/bill-1")
         bill_summary = client.get("/api/explore/bills/bill-2/summary")
@@ -508,6 +573,7 @@ def test_explore_http_routes_expose_whole_speeches(tmp_path: Path) -> None:
     assert speaker.json()["speech_count"] == 1
     assert timeline.json()["sittings"][0]["speech_count"] == 1
     assert missing_timeline.json()["sittings"] == []
+    assert activity.json()["members"][0]["days"] == [{"date": "2025-02-01", "speech_count": 1}]
     assert bill.json()["speech_count"] == 1
     assert bill_summary.json()["speakers"][0]["speaker_name"] == "Blair Sample"
     assert bill_summary.json()["parties"][0]["word_count"] == 6

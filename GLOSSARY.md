@@ -31,6 +31,9 @@ _Avoid_: Sitting day (meaning both houses together; a sitting day is one house's
 **Speaking Timeline**:
 When one member gave their speeches: how many they gave on each sitting day in each chamber. Over a long career the days are grouped into weeks or months so the bars stay readable.
 
+**Member Activity**:
+Who was most active over a period, by default the 90 days up to the latest saved speech: the members who said the most words and on which sitting days they spoke, the bills that drew the most speeches and who carried them, the members whose speeches rose most on the equally long period before (the risers), and who interjected or was interrupted most. Only members matching the members page's name, party and electorate filters are ranked.
+
 **Words Spoken**:
 The words a member said in their own speeches on a bill or sitting date, counting continuations but not interjections. Leading speakers are ranked by it, because a speech count treats a one-minute remark like a twenty-minute speech.
 
