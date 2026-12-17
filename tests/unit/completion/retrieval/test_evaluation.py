@@ -18,6 +18,7 @@ from ddd_policy_tracer.completion.filtering.metadata_filters import (
     MetadataFilterExtraction,
 )
 from ddd_policy_tracer.completion.filtering.resolvers.base_resolver import ResolutionResult
+from ddd_policy_tracer.completion.filtering.resolvers.resolver_manager import ResolverManager
 from ddd_policy_tracer.completion.service_layer import (
     RagCompletionService,
     UnsupportedFilterError,
@@ -147,8 +148,12 @@ def build_completion_service(
             embedding_service=FakeEmbedder(),
             synthesizer=AnswerSynthesizer(FakeAnswerGenerator()),
             metadata_filter_extractor=extractor,
-            speaker_name_resolver=FakeResolver(),
-            bill_name_resolver=FakeResolver(),
+            resolver_manager=ResolverManager(
+                {
+                    "MongoTalkerNameResolver": FakeResolver(),
+                    "MongoBillNameResolver": FakeResolver(),
+                },
+            ),
         ),
         extractor,
     )

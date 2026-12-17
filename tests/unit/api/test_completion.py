@@ -22,6 +22,7 @@ from ddd_policy_tracer.completion.filtering.metadata_filters import (
     MetadataFilterExtraction,
 )
 from ddd_policy_tracer.completion.filtering.resolvers.base_resolver import ResolutionResult
+from ddd_policy_tracer.completion.filtering.resolvers.resolver_manager import ResolverManager
 from ddd_policy_tracer.completion.retrieval.sqlite_retrieval import SQLiteChunkResult
 from ddd_policy_tracer.completion.service_layer import (
     CompletionRun,
@@ -185,13 +186,17 @@ def test_completion_runs_retrieval_and_returns_cited_answer() -> None:
                 speaker_names=("Helen Haines",),
             ),
         ),
-        speaker_name_resolver=StubResolver(
-            ResolutionResult(
-                ids=("talker-haines",),
-                canonical_names=("Helen Haines",),
-            ),
+        resolver_manager=ResolverManager(
+            {
+                "MongoTalkerNameResolver": StubResolver(
+                    ResolutionResult(
+                        ids=("talker-haines",),
+                        canonical_names=("Helen Haines",),
+                    ),
+                ),
+                "MongoBillNameResolver": StubResolver(),
+            },
         ),
-        bill_name_resolver=StubResolver(),
     )
     app = FastAPI()
     app.include_router(router, prefix="/api")
@@ -271,8 +276,12 @@ def test_completion_maps_openai_connection_errors_to_service_unavailable() -> No
         embedding_service=StubEmbeddingService(),
         synthesizer=AnswerSynthesizer(OllamaAnswerGenerator(client=StubOllamaClient())),
         metadata_filter_extractor=StubMetadataFilterExtractor(),
-        speaker_name_resolver=StubResolver(),
-        bill_name_resolver=StubResolver(),
+        resolver_manager=ResolverManager(
+            {
+                "MongoTalkerNameResolver": StubResolver(),
+                "MongoBillNameResolver": StubResolver(),
+            },
+        ),
     )
     app = FastAPI()
     app.include_router(router, prefix="/api")
@@ -298,8 +307,12 @@ def test_completion_returns_clarification_without_retrieval() -> None:
         metadata_filter_extractor=StubMetadataFilterExtractor(
             MetadataFilterExtraction(unsupported_filters=("party",)),
         ),
-        speaker_name_resolver=StubResolver(),
-        bill_name_resolver=StubResolver(),
+        resolver_manager=ResolverManager(
+            {
+                "MongoTalkerNameResolver": StubResolver(),
+                "MongoBillNameResolver": StubResolver(),
+            },
+        ),
     )
     app = FastAPI()
     app.include_router(router, prefix="/api")
@@ -335,8 +348,12 @@ def test_completion_returns_an_explicit_empty_filter_state() -> None:
         embedding_service=StubEmbeddingService(),
         synthesizer=AnswerSynthesizer(OllamaAnswerGenerator(client=StubOllamaClient())),
         metadata_filter_extractor=StubMetadataFilterExtractor(),
-        speaker_name_resolver=StubResolver(),
-        bill_name_resolver=StubResolver(),
+        resolver_manager=ResolverManager(
+            {
+                "MongoTalkerNameResolver": StubResolver(),
+                "MongoBillNameResolver": StubResolver(),
+            },
+        ),
     )
     app = FastAPI()
     app.include_router(router, prefix="/api")
@@ -375,8 +392,12 @@ def test_bill_filter_is_exposed_with_its_canonical_name() -> None:
         metadata_filter_extractor=StubMetadataFilterExtractor(
             MetadataFilterExtraction(bill_names=("Example Bill",)),
         ),
-        speaker_name_resolver=StubResolver(),
-        bill_name_resolver=bill_resolver,
+        resolver_manager=ResolverManager(
+            {
+                "MongoTalkerNameResolver": StubResolver(),
+                "MongoBillNameResolver": bill_resolver,
+            },
+        ),
     )
     app = FastAPI()
     app.include_router(router, prefix="/api")
@@ -405,13 +426,16 @@ def test_completion_returns_speaker_clarification_without_retrieval() -> None:
         metadata_filter_extractor=StubMetadataFilterExtractor(
             MetadataFilterExtraction(speaker_names=("Smith",)),
         ),
-        speaker_name_resolver=StubResolver(
-            ResolutionResult(
-                ids=(),
-                canonical_names=(),
-            ),
+        resolver_manager=ResolverManager(
+            {
+                "MongoTalkerNameResolver": StubResolver(
+                    ResolutionResult(
+                        clarification_question="Which Smith did you mean?",
+                    ),
+                ),
+                "MongoBillNameResolver": StubResolver(),
+            },
         ),
-        bill_name_resolver=StubResolver(),
     )
     app = FastAPI()
     app.include_router(router, prefix="/api")
@@ -466,13 +490,17 @@ def test_contextual_correction_preserves_original_query_and_returns_filter_state
         embedding_service=StubEmbeddingService(),
         synthesizer=AnswerSynthesizer(OllamaAnswerGenerator(client=StubOllamaClient())),
         metadata_filter_extractor=extractor,
-        speaker_name_resolver=StubResolver(
-            ResolutionResult(
-                ids=("talker-haines",),
-                canonical_names=("Helen Haines",),
-            ),
+        resolver_manager=ResolverManager(
+            {
+                "MongoTalkerNameResolver": StubResolver(
+                    ResolutionResult(
+                        ids=("talker-haines",),
+                        canonical_names=("Helen Haines",),
+                    ),
+                ),
+                "MongoBillNameResolver": StubResolver(),
+            },
         ),
-        bill_name_resolver=StubResolver(),
     )
     app = FastAPI()
     app.include_router(router, prefix="/api")

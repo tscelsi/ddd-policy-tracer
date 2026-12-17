@@ -5,7 +5,7 @@ bundle clarification requests together.
 """
 
 import asyncio
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from ddd_policy_tracer.completion.filtering.resolvers.base_resolver import (
     AbstractBaseResolver,
@@ -24,11 +24,15 @@ class UnsupportedResolverError(ValueError):
 class ResolverManager:
     """Manage a set of resolvers for different metadata types."""
 
-    def __init__(self, resolvers: Sequence[AbstractBaseResolver]) -> None:
-        """Initialize the ResolverManager with a sequence of resolvers."""
-        self._resolvers: dict[str, AbstractBaseResolver] = {
-            resolver.__class__.__name__: resolver for resolver in resolvers
-        }
+    def __init__(
+        self,
+        resolvers: Sequence[AbstractBaseResolver] | Mapping[ResolverName, AbstractBaseResolver],
+    ) -> None:
+        """Register resolvers by class name, or under the names given in a mapping."""
+        if isinstance(resolvers, Mapping):
+            self._resolvers: dict[str, AbstractBaseResolver] = dict(resolvers)
+        else:
+            self._resolvers = {resolver.__class__.__name__: resolver for resolver in resolvers}
 
     def add_resolver(self, resolver: AbstractBaseResolver) -> None:
         """Add a resolver to the manager."""

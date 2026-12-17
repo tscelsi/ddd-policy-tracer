@@ -24,6 +24,7 @@ from ddd_policy_tracer.completion.filtering.resolvers.base_resolver import (
     AbstractBaseResolver,
     ResolutionResult,
 )
+from ddd_policy_tracer.completion.filtering.resolvers.resolver_manager import ResolverManager
 from ddd_policy_tracer.completion.retrieval.sqlite_retrieval import SQLiteHybridRetriever
 from ddd_policy_tracer.completion.service_layer import RagCompletionService
 from ddd_policy_tracer.completion.synthesis.answer_synthesizer import AnswerSynthesizer
@@ -56,6 +57,14 @@ _DOCUMENTS = (
         "2024-07-02",
     ),
 )
+
+
+class StubEmptyResolver:
+    """Resolve no names, as when a question carries no bill constraint."""
+
+    async def resolve(self, to_resolve: Sequence[str]) -> ResolutionResult:
+        """Return an empty resolution without a catalog lookup."""
+        return ResolutionResult()
 
 
 class FixedEmbeddingService:
@@ -222,7 +231,12 @@ async def test_supported_stance_uses_entity_and_time_scope_with_attributed_citat
                 speaker_names=("Helen Haines",),
             ),
         ),
-        speaker_name_resolver=FixedSpeakerResolver(),
+        resolver_manager=ResolverManager(
+            {
+                "MongoTalkerNameResolver": FixedSpeakerResolver(),
+                "MongoBillNameResolver": StubEmptyResolver(),
+            },
+        ),
     )
 
     try:
@@ -277,7 +291,12 @@ async def test_time_varying_stances_remain_separate_and_cite_each_source(
         metadata_filter_extractor=ControlledPlanInterpreter(
             MetadataFilterExtraction(speaker_names=("Helen Haines",)),
         ),
-        speaker_name_resolver=FixedSpeakerResolver(),
+        resolver_manager=ResolverManager(
+            {
+                "MongoTalkerNameResolver": FixedSpeakerResolver(),
+                "MongoBillNameResolver": StubEmptyResolver(),
+            },
+        ),
     )
 
     try:
@@ -326,7 +345,12 @@ async def test_insufficient_evidence_is_reported_as_abstention(tmp_path: Path) -
         metadata_filter_extractor=ControlledPlanInterpreter(
             MetadataFilterExtraction(speaker_names=("Helen Haines",)),
         ),
-        speaker_name_resolver=FixedSpeakerResolver(),
+        resolver_manager=ResolverManager(
+            {
+                "MongoTalkerNameResolver": FixedSpeakerResolver(),
+                "MongoBillNameResolver": StubEmptyResolver(),
+            },
+        ),
     )
 
     try:
