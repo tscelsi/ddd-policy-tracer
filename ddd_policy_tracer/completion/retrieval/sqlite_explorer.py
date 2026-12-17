@@ -39,6 +39,23 @@ class BillSort(StrEnum):
     LATEST = "latest"
 
 
+class SpeechSort(StrEnum):
+    """Order speeches by when they were given, how often they were interrupted, or who gave them."""
+
+    DATE = "date"
+    INTERJECTIONS = "interjections"
+    SPEAKER = "speaker"
+
+
+class SpeakerSort(StrEnum):
+    """Order members by name or by one of the counts shown for them."""
+
+    NAME = "name"
+    SPEECHES = "speeches"
+    INTERJECTIONS = "interjections"
+    LATEST = "latest"
+
+
 class SortDirection(StrEnum):
     """Order results from the highest value or from the lowest."""
 
@@ -52,6 +69,25 @@ _BILL_SORT_COLUMNS = {
     BillSort.SPEAKERS: "speaker_count",
     BillSort.SITTING_DAYS: "sitting_day_count",
     BillSort.LATEST: "latest_date",
+}
+
+# Expressions over the speech list query each speech sort orders by; never built from request text.
+_SPEECH_SORT_COLUMNS = {
+    SpeechSort.DATE: "s.date",
+    SpeechSort.INTERJECTIONS: "interjection_count",
+    SpeechSort.SPEAKER: "COALESCE(s.last_name, s.talker_name, s.talker_id) COLLATE NOCASE",
+}
+
+_SPEAKER_NAME_ORDER_SQL = (
+    "COALESCE(t.last_name, t.name, speakers.talker_id) COLLATE NOCASE {direction}, "
+    "t.first_name COLLATE NOCASE {direction}"
+)
+
+# Expressions over the member list query each member sort orders by; never built from request text.
+_SPEAKER_SORT_COLUMNS = {
+    SpeakerSort.SPEECHES: "speech_count",
+    SpeakerSort.INTERJECTIONS: "interjection_count",
+    SpeakerSort.LATEST: "latest_date",
 }
 
 
@@ -360,10 +396,19 @@ class SQLiteSpeechExplorer:
         *,
         page: int,
         page_size: int,
+        sort: SpeechSort = SpeechSort.DATE,
+        direction: SortDirection = SortDirection.DESC,
     ) -> SpeechPage:
-        """Return a filtered page of speeches, newest sitting days first."""
+        """Return a filtered page of speeches in the chosen order.
+
+        Speeches are ordered by the chosen value, then newest sitting day first,
+        then by speech id so pages stay stable.
+        """
         where_sql, values = _where_clause(filters)
         offset = (page - 1) * page_size
+        order_sql = (
+            f"{_SPEECH_SORT_COLUMNS[sort]} {direction.value.upper()}, s.date DESC, s.speech_id"
+        )
         with closing(self._connect()) as connection:
             total = int(
                 connection.execute(
@@ -381,7 +426,7 @@ class SQLiteSpeechExplorer:
                           AND p.speech_part_type = 'interjection') AS interjection_count
                 FROM ({_SPEECHES_SQL}) AS s
                 WHERE {where_sql}
-                ORDER BY s.date DESC, s.speech_id
+                ORDER BY {order_sql}
                 LIMIT ? OFFSET ?
                 """,  # noqa: S608
                 (*values, page_size, offset),
@@ -453,8 +498,14 @@ class SQLiteSpeechExplorer:
         date_to: str | None,
         page: int,
         page_size: int,
+        sort: SpeakerSort = SpeakerSort.NAME,
+        direction: SortDirection = SortDirection.ASC,
     ) -> SpeakerPage:
-        """Return members who gave matching speeches, ordered by name."""
+        """Return members who gave matching speeches in the chosen order.
+
+        Members are ordered by the chosen value, then by surname and first
+        name, then by talker id so pages stay stable.
+        """
         filters = SpeechFilters(
             party=party,
             electorate=electorate,
@@ -472,6 +523,13 @@ class SQLiteSpeechExplorer:
             pattern = f"%{_escape_like(query)}%"
             values = (*values, pattern, pattern, pattern)
         offset = (page - 1) * page_size
+        if sort is SpeakerSort.NAME:
+            order_sql = _SPEAKER_NAME_ORDER_SQL.format(direction=direction.value.upper())
+        else:
+            order_sql = (
+                f"{_SPEAKER_SORT_COLUMNS[sort]} {direction.value.upper()}, "
+                f"{_SPEAKER_NAME_ORDER_SQL.format(direction='ASC')}"
+            )
         with closing(self._connect()) as connection:
             total = int(
                 connection.execute(
@@ -501,8 +559,7 @@ class SQLiteSpeechExplorer:
                           AND p.speech_part_type = 'interjection') AS interjection_count
                 FROM speakers
                 LEFT JOIN {TALKERS_TABLE} AS t ON t.id = speakers.talker_id
-                ORDER BY COALESCE(t.last_name, t.name, speakers.talker_id) COLLATE NOCASE,
-                         t.first_name COLLATE NOCASE, speakers.talker_id
+                ORDER BY {order_sql}, speakers.talker_id
                 LIMIT ? OFFSET ?
                 """,  # noqa: S608
                 (*values, page_size, offset),

@@ -16,6 +16,7 @@ import {
   pageNumber,
   pluralize,
   searchValue,
+  SortFields,
   type SearchParams,
 } from "@/components/ExplorerComponents";
 import {
@@ -24,30 +25,9 @@ import {
   parseFilterOptions,
   queryString,
 } from "@/lib/explore";
+import { BILL_SORT, chooseSortOrder } from "@/lib/sorting";
 
 export const dynamic = "force-dynamic";
-
-const SORT_OPTIONS = [
-  { value: "speeches", label: "Number of speeches" },
-  { value: "speakers", label: "Number of speakers" },
-  { value: "sitting_days", label: "Sitting days" },
-  { value: "latest", label: "Latest speech" },
-] as const;
-
-const DIRECTION_OPTIONS = [
-  { value: "desc", label: "Highest / newest first" },
-  { value: "asc", label: "Lowest / oldest first" },
-] as const;
-
-/** Keep only an order the API accepts, so a hand-edited URL falls back to the default. */
-function allowedValue(
-  value: string,
-  options: readonly { value: string }[],
-): string {
-  return options.some((option) => option.value === value)
-    ? value
-    : options[0].value;
-}
 
 /** Browse bill identifiers referenced by the debates speeches were given in. */
 export default async function BillsSummaryPage({
@@ -60,10 +40,10 @@ export default async function BillsSummaryPage({
   const house = searchValue(params, "house");
   const dateFrom = searchValue(params, "date_from");
   const dateTo = searchValue(params, "date_to");
-  const sort = allowedValue(searchValue(params, "sort"), SORT_OPTIONS);
-  const direction = allowedValue(
+  const order = chooseSortOrder(
+    BILL_SORT,
+    searchValue(params, "sort"),
     searchValue(params, "direction"),
-    DIRECTION_OPTIONS,
   );
   const page = pageNumber(searchValue(params, "page"));
   const pageSize = 20;
@@ -72,8 +52,7 @@ export default async function BillsSummaryPage({
     house,
     date_from: dateFrom,
     date_to: dateTo,
-    sort,
-    direction,
+    ...order,
   };
   const [results, options] = await Promise.all([
     fetchExplore(
@@ -124,22 +103,7 @@ export default async function BillsSummaryPage({
             type="date"
           />
         </FilterField>
-        <FilterField id="bill-sort" label="Sort by">
-          <FilterSelect
-            defaultValue={sort}
-            id="bill-sort"
-            name="sort"
-            options={SORT_OPTIONS}
-          />
-        </FilterField>
-        <FilterField id="bill-direction" label="Order">
-          <FilterSelect
-            defaultValue={direction}
-            id="bill-direction"
-            name="direction"
-            options={DIRECTION_OPTIONS}
-          />
-        </FilterField>
+        <SortFields choices={BILL_SORT} idPrefix="bill" order={order} />
       </FilterForm>
 
       <p className="label-caps pb-3">

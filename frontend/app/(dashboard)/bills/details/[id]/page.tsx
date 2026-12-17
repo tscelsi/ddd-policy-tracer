@@ -15,6 +15,7 @@ import {
   formatDate,
   pageNumber,
   searchValue,
+  SortFields,
   SpeechCard,
   type SearchParams,
 } from "@/components/ExplorerComponents";
@@ -25,6 +26,7 @@ import {
   parseSpeechPage,
   queryString,
 } from "@/lib/explore";
+import { SPEECH_SORT, chooseSortOrder } from "@/lib/sorting";
 
 export const dynamic = "force-dynamic";
 
@@ -40,12 +42,18 @@ export default async function BillDetailPage({
   const query = searchValue(paramsValue, "query");
   const dateFrom = searchValue(paramsValue, "date_from");
   const dateTo = searchValue(paramsValue, "date_to");
+  const order = chooseSortOrder(
+    SPEECH_SORT,
+    searchValue(paramsValue, "sort"),
+    searchValue(paramsValue, "direction"),
+  );
   const page = pageNumber(searchValue(paramsValue, "page"));
   const pageSize = 20;
   const filters = {
     query,
     date_from: dateFrom,
     date_to: dateTo,
+    ...order,
   };
   const billId = encodeURIComponent(id);
   const [bill, summary, speeches] = await Promise.all([
@@ -127,6 +135,7 @@ export default async function BillDetailPage({
               type="date"
             />
           </FilterField>
+          <SortFields choices={SPEECH_SORT} idPrefix="bill-speech" order={order} />
         </FilterForm>
         {speeches.items.length > 0 ? (
           <EntryList>

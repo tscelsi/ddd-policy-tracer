@@ -13,8 +13,10 @@ from ddd_policy_tracer.api.explore import get_speech_explorer, router
 from ddd_policy_tracer.completion.retrieval.sqlite_explorer import (
     BillSort,
     SortDirection,
+    SpeakerSort,
     SpeechCorpusUnavailableError,
     SpeechFilters,
+    SpeechSort,
     SQLiteSpeechExplorer,
 )
 from ddd_policy_tracer.ingestion.hansard.models import (
@@ -256,6 +258,68 @@ def test_bills_can_be_ordered_by_a_chosen_count(tmp_path: Path) -> None:
         assert bill_ids(sort, SortDirection.ASC) == ["bill-2", "bill-1"]
 
 
+def test_speeches_can_be_ordered_by_date_interjections_or_speaker(tmp_path: Path) -> None:
+    """Order speeches by sitting day, interruptions, or speaker surname, either way."""
+    database_path = tmp_path / "speeches.db"
+    _create_database(database_path)
+    explorer = SQLiteSpeechExplorer(database_path)
+    housing, tax = _PARTS[0].speech_id, _PARTS[4].speech_id
+
+    def speech_ids(sort: SpeechSort, direction: SortDirection) -> list[str]:
+        page = explorer.list_speeches(
+            SpeechFilters(),
+            page=1,
+            page_size=10,
+            sort=sort,
+            direction=direction,
+        )
+        return [speech.speech_id for speech in page.items]
+
+    assert speech_ids(SpeechSort.DATE, SortDirection.DESC) == [tax, housing]
+    assert speech_ids(SpeechSort.DATE, SortDirection.ASC) == [housing, tax]
+    assert speech_ids(SpeechSort.INTERJECTIONS, SortDirection.DESC) == [housing, tax]
+    assert speech_ids(SpeechSort.INTERJECTIONS, SortDirection.ASC) == [tax, housing]
+    # Alex Example gave the housing speech; Blair Sample gave the tax speech.
+    assert speech_ids(SpeechSort.SPEAKER, SortDirection.ASC) == [housing, tax]
+    assert speech_ids(SpeechSort.SPEAKER, SortDirection.DESC) == [tax, housing]
+
+
+def test_members_can_be_ordered_by_name_or_a_chosen_count(tmp_path: Path) -> None:
+    """Order members by surname, interjections made, or latest speech, either way."""
+    database_path = tmp_path / "speeches.db"
+    _create_database(database_path)
+    explorer = SQLiteSpeechExplorer(database_path)
+
+    def names(sort: SpeakerSort, direction: SortDirection) -> list[str]:
+        page = explorer.list_speakers(
+            query=None,
+            party=None,
+            electorate=None,
+            house=None,
+            date_from=None,
+            date_to=None,
+            page=1,
+            page_size=10,
+            sort=sort,
+            direction=direction,
+        )
+        return [speaker.speaker_name for speaker in page.items]
+
+    assert names(SpeakerSort.NAME, SortDirection.ASC) == ["Alex Example", "Blair Sample"]
+    assert names(SpeakerSort.NAME, SortDirection.DESC) == ["Blair Sample", "Alex Example"]
+    # Blair interjected once and spoke last; Alex never interjected.
+    assert names(SpeakerSort.INTERJECTIONS, SortDirection.DESC) == [
+        "Blair Sample",
+        "Alex Example",
+    ]
+    assert names(SpeakerSort.LATEST, SortDirection.ASC) == ["Alex Example", "Blair Sample"]
+    # Equal speech counts fall back to surname order.
+    assert names(SpeakerSort.SPEECHES, SortDirection.DESC) == [
+        "Alex Example",
+        "Blair Sample",
+    ]
+
+
 def test_bill_debate_summary_shows_where_when_and_who(tmp_path: Path) -> None:
     """Summarize a bill's sittings, parties, leading speakers, stages and interjections."""
     database_path = tmp_path / "speeches.db"
@@ -316,6 +380,11 @@ def test_explore_http_routes_expose_whole_speeches(tmp_path: Path) -> None:
         missing_bill_summary = client.get("/api/explore/bills/missing/summary")
         oldest_bills = client.get("/api/explore/bills?sort=latest&direction=asc")
         bad_sort = client.get("/api/explore/bills?sort=title")
+        oldest_speeches = client.get("/api/explore/speeches?sort=date&direction=asc")
+        bad_speech_sort = client.get("/api/explore/speeches?sort=title")
+        busiest_members = client.get(
+            "/api/explore/speakers?sort=interjections&direction=desc",
+        )
         overview = client.get("/api/explore/overview")
         filters = client.get("/api/explore/filters")
         chunks = client.get("/api/explore/chunks")
@@ -337,6 +406,12 @@ def test_explore_http_routes_expose_whole_speeches(tmp_path: Path) -> None:
     assert missing_bill_summary.status_code == 404
     assert [item["bill_id"] for item in oldest_bills.json()["items"]] == ["bill-1", "bill-2"]
     assert bad_sort.status_code == 422
+    assert [item["date"] for item in oldest_speeches.json()["items"]] == [
+        "2025-02-01",
+        "2025-02-02",
+    ]
+    assert bad_speech_sort.status_code == 422
+    assert busiest_members.json()["items"][0]["talker_id"] == "talker-b"
     assert overview.json()["speech_count"] == 2
     assert filters.json()["electorates"] == ["Seat A", "Seat B"]
     assert chunks.status_code == 404

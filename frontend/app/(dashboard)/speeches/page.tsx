@@ -10,6 +10,7 @@ import {
   Pagination,
   pageNumber,
   searchValue,
+  SortFields,
   SpeechCard,
   type SearchParams,
 } from "@/components/ExplorerComponents";
@@ -19,6 +20,7 @@ import {
   parseSpeechPage,
   queryString,
 } from "@/lib/explore";
+import { SPEECH_SORT, chooseSortOrder } from "@/lib/sorting";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +38,11 @@ export default async function SpeechesPage({
   const category = searchValue(params, "category");
   const dateFrom = searchValue(params, "date_from");
   const dateTo = searchValue(params, "date_to");
+  const order = chooseSortOrder(
+    SPEECH_SORT,
+    searchValue(params, "sort"),
+    searchValue(params, "direction"),
+  );
   const page = pageNumber(searchValue(params, "page"));
   const pageSize = 20;
   const filters = {
@@ -46,6 +53,7 @@ export default async function SpeechesPage({
     category,
     date_from: dateFrom,
     date_to: dateTo,
+    ...order,
   };
   const apiQuery = queryString({ ...filters, page, page_size: pageSize });
   const [results, options] = await Promise.all([
@@ -123,6 +131,7 @@ export default async function SpeechesPage({
             type="date"
           />
         </FilterField>
+        <SortFields choices={SPEECH_SORT} idPrefix="speech" order={order} />
       </FilterForm>
 
       <p className="label-caps pb-3">

@@ -16,6 +16,7 @@ import {
   formatDate,
   pageNumber,
   searchValue,
+  SortFields,
   SpeechCard,
   type SearchParams,
 } from "@/components/ExplorerComponents";
@@ -26,6 +27,7 @@ import {
   parseSpeechPage,
   queryString,
 } from "@/lib/explore";
+import { MEMBER_SPEECH_SORT, chooseSortOrder } from "@/lib/sorting";
 
 export const dynamic = "force-dynamic";
 
@@ -42,6 +44,11 @@ export default async function MemberDetailPage({
   const category = searchValue(paramsValue, "category");
   const dateFrom = searchValue(paramsValue, "date_from");
   const dateTo = searchValue(paramsValue, "date_to");
+  const order = chooseSortOrder(
+    MEMBER_SPEECH_SORT,
+    searchValue(paramsValue, "sort"),
+    searchValue(paramsValue, "direction"),
+  );
   const page = pageNumber(searchValue(paramsValue, "page"));
   const pageSize = 20;
   const filters = {
@@ -49,6 +56,7 @@ export default async function MemberDetailPage({
     category,
     date_from: dateFrom,
     date_to: dateTo,
+    ...order,
   };
   const memberId = encodeURIComponent(id);
   const [member, speeches, options] = await Promise.all([
@@ -126,6 +134,11 @@ export default async function MemberDetailPage({
               type="date"
             />
           </FilterField>
+          <SortFields
+            choices={MEMBER_SPEECH_SORT}
+            idPrefix="member-speech"
+            order={order}
+          />
         </FilterForm>
         {speeches.items.length > 0 ? (
           <EntryList>
