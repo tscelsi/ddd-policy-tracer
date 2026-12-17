@@ -31,3 +31,21 @@ The newest source version with successfully persisted chunks. Earlier chunk vers
 
 **Backfill**:
 A deliberate discovery run over a wider historical date range than the routine correction lookback, used to recover missed proceedings records.
+
+## Asking questions
+
+**Exact-Match Scope**:
+The speeches, members, and bills a user explicitly asserts that evidence must come from. Identities of the same kind are alternatives; different kinds must all hold.
+_Avoid_: Exact-match context, filter (when user-asserted)
+
+**Seed**:
+A speech, passage, member, or bill that steers the search toward related evidence without restricting which evidence can be found.
+_Avoid_: Seed context, hint
+
+**Selected Passage**:
+Text a user highlights within a speech. It is always a seed, and it can also be cited, because it stays traceable to its speech part.
+_Avoid_: Quote, snippet
+
+**Context Badge**:
+One speech, member, bill, or selected passage a user has added to the chat, shown with its role as exact-match scope or seed.
+_Avoid_: Chip, tag, context item
