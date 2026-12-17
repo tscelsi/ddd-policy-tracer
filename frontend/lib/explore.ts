@@ -615,6 +615,157 @@ export function parseSpeakingTimeline(value: unknown): SpeakingTimeline {
   };
 }
 
+export type DivisionOutcome = "agreed" | "negatived" | "unknown";
+export type DivisionVote = "aye" | "no" | "pair";
+
+export interface DivisionSummary {
+  division_id: string;
+  date: string;
+  time: string | null;
+  house: string;
+  chamber: string;
+  debate_category: string;
+  title: string;
+  stage: string | null;
+  bill_ids: string[];
+  aye_count: number;
+  noe_count: number;
+  pair_count: number;
+  result: string;
+  outcome: DivisionOutcome;
+}
+
+export interface PartyVote {
+  party: string | null;
+  aye_count: number;
+  noe_count: number;
+  pair_count: number;
+}
+
+export interface DivisionVoter {
+  talker_id: string | null;
+  name: string;
+  party: string | null;
+  electorate: string | null;
+  vote: DivisionVote;
+  against_party: boolean;
+}
+
+export interface DivisionRecord {
+  division: DivisionSummary;
+  parties: PartyVote[];
+  voters: DivisionVoter[];
+  unmatched_count: number;
+}
+
+export interface MemberVote {
+  division: DivisionSummary;
+  vote: DivisionVote;
+  against_party: boolean;
+}
+
+export interface MemberVotingRecord extends Page<MemberVote> {
+  talker_id: string;
+  division_count: number;
+  aye_count: number;
+  noe_count: number;
+  pair_count: number;
+  against_party_count: number;
+}
+
+/** Validate a page of divisions returned by the browse API. */
+export function parseDivisionPage(value: unknown): Page<DivisionSummary> {
+  return parsePage(value, parseDivisionSummary);
+}
+
+/** Validate one division summary: what was voted on, when, and how it went. */
+export function parseDivisionSummary(value: unknown): DivisionSummary {
+  const item = asRecord(value, "division");
+  return {
+    division_id: asString(item.division_id, "division_id"),
+    date: asString(item.date, "date"),
+    time: asNullableString(item.time, "time"),
+    house: asString(item.house, "house"),
+    chamber: asString(item.chamber, "chamber"),
+    debate_category: asString(item.debate_category, "debate_category"),
+    title: asString(item.title, "title"),
+    stage: asNullableString(item.stage, "stage"),
+    bill_ids: asStringArray(item.bill_ids, "bill_ids"),
+    aye_count: asNumber(item.aye_count, "aye_count"),
+    noe_count: asNumber(item.noe_count, "noe_count"),
+    pair_count: asNumber(item.pair_count, "pair_count"),
+    result: asString(item.result, "result"),
+    outcome: asOneOf(item.outcome, ["agreed", "negatived", "unknown"], "outcome"),
+  };
+}
+
+/** Validate one division with each party's line and every recorded vote. */
+export function parseDivision(value: unknown): DivisionRecord {
+  const item = asRecord(value, "division");
+  return {
+    division: parseDivisionSummary(item.division),
+    parties: asArray(item.parties, "parties").map((entry) => {
+      const party = asRecord(entry, "party vote");
+      return {
+        party: asNullableString(party.party, "party"),
+        aye_count: asNumber(party.aye_count, "aye_count"),
+        noe_count: asNumber(party.noe_count, "noe_count"),
+        pair_count: asNumber(party.pair_count, "pair_count"),
+      };
+    }),
+    voters: asArray(item.voters, "voters").map((entry) => {
+      const voter = asRecord(entry, "voter");
+      return {
+        talker_id: asNullableString(voter.talker_id, "talker_id"),
+        name: asString(voter.name, "name"),
+        party: asNullableString(voter.party, "party"),
+        electorate: asNullableString(voter.electorate, "electorate"),
+        vote: asOneOf(voter.vote, ["aye", "no", "pair"], "vote"),
+        against_party: asBoolean(voter.against_party, "against_party"),
+      };
+    }),
+    unmatched_count: asNumber(item.unmatched_count, "unmatched_count"),
+  };
+}
+
+/** Validate how one member voted across divisions, with one page of their votes. */
+export function parseMemberVotingRecord(value: unknown): MemberVotingRecord {
+  const item = asRecord(value, "voting record");
+  const page = parsePage(value, (entry) => {
+    const vote = asRecord(entry, "member vote");
+    return {
+      division: parseDivisionSummary(vote.division),
+      vote: asOneOf(vote.vote, ["aye", "no", "pair"] as const, "vote"),
+      against_party: asBoolean(vote.against_party, "against_party"),
+    };
+  });
+  return {
+    ...page,
+    talker_id: asString(item.talker_id, "talker_id"),
+    division_count: asNumber(item.division_count, "division_count"),
+    aye_count: asNumber(item.aye_count, "aye_count"),
+    noe_count: asNumber(item.noe_count, "noe_count"),
+    pair_count: asNumber(item.pair_count, "pair_count"),
+    against_party_count: asNumber(item.against_party_count, "against_party_count"),
+  };
+}
+
+/** Read a field that must be one of a fixed set of strings. */
+function asOneOf<T extends string>(value: unknown, allowed: readonly T[], field: string): T {
+  if (typeof value !== "string" || !(allowed as readonly string[]).includes(value)) {
+    throw new Error(`The speech browser returned an invalid ${field}.`);
+  }
+  return value as T;
+}
+
+/** Read one required boolean field from a validated API object. */
+function asBoolean(value: unknown, field: string): boolean {
+  if (typeof value !== "boolean") {
+    throw new Error(`The speech browser returned an invalid ${field}.`);
+  }
+  return value;
+}
+
 export interface MemberDay {
   date: string;
   speech_count: number;

@@ -12,6 +12,7 @@ const sections = [
   { href: "/speeches", label: "Speeches", match: (path: string) => path.startsWith("/speeches") },
   { href: "/members", label: "Members", match: (path: string) => path.startsWith("/members") },
   { href: "/bills/summary", label: "Bills", match: (path: string) => path.startsWith("/bills") },
+  { href: "/divisions", label: "Divisions", match: (path: string) => path.startsWith("/divisions") },
   { href: "/ask", label: "Ask", match: (path: string) => path.startsWith("/ask") },
 ];
 

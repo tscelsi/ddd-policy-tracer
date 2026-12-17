@@ -20,10 +20,12 @@ import {
   SpeechCard,
   type SearchParams,
 } from "@/components/ExplorerComponents";
+import { MemberVotingRecordSection } from "@/components/MemberVotingRecord";
 import { SittingTimeline } from "@/components/SittingTimeline";
 import {
   fetchExplore,
   parseFilterOptions,
+  parseMemberVotingRecord,
   parseSpeaker,
   parseSpeakingTimeline,
   parseSpeechPage,
@@ -53,6 +55,8 @@ export default async function MemberDetailPage({
     searchValue(paramsValue, "direction"),
   );
   const page = pageNumber(searchValue(paramsValue, "page"));
+  const votesPage = pageNumber(searchValue(paramsValue, "votes_page"));
+  const againstPartyOnly = searchValue(paramsValue, "against_party") === "true";
   const pageSize = 20;
   const filters = {
     query,
@@ -62,9 +66,17 @@ export default async function MemberDetailPage({
     ...order,
   };
   const memberId = encodeURIComponent(id);
-  const [member, timeline, speeches, options] = await Promise.all([
+  const [member, timeline, votes, speeches, options] = await Promise.all([
     fetchExplore(`speakers/${memberId}`, parseSpeaker),
     fetchExplore(`speakers/${memberId}/timeline`, parseSpeakingTimeline),
+    fetchExplore(
+      `speakers/${memberId}/votes${queryString({
+        page: votesPage,
+        page_size: 10,
+        against_party: againstPartyOnly ? "true" : undefined,
+      })}`,
+      parseMemberVotingRecord,
+    ),
     fetchExplore(
       `speeches${queryString({
         ...filters,
@@ -117,6 +129,14 @@ export default async function MemberDetailPage({
             title="When they spoke"
           />
         </Section>
+      )}
+      {votes.division_count > 0 && (
+        <MemberVotingRecordSection
+          againstPartyOnly={againstPartyOnly}
+          memberHref={`/members/${memberId}`}
+          memberName={member.speaker_name}
+          record={votes}
+        />
       )}
       <Section className="border-b-0" id="speeches" title="Speeches">
         <FilterForm clearHref={`/members/${memberId}`}>

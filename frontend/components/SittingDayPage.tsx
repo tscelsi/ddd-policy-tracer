@@ -1,23 +1,40 @@
 import Link from "next/link";
 import {
   ColumnGrid,
+  EntryList,
   PageHeading,
   Section,
   StatCard,
 } from "@/components/ExplorerComponents";
+import { DivisionCard } from "@/components/Divisions";
 import { SittingDaySummaryView } from "@/components/SittingDaySummary";
 import { longDate } from "@/lib/billSummary";
-import type { SittingDaySummary } from "@/lib/explore";
+import {
+  fetchExplore,
+  parseDivisionPage,
+  queryString,
+  type SittingDaySummary,
+} from "@/lib/explore";
 import { sittingDateHeadline } from "@/lib/sittingDay";
 
-/** A sitting day's page: its date, headline counts, figures, and links to the days either side. */
-export function SittingDayPage({
+/** A sitting day's page: its date, headline counts, figures, divisions, and the days either side. */
+export async function SittingDayPage({
   summary,
   isLatest,
 }: {
   summary: SittingDaySummary;
   isLatest: boolean;
 }) {
+  const divisions = await fetchExplore(
+    `divisions${queryString({
+      date_from: summary.date,
+      date_to: summary.date,
+      sort: "date",
+      direction: "asc",
+      page_size: 100,
+    })}`,
+    parseDivisionPage,
+  );
   return (
     <>
       <PageHeading
@@ -56,9 +73,27 @@ export function SittingDayPage({
           />
         </ColumnGrid>
       </Section>
-      <Section aria-label="The day in figures" className="border-b-0" title="The day in figures">
+      <Section
+        aria-label="The day in figures"
+        className={divisions.total > 0 ? undefined : "border-b-0"}
+        title="The day in figures"
+      >
         <SittingDaySummaryView summary={summary} />
       </Section>
+      {divisions.total > 0 && (
+        <Section className="border-b-0" id="divisions" title="Divisions">
+          <p className="mb-3 max-w-3xl text-muted-foreground italic">
+            {divisions.total === 1
+              ? "The one question put to a recorded vote this day."
+              : `The ${divisions.total} questions put to a recorded vote this day, in the order they were taken.`}
+          </p>
+          <EntryList>
+            {divisions.items.map((division) => (
+              <DivisionCard division={division} key={division.division_id} />
+            ))}
+          </EntryList>
+        </Section>
+      )}
     </>
   );
 }

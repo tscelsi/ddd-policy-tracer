@@ -89,6 +89,14 @@ class PartType(enum.StrEnum):
     DIVISION = "division"
 
 
+class DivisionOutcome(enum.StrEnum):
+    """Whether the question put to a division was agreed to or negatived."""
+
+    AGREED = "agreed"
+    NEGATIVED = "negatived"
+    UNKNOWN = "unknown"
+
+
 class Part(BaseModel):
     """A part of a speech.
 
@@ -225,6 +233,29 @@ class DivisionPart(Part):
         """The unique identifier for the division to which this part belongs."""
         return self._get_id("speech")
 
+    @property
+    def division_id(self) -> str:
+        """The stable identifier of this division: its place in the day's proceedings."""
+        return self.speech_id
+
+    @property
+    def outcome(self) -> DivisionOutcome:
+        """Whether the question was agreed to or negatived.
+
+        The clerk's result line decides; when it says neither, the side with
+        more votes carries the question and a tie leaves it unknown.
+        """
+        result = self.result.casefold()
+        if "negative" in result:
+            return DivisionOutcome.NEGATIVED
+        if "agreed" in result or "affirmative" in result:
+            return DivisionOutcome.AGREED
+        if self.aye_count > self.noe_count:
+            return DivisionOutcome.AGREED
+        if self.noe_count > self.aye_count:
+            return DivisionOutcome.NEGATIVED
+        return DivisionOutcome.UNKNOWN
+
     speech_seq: int = Field(
         description="""The sequence number of this within the wider
         context of the subdebate speeches.""",
@@ -261,7 +292,11 @@ class DivisionPart(Part):
         description="List of pair names that could not be matched to a talker id.",
     )
     result: str = Field(
-        description="The result of the division, e.g., 'Ayes' or 'Noes'.",
+        description="The clerk's result line, e.g. 'Question agreed to.'",
+    )
+    time: str | None = Field(
+        default=None,
+        description="The time the chamber divided, as 'HH:MM', when Hansard records it.",
     )
 
 

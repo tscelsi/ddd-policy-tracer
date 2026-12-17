@@ -9,6 +9,13 @@ from typing import Annotated, TypeVar
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict
 
+from ddd_policy_tracer.completion.retrieval.sqlite_divisions import (
+    DivisionFilters,
+    DivisionPage,
+    DivisionRecord,
+    DivisionSort,
+    MemberVotingRecord,
+)
 from ddd_policy_tracer.completion.retrieval.sqlite_explorer import (
     BillDebateSummary,
     BillPage,
@@ -421,6 +428,100 @@ class CorpusOverviewResponse(BaseModel):
     party_counts: list[PartyCountResponse]
 
 
+class DivisionSummaryResponse(BaseModel):
+    """Expose one division in a list: what was voted on, when, and how it went."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    division_id: str
+    date: str
+    time: str | None
+    house: str
+    chamber: str
+    debate_category: str
+    title: str
+    stage: str | None
+    bill_ids: list[str]
+    aye_count: int
+    noe_count: int
+    pair_count: int
+    result: str
+    outcome: str
+
+
+class DivisionPageResponse(BaseModel):
+    """Expose a paginated set of divisions."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    items: list[DivisionSummaryResponse]
+    page: int
+    page_size: int
+    total: int
+
+
+class PartyVoteResponse(BaseModel):
+    """Expose how one party's members voted in a division."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    party: str | None
+    aye_count: int
+    noe_count: int
+    pair_count: int
+
+
+class DivisionVoterResponse(BaseModel):
+    """Expose one recorded vote and whether it went against the voter's party."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    talker_id: str | None
+    name: str
+    party: str | None
+    electorate: str | None
+    vote: str
+    against_party: bool
+
+
+class DivisionResponse(BaseModel):
+    """Expose one division with each party's line and every recorded vote."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    division: DivisionSummaryResponse
+    parties: list[PartyVoteResponse]
+    voters: list[DivisionVoterResponse]
+    unmatched_count: int
+
+
+class MemberVoteResponse(BaseModel):
+    """Expose one member's vote in one division."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    division: DivisionSummaryResponse
+    vote: str
+    against_party: bool
+
+
+class MemberVotingRecordResponse(BaseModel):
+    """Expose how a member voted across divisions, with one page of their votes."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    talker_id: str
+    division_count: int
+    aye_count: int
+    noe_count: int
+    pair_count: int
+    against_party_count: int
+    items: list[MemberVoteResponse]
+    page: int
+    page_size: int
+    total: int
+
+
 def get_speech_explorer(request: Request) -> SQLiteSpeechExplorer:
     """Resolve the SQLite speech browse adapter from the application's lifespan state."""
     explorer = getattr(request.state, "speech_explorer", None)
@@ -644,3 +745,65 @@ def read_sitting_day(sitting_date: date, explorer: Explorer) -> SittingDaySummar
     if summary is None:
         raise HTTPException(status_code=404, detail="Parliament did not sit on that date.")
     return summary
+
+
+@router.get("/explore/divisions", response_model=DivisionPageResponse)
+def read_divisions(
+    explorer: Explorer,
+    house: str | None = None,
+    outcome: str | None = None,
+    bill_id: str | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
+    query: Annotated[str | None, Query(max_length=200)] = None,
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 20,
+    sort: DivisionSort = DivisionSort.DATE,
+    direction: SortDirection = SortDirection.DESC,
+) -> DivisionPage:
+    """Return divisions matching the selected filters, newest first unless asked otherwise."""
+    filters = DivisionFilters(
+        house=house,
+        outcome=outcome,
+        bill_id=bill_id,
+        date_from=date_from.isoformat() if date_from else None,
+        date_to=date_to.isoformat() if date_to else None,
+        query=query,
+    )
+    return _browse(
+        lambda: explorer.list_divisions(
+            filters,
+            page=page,
+            page_size=page_size,
+            sort=sort,
+            direction=direction,
+        ),
+    )
+
+
+@router.get("/explore/divisions/{division_id}", response_model=DivisionResponse)
+def read_division(division_id: str, explorer: Explorer) -> DivisionRecord:
+    """Return one division with every recorded vote, or an explicit not-found response."""
+    division = _browse(lambda: explorer.get_division(division_id))
+    if division is None:
+        raise HTTPException(status_code=404, detail="Division not found.")
+    return division
+
+
+@router.get("/explore/speakers/{talker_id}/votes", response_model=MemberVotingRecordResponse)
+def read_member_votes(
+    talker_id: str,
+    explorer: Explorer,
+    against_party: bool = False,
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 20,
+) -> MemberVotingRecord:
+    """Return how a member voted in divisions; empty for a member with no recorded votes."""
+    return _browse(
+        lambda: explorer.get_member_votes(
+            talker_id,
+            page=page,
+            page_size=page_size,
+            against_party_only=against_party,
+        ),
+    )

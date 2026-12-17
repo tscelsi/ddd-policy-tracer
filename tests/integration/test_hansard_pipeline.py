@@ -347,7 +347,7 @@ def test_hansard_cli_returns_nonzero_when_a_stage_fails(
             lambda *, headless: driver,
         )
 
-        async def fail_parse(_document: SourceDocument) -> None:
+        async def fail_parse(_document: SourceDocument, **_kwargs: object) -> None:
             """Represent a parser failure after source acquisition."""
             raise ValueError("invalid test XML")
 

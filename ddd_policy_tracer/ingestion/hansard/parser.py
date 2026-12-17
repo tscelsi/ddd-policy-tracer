@@ -30,17 +30,25 @@ logger = logging.getLogger(__name__)
 PATTERN = re.compile(r".*?(?:\(\d{2}:\d{2}\))?:")
 WHITESPACE_PATTERN = re.compile(r"\s+")
 BRACKETS = re.compile(r"\s*\([^)]*\)")
+DIVISION_TIME_PATTERN = re.compile(r"\[(\d{1,2})[:.](\d{2})\]")
 
 
 async def resolve_talker_names(
     names: list[str],
     talker_repo: AbstractTalkerRepository,
+    fallback_talker_repo: AbstractTalkerRepository | None = None,
 ) -> tuple[list[str], list[str]]:
-    """Resolve division names into talker IDs and preserve unresolved original names."""
+    """Resolve division names into talker IDs and preserve unresolved original names.
+
+    A name that matches no single talker in ``talker_repo`` is tried against
+    ``fallback_talker_repo``, a wider catalog where matches are less certain.
+    """
     talker_ids: list[str] = []
     unknown_names: list[str] = []
     for name in names:
         talker_id = await find_talker_id_from_name(name, talker_repo)
+        if talker_id is None and fallback_talker_repo is not None:
+            talker_id = await find_talker_id_from_name(name, fallback_talker_repo)
         if talker_id is None:
             unknown_names.append(name)
         else:
@@ -210,6 +218,36 @@ def extract_debate_info(
     return None
 
 
+def extract_division_votes(side_tag: Tag | None) -> tuple[list[str], int]:
+    """Read the voter names and recorded vote count for one side of a division.
+
+    The recorded count wins over the number of names, since Hansard counts
+    votes and a name can be missing from the list.
+    """
+    if side_tag is None:
+        return [], 0
+    names = [
+        WHITESPACE_PATTERN.sub(" ", name.get_text(strip=True))
+        for name in side_tag.find_all("name")
+        if name.get_text(strip=True)
+    ]
+    count_tag = side_tag.find("num.votes")
+    try:
+        count = int(count_tag.get_text(strip=True)) if count_tag else len(names)
+    except ValueError:
+        count = len(names)
+    return names, count
+
+
+def extract_division_time(division_tag: Tag) -> str | None:
+    """Read the time the chamber divided from the preamble, e.g. '[09:11]'."""
+    header = division_tag.find("division.header")
+    if header is None:
+        return None
+    match = DIVISION_TIME_PATTERN.search(header.get_text(" ", strip=True))
+    return f"{int(match.group(1)):02d}:{match.group(2)}" if match else None
+
+
 def extract_bill_ids(debate_tag: Tag) -> list[str] | None:
     """Extact bill ids from tag."""
     a_tags = debate_tag.find_all("a", {"type": "Bill"})
@@ -235,6 +273,7 @@ class Parser:
             self.soup.find("session.header").find("date").text,
         )
         self.talker_repo = talker_repo
+        self.fallback_talker_repo: AbstractTalkerRepository | None = None
         self.speech_ids: set[str] = set()
         self.bill_ids: list[str] | None = None
         self.chamber: ChamberType = ChamberType.UNKNOWN
@@ -417,6 +456,8 @@ class Parser:
     async def parse_division(self, seq: int, division_tag: Tag) -> None:
         """Parse a division tag and add a DivisionPart to self.parts.
 
+        Voter names are matched to talker ids through the talker repository;
+        names that match no single talker are kept as they were recorded.
         NOTE: will be skipped when no talker_repo available.
         """
         if self.talker_repo is None:
@@ -425,15 +466,28 @@ class Parser:
             )
             return
         data = division_tag.find("division.data")
-        ayes = data.find("ayes")
-        noes = data.find("noes")
-        pairs = data.find("pairs")
-        aye_names = [str(x.text) for x in ayes.find_all("name")]
-        noe_names = [str(x.text) for x in noes.find_all("name")]
-        pair_names = [str(x.text) for x in pairs.find_all("name")]
-        aye_ids, unknown_ayes = await resolve_talker_names(aye_names, self.talker_repo)
-        noe_ids, unknown_noes = await resolve_talker_names(noe_names, self.talker_repo)
-        pair_ids, unknown_pairs = await resolve_talker_names(pair_names, self.talker_repo)
+        if data is None:
+            logger.warning(f"[{self.date.isoformat()}] Division without data, skipping.")
+            return
+        aye_names, aye_count = extract_division_votes(data.find("ayes"))
+        noe_names, noe_count = extract_division_votes(data.find("noes"))
+        pair_names, pair_count = extract_division_votes(data.find("pairs"))
+        aye_ids, unknown_ayes = await resolve_talker_names(
+            aye_names,
+            self.talker_repo,
+            self.fallback_talker_repo,
+        )
+        noe_ids, unknown_noes = await resolve_talker_names(
+            noe_names,
+            self.talker_repo,
+            self.fallback_talker_repo,
+        )
+        pair_ids, unknown_pairs = await resolve_talker_names(
+            pair_names,
+            self.talker_repo,
+            self.fallback_talker_repo,
+        )
+        result_tag = division_tag.find("division.result")
         self.parts.append(
             DivisionPart(
                 date=self.date,
@@ -450,17 +504,16 @@ class Parser:
                 subdebate_2_info=self.subdebate_2_info,
                 subdebate_2_seq=self.subdebate_2_seq,
                 ayes=aye_ids,
-                aye_count=int(ayes.find("num.votes").text),
+                aye_count=aye_count,
                 noes=noe_ids,
-                noe_count=int(noes.find("num.votes").text),
+                noe_count=noe_count,
                 pairs=pair_ids,
-                pair_count=int(pairs.find("num.votes").text),
+                pair_count=pair_count,
                 unknown_ayes=unknown_ayes,
                 unknown_noes=unknown_noes,
                 unknown_pairs=unknown_pairs,
-                result=division_tag.find("division.result").get_text(
-                    strip=True,
-                ),
+                result=result_tag.get_text(" ", strip=True) if result_tag else "",
+                time=extract_division_time(division_tag),
                 speech_seq=seq,
             ),
         )

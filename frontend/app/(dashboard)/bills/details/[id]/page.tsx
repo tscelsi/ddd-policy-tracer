@@ -1,5 +1,6 @@
 import { RegisterPageContext } from "@/components/ask/RegisterPageContext";
 import { BillDebateSummaryView } from "@/components/BillDebateSummary";
+import { DivisionCard } from "@/components/Divisions";
 import {
   Breadcrumb,
   ColumnGrid,
@@ -23,6 +24,7 @@ import {
   fetchExplore,
   parseBill,
   parseBillDebateSummary,
+  parseDivisionPage,
   parseSpeechPage,
   queryString,
 } from "@/lib/explore";
@@ -56,9 +58,13 @@ export default async function BillDetailPage({
     ...order,
   };
   const billId = encodeURIComponent(id);
-  const [bill, summary, speeches] = await Promise.all([
+  const [bill, summary, divisions, speeches] = await Promise.all([
     fetchExplore(`bills/${billId}`, parseBill),
     fetchExplore(`bills/${billId}/summary`, parseBillDebateSummary),
+    fetchExplore(
+      `divisions${queryString({ bill_id: id, sort: "date", direction: "asc", page_size: 100 })}`,
+      parseDivisionPage,
+    ),
     fetchExplore(
       `speeches${queryString({
         ...filters,
@@ -109,6 +115,18 @@ export default async function BillDetailPage({
       <Section aria-label="The debate in figures" title="The debate in figures">
         <BillDebateSummaryView summary={summary} />
       </Section>
+      {divisions.total > 0 && (
+        <Section id="divisions" title="Divisions">
+          <p className="mb-3 max-w-3xl text-muted-foreground italic">
+            Every recorded vote taken in this bill&apos;s debates, earliest first.
+          </p>
+          <EntryList>
+            {divisions.items.map((division) => (
+              <DivisionCard division={division} key={division.division_id} />
+            ))}
+          </EntryList>
+        </Section>
+      )}
       <Section className="border-b-0" title="Speeches">
         <FilterForm clearHref={`/bills/details/${billId}`}>
           <FilterField id="bill-speech-query" label="Text search">
