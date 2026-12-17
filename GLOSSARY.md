@@ -21,6 +21,12 @@ A contribution by one primary speaker within a proceedings record. It may contai
 An item of business in a proceedings record, named by its debate titles, that groups the speeches of many members. One member's contribution to it is a speech, not a debate.
 _Avoid_: Debate (meaning a single speech)
 
+**Bill Debate Summary**:
+Where, when, and by whom a bill was debated: its sitting days per chamber, its debate stages (such as the second reading), each party's share of the words, its leading speakers, and which parties interjected on which.
+
+**Words Spoken**:
+The words a member said in their own speeches on a bill, counting continuations but not interjections. Leading speakers are ranked by it, because a speech count treats a one-minute remark like a twenty-minute speech.
+
 **Speech Part**:
 An ordered segment within a speech, such as an initial contribution, continuation, or interjection.
 

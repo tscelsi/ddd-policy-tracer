@@ -331,3 +331,125 @@ function exploreErrorMessage(value: unknown, status: number): string {
   }
   return `The speech browser request failed (HTTP ${status}).`;
 }
+
+export interface BillSitting {
+  date: string;
+  house: string;
+  chamber: string;
+  speech_count: number;
+  speaker_count: number;
+}
+
+export interface BillPartyShare {
+  party: string | null;
+  speech_count: number;
+  speaker_count: number;
+  word_count: number;
+}
+
+export interface BillSpeaker {
+  talker_id: string;
+  speaker_name: string;
+  party: string | null;
+  speech_count: number;
+  word_count: number;
+  interjections_made: number;
+  interjections_received: number;
+  first_date: string;
+  latest_date: string;
+}
+
+export interface BillStage {
+  title: string;
+  speech_count: number;
+  first_date: string;
+  latest_date: string;
+}
+
+export interface InterjectionFlow {
+  from_party: string;
+  to_party: string;
+  count: number;
+}
+
+export interface BillDebateSummary {
+  bill_id: string;
+  word_count: number;
+  interjection_count: number;
+  sittings: BillSitting[];
+  parties: BillPartyShare[];
+  speakers: BillSpeaker[];
+  stages: BillStage[];
+  interjections: InterjectionFlow[];
+}
+
+/** Validate where, when, and by whom a bill was debated. */
+export function parseBillDebateSummary(value: unknown): BillDebateSummary {
+  const item = asRecord(value, "bill summary");
+  return {
+    bill_id: asString(item.bill_id, "bill_id"),
+    word_count: asNumber(item.word_count, "word_count"),
+    interjection_count: asNumber(item.interjection_count, "interjection_count"),
+    sittings: asArray(item.sittings, "sittings").map((entry) => {
+      const sitting = asRecord(entry, "sitting");
+      return {
+        date: asString(sitting.date, "date"),
+        house: asString(sitting.house, "house"),
+        chamber: asString(sitting.chamber, "chamber"),
+        speech_count: asNumber(sitting.speech_count, "speech_count"),
+        speaker_count: asNumber(sitting.speaker_count, "speaker_count"),
+      };
+    }),
+    parties: asArray(item.parties, "parties").map((entry) => {
+      const party = asRecord(entry, "party share");
+      return {
+        party: asNullableString(party.party, "party"),
+        speech_count: asNumber(party.speech_count, "speech_count"),
+        speaker_count: asNumber(party.speaker_count, "speaker_count"),
+        word_count: asNumber(party.word_count, "word_count"),
+      };
+    }),
+    speakers: asArray(item.speakers, "speakers").map((entry) => {
+      const speaker = asRecord(entry, "bill speaker");
+      return {
+        talker_id: asString(speaker.talker_id, "talker_id"),
+        speaker_name: asString(speaker.speaker_name, "speaker_name"),
+        party: asNullableString(speaker.party, "party"),
+        speech_count: asNumber(speaker.speech_count, "speech_count"),
+        word_count: asNumber(speaker.word_count, "word_count"),
+        interjections_made: asNumber(speaker.interjections_made, "interjections_made"),
+        interjections_received: asNumber(
+          speaker.interjections_received,
+          "interjections_received",
+        ),
+        first_date: asString(speaker.first_date, "first_date"),
+        latest_date: asString(speaker.latest_date, "latest_date"),
+      };
+    }),
+    stages: asArray(item.stages, "stages").map((entry) => {
+      const stage = asRecord(entry, "debate stage");
+      return {
+        title: asString(stage.title, "title"),
+        speech_count: asNumber(stage.speech_count, "speech_count"),
+        first_date: asString(stage.first_date, "first_date"),
+        latest_date: asString(stage.latest_date, "latest_date"),
+      };
+    }),
+    interjections: asArray(item.interjections, "interjections").map((entry) => {
+      const flow = asRecord(entry, "interjection flow");
+      return {
+        from_party: asString(flow.from_party, "from_party"),
+        to_party: asString(flow.to_party, "to_party"),
+        count: asNumber(flow.count, "count"),
+      };
+    }),
+  };
+}
+
+/** Require a JSON array before reading its entries. */
+function asArray(value: unknown, field: string): unknown[] {
+  if (!Array.isArray(value)) {
+    throw new Error(`The speech browser returned invalid ${field}.`);
+  }
+  return value;
+}
