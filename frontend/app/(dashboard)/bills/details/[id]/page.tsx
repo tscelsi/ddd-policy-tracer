@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { RegisterPageContext } from "@/components/ask/RegisterPageContext";
 import {
   PageHeading,
   Pagination,
@@ -52,6 +53,11 @@ export default async function BillDetailPage({
 
   return (
     <>
+      <RegisterPageContext
+        kind="bill"
+        id={bill.bill_id}
+        label={bill.associated_debate_title ?? bill.bill_id}
+      />
       <p className="metadata-row" style={{ padding: "12px 0" }}>
         <Link href="/bills/summary">Bills</Link>
         <span aria-hidden="true"> / </span>

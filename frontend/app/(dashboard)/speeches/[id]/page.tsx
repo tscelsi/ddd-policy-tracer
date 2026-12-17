@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { RegisterPageContext } from "@/components/ask/RegisterPageContext";
+import { SelectableTranscript } from "@/components/ask/SelectableTranscript";
 import {
   PageHeading,
   formatChamber,
@@ -32,6 +34,11 @@ export default async function SpeechDetailPage({
 
   return (
     <>
+      <RegisterPageContext
+        kind="speech"
+        id={speech.speech_id}
+        label={[title, speech.speaker_name, speech.date].filter(Boolean).join(" · ")}
+      />
       <p className="metadata-row" style={{ padding: "12px 0" }}>
         <Link href="/speeches">Speeches</Link>
         <span aria-hidden="true"> / </span>
@@ -47,15 +54,17 @@ export default async function SpeechDetailPage({
           speakerDetails ? ` (${speakerDetails})` : ""
         } · ${formatDate(speech.date)} · ${pluralize(interjections, "interjection")}`}
       />
-      <section aria-label="Speech transcript" className="transcript">
-        {speech.parts.map((part) => (
-          <TranscriptPart
-            key={part.part_id}
-            mainTalkerId={speech.talker_id}
-            part={part}
-          />
-        ))}
-      </section>
+      <SelectableTranscript>
+        <section aria-label="Speech transcript" className="transcript">
+          {speech.parts.map((part) => (
+            <TranscriptPart
+              key={part.part_id}
+              mainTalkerId={speech.talker_id}
+              part={part}
+            />
+          ))}
+        </section>
+      </SelectableTranscript>
       <section aria-label="Speech details" className="detail-panel">
         <p className="eyebrow">DETAILS</p>
         <dl className="metadata-grid">
@@ -117,6 +126,7 @@ function TranscriptPart({
 
   return (
     <article
+      data-part-id={part.part_id}
       className={`transcript-part${
         isInterjection ? " transcript-part-interjection" : ""
       }`}
@@ -132,7 +142,9 @@ function TranscriptPart({
         {detail && <span className="metadata-label">{detail}</span>}
         {label && <span className="metadata-label">{label}</span>}
       </p>
-      {part.content && <p className="transcript-text">{part.content}</p>}
+      {part.content && <p className="transcript-text" data-part-text>
+          {part.content}
+        </p>}
     </article>
   );
 }

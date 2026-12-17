@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { ConversationProvider } from "@/components/ask/ConversationProvider";
 
 export const metadata: Metadata = {
   title: "Hansard Insights",
@@ -13,7 +14,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <ConversationProvider>{children}</ConversationProvider>
+      </body>
     </html>
   );
 }

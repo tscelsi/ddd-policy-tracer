@@ -696,7 +696,7 @@ class SQLitePageContextCatalog:
             speech = self._explorer.get_speech(page_id)
             if speech is None:
                 return None
-            title = speech.debate_titles[-1] if speech.debate_titles else speech.debate_category
+            title = speech.debate_titles[0] if speech.debate_titles else speech.debate_category
             label = " · ".join(
                 value for value in (title, speech.speaker_name, speech.date) if value
             )

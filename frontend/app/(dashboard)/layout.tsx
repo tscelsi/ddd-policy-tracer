@@ -1,5 +1,6 @@
 import Link from "next/link";
 import "./dashboard.css";
+import { AskSidebar } from "@/components/ask/AskSidebar";
 
 /** Frame browse routes with the shared Hansard navigation and footer. */
 export default function DashboardLayout({
@@ -23,6 +24,7 @@ export default function DashboardLayout({
         </div>
       </header>
       <main className="dashboard-main">{children}</main>
+      <AskSidebar />
       <footer className="dashboard-footer">
         Local views of the Hansard speeches saved in SQLite
       </footer>
