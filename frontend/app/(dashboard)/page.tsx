@@ -11,6 +11,12 @@ export const dynamic = "force-dynamic";
 
 const desks = [
   {
+    href: "/sittings",
+    kicker: "Proceedings",
+    title: "Latest sitting",
+    dek: "See the most recent sitting day in figures: its business, voices and interruptions.",
+  },
+  {
     href: "/speeches",
     kicker: "Debate",
     title: "Speeches",

@@ -8,6 +8,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 
 const sections = [
   { href: "/", label: "Front page", match: (path: string) => path === "/" },
+  { href: "/sittings", label: "Latest sitting", match: (path: string) => path.startsWith("/sittings") },
   { href: "/speeches", label: "Speeches", match: (path: string) => path.startsWith("/speeches") },
   { href: "/members", label: "Members", match: (path: string) => path.startsWith("/members") },
   { href: "/bills/summary", label: "Bills", match: (path: string) => path.startsWith("/bills") },

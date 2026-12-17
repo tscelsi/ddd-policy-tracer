@@ -351,6 +351,88 @@ def test_bill_debate_summary_shows_where_when_and_who(tmp_path: Path) -> None:
     assert explorer.get_bill_debate_summary("missing") is None
 
 
+def test_sitting_day_summary_shows_the_business_of_one_date(tmp_path: Path) -> None:
+    """Summarize one date's chambers, debates, parties, speakers and interruptions."""
+    database_path = tmp_path / "speeches.db"
+    _create_database(database_path)
+    explorer = SQLiteSpeechExplorer(database_path)
+
+    summary = explorer.get_sitting_day_summary("2025-02-01")
+
+    assert explorer.latest_sitting_date() == "2025-02-02"
+    assert summary is not None
+    assert (summary.previous_date, summary.next_date) == (None, "2025-02-02")
+    assert (summary.speech_count, summary.speaker_count) == (1, 1)
+    # Alex's opening and continuation count; interjections do not.
+    assert summary.word_count == 4 + 7
+    assert summary.interjection_count == 2
+    assert summary.bill_ids == ["bill-1"]
+    assert [
+        (c.house, c.chamber, c.debate_count, c.speech_count, c.word_count) for c in summary.chambers
+    ] == [("hor", "main", 1, 1, 11)]
+    debate = summary.debates[0]
+    assert (debate.title, debate.debate_category, debate.bill_ids) == (
+        "Housing Bill 2025",
+        "BILLS",
+        ["bill-1"],
+    )
+    assert [(p.party, p.word_count) for p in debate.parties] == [("Red", 11)]
+    assert [(p.party, p.word_count) for p in summary.parties] == [("Red", 11)]
+    assert summary.speakers[0].speaker_name == "Alex Example"
+    assert [(f.from_party, f.to_party, f.count) for f in summary.interjections] == [
+        ("Blue", "Red", 1),
+    ]
+    lively = summary.liveliest_speeches[0]
+    assert (lively.speech_id, lively.title, lively.interjection_count) == (
+        _PARTS[0].speech_id,
+        "Housing Bill 2025: Second Reading",
+        2,
+    )
+    assert explorer.get_sitting_day_summary("2025-03-01") is None
+
+
+def test_sitting_day_debates_with_many_topics_are_named_by_category(tmp_path: Path) -> None:
+    """Name question time by its category, keep its topics, and keep the running order."""
+    database_path = tmp_path / "questions.db"
+    questions = [
+        _part(
+            sitting_day=_DAY_ONE,
+            speech_seq=0,
+            part_seq=0,
+            talker_id=talker,
+            content="A question.",
+            title=title,
+        ).model_copy(
+            update={
+                "debate_category": "QUESTIONS WITHOUT NOTICE",
+                "subdebate_1_seq": topic_seq,
+                "subdebate_2_title": None,
+            },
+        )
+        for topic_seq, (talker, title) in enumerate(
+            [("talker-b", "Housing"), ("talker-a", "Energy")],
+        )
+    ]
+
+    async def save() -> None:
+        await SQLiteTalkerRepository(database_path).save_talkers(_TALKERS)
+        await SQLitePartRepository(database_path).save_speech_parts(questions)
+
+    asyncio.run(save())
+
+    summary = SQLiteSpeechExplorer(database_path).get_sitting_day_summary("2025-02-01")
+
+    assert summary is not None
+    assert [(d.title, d.topics, d.speech_count) for d in summary.debates] == [
+        ("QUESTIONS WITHOUT NOTICE", ["Housing", "Energy"], 2),
+    ]
+    assert [(p.party, p.word_count) for p in summary.debates[0].parties] == [
+        ("Blue", 2),
+        ("Red", 2),
+    ]
+    assert summary.liveliest_speeches == []
+
+
 def test_explorer_reports_a_database_without_saved_parts(tmp_path: Path) -> None:
     """Tell the operator to save parts rather than failing with a SQL error."""
     database_path = tmp_path / "empty.db"
@@ -388,6 +470,10 @@ def test_explore_http_routes_expose_whole_speeches(tmp_path: Path) -> None:
         overview = client.get("/api/explore/overview")
         filters = client.get("/api/explore/filters")
         chunks = client.get("/api/explore/chunks")
+        latest_sitting = client.get("/api/explore/sittings/latest")
+        first_sitting = client.get("/api/explore/sittings/2025-02-01")
+        missing_sitting = client.get("/api/explore/sittings/2025-03-01")
+        bad_sitting = client.get("/api/explore/sittings/yesterday")
 
     assert speech.status_code == 200
     assert [part["speech_part_type"] for part in speech.json()["parts"]] == [
@@ -415,3 +501,9 @@ def test_explore_http_routes_expose_whole_speeches(tmp_path: Path) -> None:
     assert overview.json()["speech_count"] == 2
     assert filters.json()["electorates"] == ["Seat A", "Seat B"]
     assert chunks.status_code == 404
+    assert latest_sitting.json()["date"] == "2025-02-02"
+    assert latest_sitting.json()["previous_date"] == "2025-02-01"
+    assert latest_sitting.json()["debates"][0]["title"] == "Tax Bill 2025"
+    assert first_sitting.json()["liveliest_speeches"][0]["interjection_count"] == 2
+    assert missing_sitting.status_code == 404
+    assert bad_sitting.status_code == 422

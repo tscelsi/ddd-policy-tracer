@@ -400,32 +400,8 @@ export function parseBillDebateSummary(value: unknown): BillDebateSummary {
         speaker_count: asNumber(sitting.speaker_count, "speaker_count"),
       };
     }),
-    parties: asArray(item.parties, "parties").map((entry) => {
-      const party = asRecord(entry, "party share");
-      return {
-        party: asNullableString(party.party, "party"),
-        speech_count: asNumber(party.speech_count, "speech_count"),
-        speaker_count: asNumber(party.speaker_count, "speaker_count"),
-        word_count: asNumber(party.word_count, "word_count"),
-      };
-    }),
-    speakers: asArray(item.speakers, "speakers").map((entry) => {
-      const speaker = asRecord(entry, "bill speaker");
-      return {
-        talker_id: asString(speaker.talker_id, "talker_id"),
-        speaker_name: asString(speaker.speaker_name, "speaker_name"),
-        party: asNullableString(speaker.party, "party"),
-        speech_count: asNumber(speaker.speech_count, "speech_count"),
-        word_count: asNumber(speaker.word_count, "word_count"),
-        interjections_made: asNumber(speaker.interjections_made, "interjections_made"),
-        interjections_received: asNumber(
-          speaker.interjections_received,
-          "interjections_received",
-        ),
-        first_date: asString(speaker.first_date, "first_date"),
-        latest_date: asString(speaker.latest_date, "latest_date"),
-      };
-    }),
+    parties: asArray(item.parties, "parties").map(parsePartyShare),
+    speakers: asArray(item.speakers, "speakers").map(parseSpeakerShare),
     stages: asArray(item.stages, "stages").map((entry) => {
       const stage = asRecord(entry, "debate stage");
       return {
@@ -435,12 +411,168 @@ export function parseBillDebateSummary(value: unknown): BillDebateSummary {
         latest_date: asString(stage.latest_date, "latest_date"),
       };
     }),
-    interjections: asArray(item.interjections, "interjections").map((entry) => {
-      const flow = asRecord(entry, "interjection flow");
+    interjections: asArray(item.interjections, "interjections").map(parseInterjectionFlow),
+  };
+}
+
+/** Validate one party's share of a set of speeches. */
+function parsePartyShare(value: unknown): BillPartyShare {
+  const party = asRecord(value, "party share");
+  return {
+    party: asNullableString(party.party, "party"),
+    speech_count: asNumber(party.speech_count, "speech_count"),
+    speaker_count: asNumber(party.speaker_count, "speaker_count"),
+    word_count: asNumber(party.word_count, "word_count"),
+  };
+}
+
+/** Validate one member's words and interruptions in a set of speeches. */
+function parseSpeakerShare(value: unknown): BillSpeaker {
+  const speaker = asRecord(value, "speaker share");
+  return {
+    talker_id: asString(speaker.talker_id, "talker_id"),
+    speaker_name: asString(speaker.speaker_name, "speaker_name"),
+    party: asNullableString(speaker.party, "party"),
+    speech_count: asNumber(speaker.speech_count, "speech_count"),
+    word_count: asNumber(speaker.word_count, "word_count"),
+    interjections_made: asNumber(speaker.interjections_made, "interjections_made"),
+    interjections_received: asNumber(speaker.interjections_received, "interjections_received"),
+    first_date: asString(speaker.first_date, "first_date"),
+    latest_date: asString(speaker.latest_date, "latest_date"),
+  };
+}
+
+/** Validate a count of interjections from one party on another's speeches. */
+function parseInterjectionFlow(value: unknown): InterjectionFlow {
+  const flow = asRecord(value, "interjection flow");
+  return {
+    from_party: asString(flow.from_party, "from_party"),
+    to_party: asString(flow.to_party, "to_party"),
+    count: asNumber(flow.count, "count"),
+  };
+}
+
+export interface PartyWords {
+  party: string | null;
+  word_count: number;
+}
+
+export interface SittingSpeech {
+  speech_id: string;
+  house: string;
+  chamber: string;
+  debate_category: string;
+  title: string;
+  talker_id: string;
+  speaker_name: string;
+  party: string | null;
+  word_count: number;
+  interjection_count: number;
+}
+
+export interface SittingDebate {
+  house: string;
+  chamber: string;
+  debate_category: string;
+  title: string;
+  topics: string[];
+  bill_ids: string[];
+  speech_count: number;
+  speaker_count: number;
+  word_count: number;
+  interjection_count: number;
+  parties: PartyWords[];
+}
+
+export interface SittingChamber {
+  house: string;
+  chamber: string;
+  debate_count: number;
+  speech_count: number;
+  speaker_count: number;
+  word_count: number;
+  interjection_count: number;
+}
+
+export interface SittingDaySummary {
+  date: string;
+  previous_date: string | null;
+  next_date: string | null;
+  speech_count: number;
+  speaker_count: number;
+  word_count: number;
+  interjection_count: number;
+  bill_ids: string[];
+  chambers: SittingChamber[];
+  debates: SittingDebate[];
+  parties: BillPartyShare[];
+  speakers: BillSpeaker[];
+  interjections: InterjectionFlow[];
+  liveliest_speeches: SittingSpeech[];
+}
+
+/** Validate what Parliament did on one sitting date. */
+export function parseSittingDaySummary(value: unknown): SittingDaySummary {
+  const item = asRecord(value, "sitting day summary");
+  return {
+    date: asString(item.date, "date"),
+    previous_date: asNullableString(item.previous_date, "previous_date"),
+    next_date: asNullableString(item.next_date, "next_date"),
+    speech_count: asNumber(item.speech_count, "speech_count"),
+    speaker_count: asNumber(item.speaker_count, "speaker_count"),
+    word_count: asNumber(item.word_count, "word_count"),
+    interjection_count: asNumber(item.interjection_count, "interjection_count"),
+    bill_ids: asStringArray(item.bill_ids, "bill_ids"),
+    chambers: asArray(item.chambers, "chambers").map((entry) => {
+      const chamber = asRecord(entry, "chamber");
       return {
-        from_party: asString(flow.from_party, "from_party"),
-        to_party: asString(flow.to_party, "to_party"),
-        count: asNumber(flow.count, "count"),
+        house: asString(chamber.house, "house"),
+        chamber: asString(chamber.chamber, "chamber"),
+        debate_count: asNumber(chamber.debate_count, "debate_count"),
+        speech_count: asNumber(chamber.speech_count, "speech_count"),
+        speaker_count: asNumber(chamber.speaker_count, "speaker_count"),
+        word_count: asNumber(chamber.word_count, "word_count"),
+        interjection_count: asNumber(chamber.interjection_count, "interjection_count"),
+      };
+    }),
+    debates: asArray(item.debates, "debates").map((entry) => {
+      const debate = asRecord(entry, "debate");
+      return {
+        house: asString(debate.house, "house"),
+        chamber: asString(debate.chamber, "chamber"),
+        debate_category: asString(debate.debate_category, "debate_category"),
+        title: asString(debate.title, "title"),
+        topics: asStringArray(debate.topics, "topics"),
+        bill_ids: asStringArray(debate.bill_ids, "bill_ids"),
+        speech_count: asNumber(debate.speech_count, "speech_count"),
+        speaker_count: asNumber(debate.speaker_count, "speaker_count"),
+        word_count: asNumber(debate.word_count, "word_count"),
+        interjection_count: asNumber(debate.interjection_count, "interjection_count"),
+        parties: asArray(debate.parties, "debate parties").map((partyEntry) => {
+          const party = asRecord(partyEntry, "debate party");
+          return {
+            party: asNullableString(party.party, "party"),
+            word_count: asNumber(party.word_count, "word_count"),
+          };
+        }),
+      };
+    }),
+    parties: asArray(item.parties, "parties").map(parsePartyShare),
+    speakers: asArray(item.speakers, "speakers").map(parseSpeakerShare),
+    interjections: asArray(item.interjections, "interjections").map(parseInterjectionFlow),
+    liveliest_speeches: asArray(item.liveliest_speeches, "liveliest_speeches").map((entry) => {
+      const speech = asRecord(entry, "speech");
+      return {
+        speech_id: asString(speech.speech_id, "speech_id"),
+        house: asString(speech.house, "house"),
+        chamber: asString(speech.chamber, "chamber"),
+        debate_category: asString(speech.debate_category, "debate_category"),
+        title: asString(speech.title, "title"),
+        talker_id: asString(speech.talker_id, "talker_id"),
+        speaker_name: asString(speech.speaker_name, "speaker_name"),
+        party: asNullableString(speech.party, "party"),
+        word_count: asNumber(speech.word_count, "word_count"),
+        interjection_count: asNumber(speech.interjection_count, "interjection_count"),
       };
     }),
   };
