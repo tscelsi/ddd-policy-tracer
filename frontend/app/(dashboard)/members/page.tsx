@@ -19,9 +19,11 @@ import {
   SortFields,
   type SearchParams,
 } from "@/components/ExplorerComponents";
+import { MemberActivityView } from "@/components/MemberActivity";
 import {
   fetchExplore,
   parseFilterOptions,
+  parseMemberActivity,
   parseSpeakerPage,
   queryString,
 } from "@/lib/explore";
@@ -58,12 +60,19 @@ export default async function MembersPage({
     date_to: dateTo,
     ...order,
   };
-  const [results, options] = await Promise.all([
+  const memberFilters = { query, party, electorate, house, date_from: dateFrom, date_to: dateTo };
+  const [results, options, activity] = await Promise.all([
     fetchExplore(
       `speakers${queryString({ ...filters, page, page_size: pageSize })}`,
       parseSpeakerPage,
     ),
     fetchExplore("filters", parseFilterOptions),
+    // Activity figures lead the first page only, and never stop the list from showing.
+    page === 1
+      ? fetchExplore(`activity${queryString(memberFilters)}`, parseMemberActivity).catch(
+          () => null,
+        )
+      : Promise.resolve(null),
   ]);
 
   return (
@@ -130,6 +139,18 @@ export default async function MembersPage({
         <SortFields choices={MEMBER_SORT} idPrefix="member" order={order} />
       </FilterForm>
 
+      {activity && (
+        <MemberActivityView
+          activity={activity}
+          filters={{ query, party, electorate, house, sort: order.sort, direction: order.direction }}
+        />
+      )}
+      {activity && results.items.length > 0 && (
+        <h2 className="mt-6 flex items-center gap-3 font-display text-2xl font-semibold tracking-[-0.01em]">
+          All members
+          <span aria-hidden="true" className="h-px flex-1 bg-rule" />
+        </h2>
+      )}
       {results.items.length > 0 ? (
         <EntryList>
           {results.items.map((member) => (
