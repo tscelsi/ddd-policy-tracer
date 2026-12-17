@@ -585,3 +585,49 @@ function asArray(value: unknown, field: string): unknown[] {
   }
   return value;
 }
+
+export interface SpeakingDay {
+  date: string;
+  house: string;
+  chamber: string;
+  speech_count: number;
+}
+
+export interface SpeakingTopic {
+  title: string;
+  speech_count: number;
+  first_date: string;
+  latest_date: string;
+}
+
+export interface SpeakingTimeline {
+  talker_id: string;
+  sittings: SpeakingDay[];
+  topics: SpeakingTopic[];
+}
+
+/** Validate when a member gave their speeches and the topics they spoke on most. */
+export function parseSpeakingTimeline(value: unknown): SpeakingTimeline {
+  const item = asRecord(value, "speaking timeline");
+  return {
+    talker_id: asString(item.talker_id, "talker_id"),
+    sittings: asArray(item.sittings, "sittings").map((entry) => {
+      const sitting = asRecord(entry, "sitting");
+      return {
+        date: asString(sitting.date, "date"),
+        house: asString(sitting.house, "house"),
+        chamber: asString(sitting.chamber, "chamber"),
+        speech_count: asNumber(sitting.speech_count, "speech_count"),
+      };
+    }),
+    topics: asArray(item.topics, "topics").map((entry) => {
+      const topic = asRecord(entry, "topic");
+      return {
+        title: asString(topic.title, "title"),
+        speech_count: asNumber(topic.speech_count, "speech_count"),
+        first_date: asString(topic.first_date, "first_date"),
+        latest_date: asString(topic.latest_date, "latest_date"),
+      };
+    }),
+  };
+}
