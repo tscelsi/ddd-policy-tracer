@@ -34,18 +34,21 @@ A deliberate discovery run over a wider historical date range than the routine c
 
 ## Asking questions
 
+**Page Context**:
+The speech, member, or bill page a question is asked from, sent along with the question, plus any Selected Passage. The question's wording decides its Page Context Role.
+_Avoid_: Badge, context item, attachment
+
+**Page Context Role**:
+How a question uses its Page Context: as Exact-Match Scope, as a Seed, or unused when the question is about something else. It is inferred from wording and the user can swap it after the answer.
+
 **Exact-Match Scope**:
-The speeches, members, and bills a user explicitly asserts that evidence must come from. Identities of the same kind are alternatives; different kinds must all hold.
-_Avoid_: Exact-match context, filter (when user-asserted)
+The speeches, members, bills, and dates that evidence must come from. Identities of the same kind are alternatives; different kinds must all hold.
+_Avoid_: Exact-match context, hard filter
 
 **Seed**:
-A speech, passage, member, or bill that steers the search toward related evidence without restricting which evidence can be found.
+A speech, passage, member, or bill that steers the search toward related evidence elsewhere without restricting which evidence can be found.
 _Avoid_: Seed context, hint
 
 **Selected Passage**:
-Text a user highlights within a speech. It is always a seed, and it can also be cited, because it stays traceable to its speech part.
+Text a user highlights within one speech part and adds to a question. It is either the subject of the question, quoted and citable, or a Seed.
 _Avoid_: Quote, snippet
-
-**Context Badge**:
-One speech, member, bill, or selected passage a user has added to the chat, shown with its role as exact-match scope or seed.
-_Avoid_: Chip, tag, context item
