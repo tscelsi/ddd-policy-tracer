@@ -196,7 +196,8 @@ async def test_sqlite_division_repository_adds_the_question_to_an_older_table(
             "question.",
         ),
         (
-            "<p>The question now is that the bill be now read a third time.</p><p>Question put.</p>",
+            "<p>The question now is that the bill be now read a third time.</p>"
+            "<p>Question put.</p>",
             "That the bill be now read a third time.",
         ),
         ("<p>Original question put: that this bill be now read a second time</p>",
