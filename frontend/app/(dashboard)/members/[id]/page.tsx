@@ -1,6 +1,16 @@
-import Link from "next/link";
 import { RegisterPageContext } from "@/components/ask/RegisterPageContext";
 import {
+  asOptions,
+  FilterSelect,
+  Breadcrumb,
+  ColumnGrid,
+  EmptyState,
+  EntryList,
+  FilterField,
+  FilterForm,
+  FilterInput,
+  Section,
+  StatCard,
   PageHeading,
   Pagination,
   formatDate,
@@ -58,105 +68,80 @@ export default async function MemberDetailPage({
   return (
     <>
       <RegisterPageContext kind="member" id={member.talker_id} label={member.speaker_name} />
-      <p className="metadata-row" style={{ padding: "12px 0" }}>
-        <Link href="/members">Members</Link>
-        <span aria-hidden="true"> / </span>
-        {member.speaker_name}
-      </p>
+      <Breadcrumb current={member.speaker_name} href="/members" section="Members" />
       <PageHeading
         eyebrow="Member profile"
         title={member.speaker_name}
         description={`${member.party ?? "Party not recorded"} · ${member.electorate ?? "Electorate not recorded"} · ${member.house ?? "House not recorded"}`}
       />
-      <section className="dashboard-section">
-        <div className="dashboard-grid">
-          <article className="stat-card">
-            <span className="metadata-label">Speeches</span>
-            <strong>{member.speech_count.toLocaleString("en-AU")}</strong>
-          </article>
-          <article className="stat-card">
-            <span className="metadata-label">Interjections</span>
-            <strong>{member.interjection_count.toLocaleString("en-AU")}</strong>
-            <span>In other members&apos; speeches</span>
-          </article>
-          <article className="stat-card">
-            <span className="metadata-label">Latest appearance</span>
-            <strong>{formatDate(member.latest_date)}</strong>
-          </article>
-        </div>
-      </section>
-      <section className="dashboard-section">
-        <h2>Speeches</h2>
-        <form className="filter-form" method="get">
-          <div className="filter-field">
-            <label htmlFor="member-speech-query">Text search</label>
-            <input
+      <Section aria-label="At a glance">
+        <ColumnGrid>
+          <StatCard
+            label="Speeches"
+            value={member.speech_count.toLocaleString("en-AU")}
+          />
+          <StatCard
+            label="Interjections"
+            value={member.interjection_count.toLocaleString("en-AU")}
+            detail="In other members’ speeches"
+          />
+          <StatCard
+            label="Latest appearance"
+            value={formatDate(member.latest_date)}
+          />
+        </ColumnGrid>
+      </Section>
+      <Section className="border-b-0" title="Speeches">
+        <FilterForm clearHref={`/members/${memberId}`}>
+          <FilterField id="member-speech-query" label="Text search">
+            <FilterInput
+              defaultValue={query}
               id="member-speech-query"
               name="query"
               placeholder="Search speeches..."
-              defaultValue={query}
             />
-          </div>
-          <div className="filter-field">
-            <label htmlFor="member-category">Category</label>
-            <select
+          </FilterField>
+          <FilterField id="member-category" label="Category">
+            <FilterSelect
+              allLabel="All categories"
               defaultValue={category}
               id="member-category"
               name="category"
-            >
-              <option value="">All categories</option>
-              {options.categories.map((value) => (
-                <option key={value} value={value}>
-                  {value}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="filter-field">
-            <label htmlFor="member-speech-from">Earliest</label>
-            <input
+              options={asOptions(options.categories)}
+            />
+          </FilterField>
+          <FilterField id="member-speech-from" label="Earliest">
+            <FilterInput
+              defaultValue={dateFrom}
               id="member-speech-from"
               name="date_from"
               type="date"
-              defaultValue={dateFrom}
             />
-          </div>
-          <div className="filter-field">
-            <label htmlFor="member-speech-to">Latest</label>
-            <input
+          </FilterField>
+          <FilterField id="member-speech-to" label="Latest">
+            <FilterInput
+              defaultValue={dateTo}
               id="member-speech-to"
               name="date_to"
               type="date"
-              defaultValue={dateTo}
             />
-          </div>
-          <div className="filter-actions">
-            <button
-              className="dashboard-button dashboard-button-primary"
-              type="submit"
-            >
-              Apply
-            </button>
-            <Link className="dashboard-button" href={`/members/${memberId}`}>
-              Clear
-            </Link>
-          </div>
-        </form>
+          </FilterField>
+        </FilterForm>
         {speeches.items.length > 0 ? (
-          <div className="dashboard-list">
+          <EntryList>
             {speeches.items.map((speech) => (
               <SpeechCard key={speech.speech_id} speech={speech} />
             ))}
-          </div>
+          </EntryList>
         ) : (
-          <p className="empty-state">No speeches match the selected filters.</p>
+          <EmptyState>No speeches match the selected filters.</EmptyState>
         )}
         <Pagination
           filters={filters}
           pathname={`/members/${memberId}`}
           result={speeches}
         />
-      </section>
+      </Section>
     </>
   );
 }

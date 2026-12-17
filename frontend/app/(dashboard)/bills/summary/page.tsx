@@ -1,5 +1,14 @@
-import Link from "next/link";
 import {
+  asOptions,
+  EmptyState,
+  Entry,
+  EntryList,
+  EntryTitle,
+  FilterField,
+  FilterForm,
+  FilterInput,
+  FilterSelect,
+  MetadataRow,
   PageHeading,
   Pagination,
   formatDate,
@@ -81,102 +90,85 @@ export default async function BillsSummaryPage({
         title="Bills"
         description="Bill identifiers are collected from the debates speeches were given in. Debate headings are related labels, not canonical bill titles."
       />
-      <form className="filter-form" method="get">
-        <div className="filter-field">
-          <label htmlFor="bill-query">Bill reference or passage</label>
-          <input
+      <FilterForm clearHref="/bills/summary">
+        <FilterField id="bill-query" label="Bill reference or passage">
+          <FilterInput
+            defaultValue={query}
             id="bill-query"
             name="query"
             placeholder="Search bill references..."
-            defaultValue={query}
           />
-        </div>
-        <div className="filter-field">
-          <label htmlFor="bill-house">House</label>
-          <select defaultValue={house} id="bill-house" name="house">
-            <option value="">Both houses</option>
-            {options.houses.map((value) => (
-              <option key={value} value={value}>
-                {formatHouse(value) ?? value}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="filter-field">
-          <label htmlFor="bill-from">Earliest</label>
-          <input
+        </FilterField>
+        <FilterField id="bill-house" label="House">
+          <FilterSelect
+            allLabel="Both houses"
+            defaultValue={house}
+            id="bill-house"
+            name="house"
+            options={asOptions(options.houses, (value) => formatHouse(value) ?? value)}
+          />
+        </FilterField>
+        <FilterField id="bill-from" label="Earliest">
+          <FilterInput
+            defaultValue={dateFrom}
             id="bill-from"
             name="date_from"
             type="date"
-            defaultValue={dateFrom}
           />
-        </div>
-        <div className="filter-field">
-          <label htmlFor="bill-to">Latest</label>
-          <input
+        </FilterField>
+        <FilterField id="bill-to" label="Latest">
+          <FilterInput
+            defaultValue={dateTo}
             id="bill-to"
             name="date_to"
             type="date"
-            defaultValue={dateTo}
           />
-        </div>
-        <div className="filter-field">
-          <label htmlFor="bill-sort">Sort by</label>
-          <select defaultValue={sort} id="bill-sort" name="sort">
-            {SORT_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="filter-field">
-          <label htmlFor="bill-direction">Order</label>
-          <select defaultValue={direction} id="bill-direction" name="direction">
-            {DIRECTION_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="filter-actions">
-          <button className="dashboard-button dashboard-button-primary" type="submit">
-            Apply
-          </button>
-          <Link className="dashboard-button" href="/bills/summary">
-            Clear
-          </Link>
-        </div>
-      </form>
+        </FilterField>
+        <FilterField id="bill-sort" label="Sort by">
+          <FilterSelect
+            defaultValue={sort}
+            id="bill-sort"
+            name="sort"
+            options={SORT_OPTIONS}
+          />
+        </FilterField>
+        <FilterField id="bill-direction" label="Order">
+          <FilterSelect
+            defaultValue={direction}
+            id="bill-direction"
+            name="direction"
+            options={DIRECTION_OPTIONS}
+          />
+        </FilterField>
+      </FilterForm>
 
-      <p className="metadata-row" style={{ padding: "12px 0" }}>
+      <p className="label-caps pb-3">
         {results.total.toLocaleString("en-AU")} bill references
       </p>
       {results.items.length > 0 ? (
-        <div className="dashboard-list">
+        <EntryList>
           {results.items.map((bill) => (
-            <Link
-              className="bill-row"
+            <Entry
               href={`/bills/details/${encodeURIComponent(bill.bill_id)}`}
               key={bill.bill_id}
             >
-              <div className="metadata-row">
+              <p className="kicker">Bill reference</p>
+              <EntryTitle>{bill.bill_id}</EntryTitle>
+              <p className="max-w-[72ch] text-foreground/85 italic">
+                {bill.associated_debate_title ??
+                  "No related debate heading is stored."}
+              </p>
+              <MetadataRow className="mt-2">
                 <span>{pluralize(bill.speech_count, "speech", "speeches")}</span>
                 <span>{pluralize(bill.speaker_count, "speaker")}</span>
                 <span>{pluralize(bill.sitting_day_count, "sitting day")}</span>
                 <span>Latest: {formatDate(bill.latest_date)}</span>
-              </div>
-              <h2>{bill.bill_id}</h2>
-              <p className="speech-excerpt">
-                {bill.associated_debate_title ??
-                  "No related debate heading is stored."}
-              </p>
-            </Link>
+              </MetadataRow>
+            </Entry>
           ))}
-        </div>
+        </EntryList>
       ) : (
-        <p className="empty-state">No bill references match the selected filters.</p>
+        <EmptyState>No bill references match the selected filters.</EmptyState>
       )}
       <Pagination filters={filters} pathname="/bills/summary" result={results} />
     </>

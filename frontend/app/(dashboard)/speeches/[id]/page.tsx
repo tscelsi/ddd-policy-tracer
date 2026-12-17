@@ -2,6 +2,7 @@ import Link from "next/link";
 import { RegisterPageContext } from "@/components/ask/RegisterPageContext";
 import { SelectableTranscript } from "@/components/ask/SelectableTranscript";
 import {
+  Breadcrumb,
   PageHeading,
   formatChamber,
   formatDate,
@@ -9,7 +10,9 @@ import {
   pluralize,
   speechTitle,
 } from "@/components/ExplorerComponents";
+import { Badge } from "@/components/ui/badge";
 import { fetchExplore, parseSpeech, type SpeechPart } from "@/lib/explore";
+import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -39,11 +42,7 @@ export default async function SpeechDetailPage({
         id={speech.speech_id}
         label={[title, speech.speaker_name, speech.date].filter(Boolean).join(" · ")}
       />
-      <p className="metadata-row" style={{ padding: "12px 0" }}>
-        <Link href="/speeches">Speeches</Link>
-        <span aria-hidden="true"> / </span>
-        {title}
-      </p>
+      <Breadcrumb current={title} href="/speeches" section="Speeches" />
       <PageHeading
         eyebrow={[
           speech.debate_category,
@@ -54,48 +53,54 @@ export default async function SpeechDetailPage({
           speakerDetails ? ` (${speakerDetails})` : ""
         } · ${formatDate(speech.date)} · ${pluralize(interjections, "interjection")}`}
       />
-      <SelectableTranscript>
-        <section aria-label="Speech transcript" className="transcript">
-          {speech.parts.map((part) => (
-            <TranscriptPart
-              key={part.part_id}
-              mainTalkerId={speech.talker_id}
-              part={part}
-            />
-          ))}
-        </section>
-      </SelectableTranscript>
-      <section aria-label="Speech details" className="detail-panel">
-        <p className="eyebrow">DETAILS</p>
-        <dl className="metadata-grid">
-          <Metadata
-            label="Speaker"
-            value={speech.speaker_name}
-            href={`/members/${encodeURIComponent(speech.talker_id)}`}
-          />
-          <Metadata label="Date" value={formatDate(speech.date)} />
-          <Metadata label="Party" value={speech.party} />
-          <Metadata label="Electorate" value={speech.electorate} />
-          <Metadata label="House" value={formatHouse(speech.house)} />
-          <Metadata label="Chamber" value={formatChamber(speech.chamber)} />
-          <Metadata label="Category" value={speech.debate_category} />
-          <Metadata label="Speech ID" value={speech.speech_id} />
-        </dl>
-        {speech.bill_ids.length > 0 && (
-          <div className="chip-row" style={{ marginTop: 14 }}>
-            <span className="metadata-label">Bill references</span>
-            {speech.bill_ids.map((billId) => (
-              <Link
-                className="chip chip-link"
-                href={`/bills/details/${encodeURIComponent(billId)}`}
-                key={billId}
-              >
-                {billId}
-              </Link>
+      <div className="grid grid-cols-1 gap-x-10 @4xl:grid-cols-[minmax(0,1fr)_280px]">
+        <SelectableTranscript>
+          <section aria-label="Speech transcript" className="py-6">
+            {speech.parts.map((part, index) => (
+              <TranscriptPart
+                key={part.part_id}
+                leading={index === 0}
+                mainTalkerId={speech.talker_id}
+                part={part}
+              />
             ))}
-          </div>
-        )}
-      </section>
+          </section>
+        </SelectableTranscript>
+        <aside
+          aria-label="Speech details"
+          className="border-t border-rule py-6 @4xl:sticky @4xl:top-4 @4xl:self-start @4xl:border-t-0 @4xl:border-l @4xl:border-border @4xl:pl-6"
+        >
+          <p className="kicker">Details</p>
+          <dl className="mt-3 grid grid-cols-1 gap-3 @md:grid-cols-2 @4xl:grid-cols-1">
+            <Metadata
+              label="Speaker"
+              value={speech.speaker_name}
+              href={`/members/${encodeURIComponent(speech.talker_id)}`}
+            />
+            <Metadata label="Date" value={formatDate(speech.date)} />
+            <Metadata label="Party" value={speech.party} />
+            <Metadata label="Electorate" value={speech.electorate} />
+            <Metadata label="House" value={formatHouse(speech.house)} />
+            <Metadata label="Chamber" value={formatChamber(speech.chamber)} />
+            <Metadata label="Category" value={speech.debate_category} />
+            <Metadata label="Speech ID" value={speech.speech_id} />
+          </dl>
+          {speech.bill_ids.length > 0 && (
+            <div className="mt-5 border-t border-border pt-4">
+              <span className="label-caps">Bill references</span>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {speech.bill_ids.map((billId) => (
+                  <Badge asChild className="font-sans" key={billId} variant="outline">
+                    <Link href={`/bills/details/${encodeURIComponent(billId)}`}>
+                      {billId}
+                    </Link>
+                  </Badge>
+                ))}
+              </div>
+            </div>
+          )}
+        </aside>
+      </div>
     </>
   );
 }
@@ -104,9 +109,11 @@ export default async function SpeechDetailPage({
 function TranscriptPart({
   part,
   mainTalkerId,
+  leading,
 }: {
   part: SpeechPart;
   mainTalkerId: string;
+  leading: boolean;
 }) {
   const isInterjection =
     part.speech_part_type === "interjection" ||
@@ -127,24 +134,38 @@ function TranscriptPart({
   return (
     <article
       data-part-id={part.part_id}
-      className={`transcript-part${
-        isInterjection ? " transcript-part-interjection" : ""
-      }`}
+      className={cn(
+        "max-w-[70ch] py-4",
+        isInterjection &&
+          "my-2 ml-6 border-l-2 border-kicker bg-card px-4 py-3 @md:ml-10",
+      )}
     >
-      <p className="transcript-speaker">
+      <p className="mb-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 font-sans text-[12px] font-bold tracking-[0.06em] uppercase">
         {part.talker_id && part.speaker_name ? (
-          <Link href={`/members/${encodeURIComponent(part.talker_id)}`}>
+          <Link
+            className="decoration-1 underline-offset-4 hover:underline"
+            href={`/members/${encodeURIComponent(part.talker_id)}`}
+          >
             {speaker}
           </Link>
         ) : (
           <span>{speaker}</span>
         )}
-        {detail && <span className="metadata-label">{detail}</span>}
-        {label && <span className="metadata-label">{label}</span>}
+        {detail && <span className="label-caps font-normal">{detail}</span>}
+        {label && <span className="label-caps font-normal text-kicker">{label}</span>}
       </p>
-      {part.content && <p className="transcript-text" data-part-text>
+      {part.content && (
+        <p
+          className={cn(
+            "text-[17.5px] leading-[1.75] whitespace-pre-wrap",
+            isInterjection && "text-[15.5px] italic",
+            leading && !isInterjection && "drop-cap",
+          )}
+          data-part-text
+        >
           {part.content}
-        </p>}
+        </p>
+      )}
     </article>
   );
 }
@@ -164,8 +185,16 @@ function Metadata({
   }
   return (
     <div>
-      <dt className="metadata-label">{label}</dt>
-      <dd>{href ? <Link href={href}>{value}</Link> : value}</dd>
+      <dt className="label-caps">{label}</dt>
+      <dd className="mt-0.5 text-[15px] [overflow-wrap:anywhere]">
+        {href ? (
+          <Link className="underline decoration-1 underline-offset-4 hover:text-kicker" href={href}>
+            {value}
+          </Link>
+        ) : (
+          value
+        )}
+      </dd>
     </div>
   );
 }

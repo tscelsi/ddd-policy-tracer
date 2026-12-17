@@ -1,6 +1,14 @@
-import Link from "next/link";
 import { RegisterPageContext } from "@/components/ask/RegisterPageContext";
 import {
+  Breadcrumb,
+  ColumnGrid,
+  EmptyState,
+  EntryList,
+  FilterField,
+  FilterForm,
+  FilterInput,
+  Section,
+  StatCard,
   PageHeading,
   Pagination,
   formatDate,
@@ -58,11 +66,7 @@ export default async function BillDetailPage({
         id={bill.bill_id}
         label={bill.associated_debate_title ?? bill.bill_id}
       />
-      <p className="metadata-row" style={{ padding: "12px 0" }}>
-        <Link href="/bills/summary">Bills</Link>
-        <span aria-hidden="true"> / </span>
-        {bill.bill_id}
-      </p>
+      <Breadcrumb current={bill.bill_id} href="/bills/summary" section="Bills" />
       <PageHeading
         eyebrow="Bill reference"
         title={bill.bill_id}
@@ -71,86 +75,68 @@ export default async function BillDetailPage({
           "No related debate heading is stored for this bill reference."
         }
       />
-      <section className="dashboard-section">
-        <div className="dashboard-grid">
-          <article className="stat-card">
-            <span className="metadata-label">Speeches</span>
-            <strong>{bill.speech_count.toLocaleString("en-AU")}</strong>
-          </article>
-          <article className="stat-card">
-            <span className="metadata-label">Sitting days</span>
-            <strong>{bill.sitting_day_count.toLocaleString("en-AU")}</strong>
-          </article>
-          <article className="stat-card">
-            <span className="metadata-label">Speakers</span>
-            <strong>{bill.speaker_count.toLocaleString("en-AU")}</strong>
-          </article>
-          <article className="stat-card">
-            <span className="metadata-label">Latest debate</span>
-            <strong>{formatDate(bill.latest_date)}</strong>
-          </article>
-        </div>
-      </section>
-      <section className="dashboard-section">
-        <h2>Speeches</h2>
-        <form className="filter-form" method="get">
-          <div className="filter-field">
-            <label htmlFor="bill-speech-query">Text search</label>
-            <input
+      <Section aria-label="At a glance">
+        <ColumnGrid>
+          <StatCard
+            label="Speeches"
+            value={bill.speech_count.toLocaleString("en-AU")}
+          />
+          <StatCard
+            label="Sitting days"
+            value={bill.sitting_day_count.toLocaleString("en-AU")}
+          />
+          <StatCard
+            label="Speakers"
+            value={bill.speaker_count.toLocaleString("en-AU")}
+          />
+          <StatCard
+            label="Latest debate"
+            value={formatDate(bill.latest_date)}
+          />
+        </ColumnGrid>
+      </Section>
+      <Section className="border-b-0" title="Speeches">
+        <FilterForm clearHref={`/bills/details/${billId}`}>
+          <FilterField id="bill-speech-query" label="Text search">
+            <FilterInput
+              defaultValue={query}
               id="bill-speech-query"
               name="query"
               placeholder="Search speeches..."
-              defaultValue={query}
             />
-          </div>
-          <div className="filter-field">
-            <label htmlFor="bill-speech-from">Earliest</label>
-            <input
+          </FilterField>
+          <FilterField id="bill-speech-from" label="Earliest">
+            <FilterInput
+              defaultValue={dateFrom}
               id="bill-speech-from"
               name="date_from"
               type="date"
-              defaultValue={dateFrom}
             />
-          </div>
-          <div className="filter-field">
-            <label htmlFor="bill-speech-to">Latest</label>
-            <input
+          </FilterField>
+          <FilterField id="bill-speech-to" label="Latest">
+            <FilterInput
+              defaultValue={dateTo}
               id="bill-speech-to"
               name="date_to"
               type="date"
-              defaultValue={dateTo}
             />
-          </div>
-          <div className="filter-actions">
-            <button
-              className="dashboard-button dashboard-button-primary"
-              type="submit"
-            >
-              Apply
-            </button>
-            <Link
-              className="dashboard-button"
-              href={`/bills/details/${billId}`}
-            >
-              Clear
-            </Link>
-          </div>
-        </form>
+          </FilterField>
+        </FilterForm>
         {speeches.items.length > 0 ? (
-          <div className="dashboard-list">
+          <EntryList>
             {speeches.items.map((speech) => (
               <SpeechCard key={speech.speech_id} speech={speech} />
             ))}
-          </div>
+          </EntryList>
         ) : (
-          <p className="empty-state">No speeches match the selected filters.</p>
+          <EmptyState>No speeches match the selected filters.</EmptyState>
         )}
         <Pagination
           filters={filters}
           pathname={`/bills/details/${billId}`}
           result={speeches}
         />
-      </section>
+      </Section>
     </>
   );
 }

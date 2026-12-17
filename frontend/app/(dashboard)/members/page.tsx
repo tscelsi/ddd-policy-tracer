@@ -1,5 +1,14 @@
-import Link from "next/link";
 import {
+  asOptions,
+  EmptyState,
+  Entry,
+  EntryList,
+  EntryTitle,
+  FilterField,
+  FilterForm,
+  FilterInput,
+  FilterSelect,
+  MetadataRow,
   PageHeading,
   Pagination,
   formatDate,
@@ -56,105 +65,87 @@ export default async function MembersPage({
         title="Members"
         description="Browse members who gave speeches in the stored Hansard proceedings. Counts cover speeches they gave and interjections they made in others' speeches."
       />
-      <form className="filter-form" method="get">
-        <div className="filter-field">
-          <label htmlFor="member-query">Name</label>
-          <input
+      <FilterForm clearHref="/members">
+        <FilterField id="member-query" label="Name">
+          <FilterInput
+            defaultValue={query}
             id="member-query"
             name="query"
             placeholder="Search members..."
-            defaultValue={query}
           />
-        </div>
-        <div className="filter-field">
-          <label htmlFor="member-party">Party</label>
-          <select defaultValue={party} id="member-party" name="party">
-            <option value="">All parties</option>
-            {options.parties.map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="filter-field">
-          <label htmlFor="member-electorate">Electorate</label>
-          <select
+        </FilterField>
+        <FilterField id="member-party" label="Party">
+          <FilterSelect
+            allLabel="All parties"
+            defaultValue={party}
+            id="member-party"
+            name="party"
+            options={asOptions(options.parties)}
+          />
+        </FilterField>
+        <FilterField id="member-electorate" label="Electorate">
+          <FilterSelect
+            allLabel="All electorates"
             defaultValue={electorate}
             id="member-electorate"
             name="electorate"
-          >
-            <option value="">All electorates</option>
-            {options.electorates.map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="filter-field">
-          <label htmlFor="member-house">House</label>
-          <select defaultValue={house} id="member-house" name="house">
-            <option value="">Both houses</option>
-            {options.houses.map((value) => (
-              <option key={value} value={value}>
-                {value === "hor" ? "House of Representatives" : value}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="filter-field">
-          <label htmlFor="member-from">Earliest</label>
-          <input
+            options={asOptions(options.electorates)}
+          />
+        </FilterField>
+        <FilterField id="member-house" label="House">
+          <FilterSelect
+            allLabel="Both houses"
+            defaultValue={house}
+            id="member-house"
+            name="house"
+            options={asOptions(options.houses, (value) =>
+              value === "hor" ? "House of Representatives" : value,
+            )}
+          />
+        </FilterField>
+        <FilterField id="member-from" label="Earliest">
+          <FilterInput
+            defaultValue={dateFrom}
             id="member-from"
             name="date_from"
             type="date"
-            defaultValue={dateFrom}
           />
-        </div>
-        <div className="filter-field">
-          <label htmlFor="member-to">Latest</label>
-          <input
+        </FilterField>
+        <FilterField id="member-to" label="Latest">
+          <FilterInput
+            defaultValue={dateTo}
             id="member-to"
             name="date_to"
             type="date"
-            defaultValue={dateTo}
           />
-        </div>
-        <div className="filter-actions">
-          <button className="dashboard-button dashboard-button-primary" type="submit">
-            Apply
-          </button>
-          <Link className="dashboard-button" href="/members">
-            Clear
-          </Link>
-        </div>
-      </form>
+        </FilterField>
+      </FilterForm>
 
       {results.items.length > 0 ? (
-        <div className="dashboard-list">
+        <EntryList>
           {results.items.map((member) => (
-            <Link
-              className="member-row"
+            <Entry
               href={`/members/${encodeURIComponent(member.talker_id)}`}
               key={member.talker_id}
             >
-              <div className="metadata-row">
-                <span>{member.party ?? "Party not recorded"}</span>
+              <p className="kicker">
+                {member.party ?? "Party not recorded"}
+              </p>
+              <EntryTitle>{member.speaker_name}</EntryTitle>
+              <MetadataRow className="text-foreground">
                 <span>{member.electorate ?? "Electorate not recorded"}</span>
                 <span>{formatHouse(member.house) ?? "House not recorded"}</span>
-              </div>
-              <h2>{member.speaker_name}</h2>
-              <div className="metadata-row">
+              </MetadataRow>
+              <MetadataRow className="mt-2">
                 <span>{pluralize(member.speech_count, "speech", "speeches")}</span>
                 <span>{pluralize(member.interjection_count, "interjection")}</span>
                 <span>Latest: {formatDate(member.latest_date)}</span>
-              </div>
-            </Link>
+              </MetadataRow>
+            </Entry>
           ))}
-        </div>
+        </EntryList>
       ) : (
-        <p className="empty-state">No members match the selected filters.</p>
+        <EmptyState>No members match the selected filters.</EmptyState>
       )}
       <Pagination filters={filters} pathname="/members" result={results} />
     </>

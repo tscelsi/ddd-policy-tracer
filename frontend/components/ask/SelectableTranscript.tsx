@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { type PassageRef, trimSelection } from "@/lib/conversation";
+import { Button } from "@/components/ui/button";
 import { useConversation } from "./ConversationProvider";
 
 /** Character offset of a point within an element's text. */
@@ -55,11 +56,15 @@ export function SelectableTranscript({ children }: { children: React.ReactNode }
   }, []);
 
   return (
-    <div className="selectable-transcript" ref={root}>
+    <div ref={root}>
       {candidate && (
-        <div className="selection-action" role="status">
-          <button
-            className="send-button"
+        <div
+          className="sticky top-2 z-5 mb-2 flex flex-wrap items-center gap-2.5"
+          role="status"
+        >
+          <Button
+            className="shadow-[3px_3px_0_var(--kicker)]"
+            size="sm"
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
               addPassage(candidate);
@@ -69,9 +74,9 @@ export function SelectableTranscript({ children }: { children: React.ReactNode }
             type="button"
           >
             Add selection to question
-          </button>
+          </Button>
           {candidate.truncated && (
-            <span className="metadata-label">
+            <span className="label-caps">
               Trimmed to one speaker’s words and at most 2,000 characters.
             </span>
           )}
