@@ -324,22 +324,11 @@ class SpeakingDay:
 
 
 @dataclass(frozen=True)
-class SpeakingTopic:
-    """Represent a debate topic a member spoke on, and the span of dates they spoke on it."""
-
-    title: str
-    speech_count: int
-    first_date: str
-    latest_date: str
-
-
-@dataclass(frozen=True)
 class SpeakingTimeline:
-    """Describe when a member gave their speeches and the topics they spoke on most."""
+    """Describe when a member gave their speeches, per sitting day and chamber."""
 
     talker_id: str
     sittings: list[SpeakingDay]
-    topics: list[SpeakingTopic]
 
 
 @dataclass(frozen=True)
@@ -712,17 +701,8 @@ class SQLiteSpeechExplorer:
             ).fetchone()
         return _speaker_record(row) if row is not None else None
 
-    def get_speaking_timeline(
-        self,
-        talker_id: str,
-        *,
-        topic_limit: int = 6,
-    ) -> SpeakingTimeline:
-        """Return when one member gave their speeches; empty when they never gave one.
-
-        Topics are the debates they gave most speeches in, named by the bill or
-        item of business, so a reader can see what kept them on their feet.
-        """
+    def get_speaking_timeline(self, talker_id: str) -> SpeakingTimeline:
+        """Return when one member gave their speeches; empty when they never gave one."""
         member_speeches = f"SELECT s.* FROM ({_SPEECHES_SQL}) AS s WHERE s.talker_id = ?"  # noqa: S608
         with closing(self._connect()) as connection:
             sitting_rows = connection.execute(
@@ -734,18 +714,6 @@ class SQLiteSpeechExplorer:
                 """,  # noqa: S608
                 (talker_id,),
             ).fetchall()
-            topic_rows = connection.execute(
-                f"""
-                SELECT COALESCE(NULLIF(subdebate_1_title, ''), debate_category) AS title,
-                       COUNT(*) AS speech_count, MIN(date) AS first_date,
-                       MAX(date) AS latest_date
-                FROM ({member_speeches})
-                GROUP BY title
-                ORDER BY speech_count DESC, latest_date DESC, title
-                LIMIT ?
-                """,  # noqa: S608
-                (talker_id, topic_limit),
-            ).fetchall()
         return SpeakingTimeline(
             talker_id=talker_id,
             sittings=[
@@ -756,15 +724,6 @@ class SQLiteSpeechExplorer:
                     speech_count=int(row["speech_count"]),
                 )
                 for row in sitting_rows
-            ],
-            topics=[
-                SpeakingTopic(
-                    title=str(row["title"]),
-                    speech_count=int(row["speech_count"]),
-                    first_date=str(row["first_date"]),
-                    latest_date=str(row["latest_date"]),
-                )
-                for row in topic_rows
             ],
         )
 

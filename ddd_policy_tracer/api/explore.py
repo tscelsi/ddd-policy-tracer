@@ -124,25 +124,13 @@ class SpeakingDayResponse(BaseModel):
     speech_count: int
 
 
-class SpeakingTopicResponse(BaseModel):
-    """Expose a debate topic a member spoke on and when they spoke on it."""
-
-    model_config = ConfigDict(from_attributes=True)
-
-    title: str
-    speech_count: int
-    first_date: str
-    latest_date: str
-
-
 class SpeakingTimelineResponse(BaseModel):
-    """Expose when a member gave their speeches and the topics they spoke on most."""
+    """Expose when a member gave their speeches, per sitting day and chamber."""
 
     model_config = ConfigDict(from_attributes=True)
 
     talker_id: str
     sittings: list[SpeakingDayResponse]
-    topics: list[SpeakingTopicResponse]
 
 
 class SpeakerPageResponse(BaseModel):

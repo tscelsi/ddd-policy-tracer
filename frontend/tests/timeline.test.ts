@@ -81,11 +81,8 @@ describe("sitting timeline", () => {
     const timeline = parseSpeakingTimeline({
       talker_id: "a",
       sittings: [{ date: "2025-02-04", house: "hor", chamber: "main", speech_count: 2 }],
-      topics: [
-        { title: "Housing Bill 2025", speech_count: 2, first_date: "2025-02-04", latest_date: "2025-02-04" },
-      ],
     });
-    assert.equal(timeline.topics[0].title, "Housing Bill 2025");
-    assert.throws(() => parseSpeakingTimeline({ talker_id: "a", sittings: [{}], topics: [] }));
+    assert.equal(timeline.sittings[0].speech_count, 2);
+    assert.throws(() => parseSpeakingTimeline({ talker_id: "a", sittings: [{}] }));
   });
 });

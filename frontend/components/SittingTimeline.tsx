@@ -32,14 +32,14 @@ export function SittingTimeline({
   title,
   note,
   sittings,
-  spans,
+  spans = [],
   barHref,
 }: {
   number: number;
   title: string;
   note: (unit: TimelineUnit) => string;
   sittings: TimelineSitting[];
-  spans: TimelineSpan[];
+  spans?: TimelineSpan[];
   barHref?: (bar: TimelineBar) => string;
 }) {
   const unit = timelineUnit(sittings.map((sitting) => sitting.date));

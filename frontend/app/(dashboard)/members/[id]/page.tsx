@@ -110,11 +110,10 @@ export default async function MemberDetailPage({
               `/members/${memberId}${queryString({ date_from: bar.from_date, date_to: bar.to_date })}#speeches`
             }
             note={(unit) =>
-              `Each bar is ${unitNoun(unit)}; its height is the number of speeches ${member.speaker_name} gave in it. Select a bar to list those speeches. Lines beneath show when they spoke on the topics they spoke on most.`
+              `Each bar is ${unitNoun(unit)}; its height is the number of speeches ${member.speaker_name} gave in it. Select a bar to list those speeches.`
             }
             number={1}
             sittings={timeline.sittings}
-            spans={timeline.topics}
             title="When they spoke"
           />
         </Section>

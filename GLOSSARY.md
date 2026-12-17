@@ -29,7 +29,7 @@ What Parliament did on one date, across every house that sat: each chamber's ite
 _Avoid_: Sitting day (meaning both houses together; a sitting day is one house's proceedings on one date)
 
 **Speaking Timeline**:
-When one member gave their speeches: how many they gave on each sitting day in each chamber, and the span of dates over which they spoke on the topics they spoke on most. Over a long career the days are grouped into weeks or months so the bars stay readable.
+When one member gave their speeches: how many they gave on each sitting day in each chamber. Over a long career the days are grouped into weeks or months so the bars stay readable.
 
 **Words Spoken**:
 The words a member said in their own speeches on a bill or sitting date, counting continuations but not interjections. Leading speakers are ranked by it, because a speech count treats a one-minute remark like a twenty-minute speech.

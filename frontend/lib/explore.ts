@@ -593,20 +593,12 @@ export interface SpeakingDay {
   speech_count: number;
 }
 
-export interface SpeakingTopic {
-  title: string;
-  speech_count: number;
-  first_date: string;
-  latest_date: string;
-}
-
 export interface SpeakingTimeline {
   talker_id: string;
   sittings: SpeakingDay[];
-  topics: SpeakingTopic[];
 }
 
-/** Validate when a member gave their speeches and the topics they spoke on most. */
+/** Validate when a member gave their speeches, per sitting day and chamber. */
 export function parseSpeakingTimeline(value: unknown): SpeakingTimeline {
   const item = asRecord(value, "speaking timeline");
   return {
@@ -618,15 +610,6 @@ export function parseSpeakingTimeline(value: unknown): SpeakingTimeline {
         house: asString(sitting.house, "house"),
         chamber: asString(sitting.chamber, "chamber"),
         speech_count: asNumber(sitting.speech_count, "speech_count"),
-      };
-    }),
-    topics: asArray(item.topics, "topics").map((entry) => {
-      const topic = asRecord(entry, "topic");
-      return {
-        title: asString(topic.title, "title"),
-        speech_count: asNumber(topic.speech_count, "speech_count"),
-        first_date: asString(topic.first_date, "first_date"),
-        latest_date: asString(topic.latest_date, "latest_date"),
       };
     }),
   };

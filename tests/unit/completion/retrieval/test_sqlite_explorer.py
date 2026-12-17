@@ -352,7 +352,7 @@ def test_bill_debate_summary_shows_where_when_and_who(tmp_path: Path) -> None:
 
 
 def test_speaking_timeline_shows_when_a_member_spoke(tmp_path: Path) -> None:
-    """Count a member's speeches per sitting day and span the topics they spoke on."""
+    """Count a member's speeches per sitting day and chamber."""
     database_path = tmp_path / "speeches.db"
     _create_database(database_path)
     explorer = SQLiteSpeechExplorer(database_path)
@@ -364,11 +364,7 @@ def test_speaking_timeline_shows_when_a_member_spoke(tmp_path: Path) -> None:
     assert [(s.date, s.house, s.chamber, s.speech_count) for s in alex.sittings] == [
         ("2025-02-01", "hor", "main", 1),
     ]
-    assert [(t.title, t.speech_count, t.first_date, t.latest_date) for t in alex.topics] == [
-        ("Housing Bill 2025", 1, "2025-02-01", "2025-02-01"),
-    ]
     assert [s.date for s in blair.sittings] == ["2025-02-02"]
-    assert [t.title for t in blair.topics] == ["Tax Bill 2025"]
     # The chair only interjects, so has no speeches to place on a timeline.
     assert explorer.get_speaking_timeline("10000").sittings == []
 
@@ -511,7 +507,6 @@ def test_explore_http_routes_expose_whole_speeches(tmp_path: Path) -> None:
     assert page.json()["items"][0]["interjection_count"] == 2
     assert speaker.json()["speech_count"] == 1
     assert timeline.json()["sittings"][0]["speech_count"] == 1
-    assert timeline.json()["topics"][0]["title"] == "Housing Bill 2025"
     assert missing_timeline.json()["sittings"] == []
     assert bill.json()["speech_count"] == 1
     assert bill_summary.json()["speakers"][0]["speaker_name"] == "Blair Sample"
