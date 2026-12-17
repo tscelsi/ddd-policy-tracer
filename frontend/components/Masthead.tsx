@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 const sections = [
   { href: "/", label: "Front page", match: (path: string) => path === "/" },
@@ -37,7 +38,10 @@ export function Masthead() {
     <header className="mx-auto w-[min(100%-2rem,1180px)] pt-3">
       <div className="label-caps flex items-center justify-between gap-4 border-b border-border pb-2">
         <EditionDate />
-        <span className="hidden sm:inline">The Australian parliamentary record</span>
+        <div className="flex items-center gap-4">
+          <span className="hidden md:inline">The Australian parliamentary record</span>
+          <ThemeToggle />
+        </div>
       </div>
       <div className="py-5 text-center sm:py-7">
         <Link

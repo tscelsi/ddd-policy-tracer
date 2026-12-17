@@ -51,6 +51,12 @@ as CSS variables in `app/globals.css`; shared page pieces such as the masthead,
 page headings, filter forms and list entries are in `components/Masthead.tsx`
 and `components/ExplorerComponents.tsx`.
 
+A night edition (dark mode) lives in the `.dark` block of `app/globals.css`.
+The masthead's Auto / Day / Night switch (`components/ThemeToggle.tsx`) sets a
+`.dark` class on `<html>`; Auto follows the system setting, and an explicit
+choice is kept in `localStorage`. An inline script in `app/layout.tsx` applies
+it before first paint. Use `dark:` utilities or add dark token values there.
+
 ## Checks
 
 ```sh
