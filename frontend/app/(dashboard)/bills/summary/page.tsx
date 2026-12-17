@@ -18,6 +18,28 @@ import {
 
 export const dynamic = "force-dynamic";
 
+const SORT_OPTIONS = [
+  { value: "speeches", label: "Number of speeches" },
+  { value: "speakers", label: "Number of speakers" },
+  { value: "sitting_days", label: "Sitting days" },
+  { value: "latest", label: "Latest speech" },
+] as const;
+
+const DIRECTION_OPTIONS = [
+  { value: "desc", label: "Highest / newest first" },
+  { value: "asc", label: "Lowest / oldest first" },
+] as const;
+
+/** Keep only an order the API accepts, so a hand-edited URL falls back to the default. */
+function allowedValue(
+  value: string,
+  options: readonly { value: string }[],
+): string {
+  return options.some((option) => option.value === value)
+    ? value
+    : options[0].value;
+}
+
 /** Browse bill identifiers referenced by the debates speeches were given in. */
 export default async function BillsSummaryPage({
   searchParams,
@@ -29,6 +51,11 @@ export default async function BillsSummaryPage({
   const house = searchValue(params, "house");
   const dateFrom = searchValue(params, "date_from");
   const dateTo = searchValue(params, "date_to");
+  const sort = allowedValue(searchValue(params, "sort"), SORT_OPTIONS);
+  const direction = allowedValue(
+    searchValue(params, "direction"),
+    DIRECTION_OPTIONS,
+  );
   const page = pageNumber(searchValue(params, "page"));
   const pageSize = 20;
   const filters = {
@@ -36,6 +63,8 @@ export default async function BillsSummaryPage({
     house,
     date_from: dateFrom,
     date_to: dateTo,
+    sort,
+    direction,
   };
   const [results, options] = await Promise.all([
     fetchExplore(
@@ -90,6 +119,26 @@ export default async function BillsSummaryPage({
             type="date"
             defaultValue={dateTo}
           />
+        </div>
+        <div className="filter-field">
+          <label htmlFor="bill-sort">Sort by</label>
+          <select defaultValue={sort} id="bill-sort" name="sort">
+            {SORT_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="filter-field">
+          <label htmlFor="bill-direction">Order</label>
+          <select defaultValue={direction} id="bill-direction" name="direction">
+            {DIRECTION_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
         </div>
         <div className="filter-actions">
           <button className="dashboard-button dashboard-button-primary" type="submit">

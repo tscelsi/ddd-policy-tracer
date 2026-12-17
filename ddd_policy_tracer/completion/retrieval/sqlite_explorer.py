@@ -11,6 +11,7 @@ import json
 import sqlite3
 from contextlib import closing
 from dataclasses import dataclass
+from enum import StrEnum
 from pathlib import Path
 
 from ddd_policy_tracer.completion.page_context import (
@@ -27,6 +28,31 @@ PRESIDING_OFFICER_ID = "10000"
 
 class SpeechCorpusUnavailableError(RuntimeError):
     """Raised when the database holds no saved speech parts to browse yet."""
+
+
+class BillSort(StrEnum):
+    """Order bill references by one of the counts shown for them."""
+
+    SPEECHES = "speeches"
+    SPEAKERS = "speakers"
+    SITTING_DAYS = "sitting_days"
+    LATEST = "latest"
+
+
+class SortDirection(StrEnum):
+    """Order results from the highest value or from the lowest."""
+
+    DESC = "desc"
+    ASC = "asc"
+
+
+# Columns of ``_BILL_SELECT_SQL`` each bill sort orders by; never built from request text.
+_BILL_SORT_COLUMNS = {
+    BillSort.SPEECHES: "speech_count",
+    BillSort.SPEAKERS: "speaker_count",
+    BillSort.SITTING_DAYS: "sitting_day_count",
+    BillSort.LATEST: "latest_date",
+}
 
 
 @dataclass(frozen=True)
@@ -445,8 +471,14 @@ class SQLiteSpeechExplorer:
         *,
         page: int,
         page_size: int,
+        sort: BillSort = BillSort.SPEECHES,
+        direction: SortDirection = SortDirection.DESC,
     ) -> BillPage:
-        """Return bill references aggregated from the speeches given in their debates."""
+        """Return bill references aggregated from the speeches given in their debates.
+
+        Bills are ordered by the chosen count, then by speech count and latest
+        speech date (most first), then by bill id so pages stay stable.
+        """
         where_sql, values = _where_clause(filters, include_query=False)
         if filters.query:
             where_sql += (
@@ -457,6 +489,10 @@ class SQLiteSpeechExplorer:
             pattern = f"%{_escape_like(filters.query)}%"
             values = (*values, pattern, pattern, pattern)
         offset = (page - 1) * page_size
+        order_sql = (
+            f"{_BILL_SORT_COLUMNS[sort]} {direction.value.upper()}, "
+            "speech_count DESC, latest_date DESC, bills.value"
+        )
         join_sql = f"""
             FROM ({_SPEECHES_SQL}) AS s
             JOIN json_each(COALESCE(s.bill_ids, '[]')) AS bills
@@ -474,7 +510,7 @@ class SQLiteSpeechExplorer:
                 {join_sql}
                 WHERE {where_sql}
                 GROUP BY bills.value
-                ORDER BY speech_count DESC, latest_date DESC, bills.value
+                ORDER BY {order_sql}
                 LIMIT ? OFFSET ?
                 """,
                 (*values, page_size, offset),

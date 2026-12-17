@@ -12,7 +12,9 @@ from pydantic import BaseModel, ConfigDict
 from ddd_policy_tracer.completion.retrieval.sqlite_explorer import (
     BillPage,
     BillRecord,
+    BillSort,
     CorpusOverview,
+    SortDirection,
     SpeakerPage,
     SpeakerRecord,
     SpeechCorpusUnavailableError,
@@ -284,15 +286,25 @@ def read_bills(
     query: Annotated[str | None, Query(max_length=200)] = None,
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
+    sort: BillSort = BillSort.SPEECHES,
+    direction: SortDirection = SortDirection.DESC,
 ) -> BillPage:
-    """Return bill references aggregated from the speeches in their debates."""
+    """Return bill references aggregated from the speeches in their debates, in the chosen order."""
     filters = SpeechFilters(
         house=house,
         date_from=date_from.isoformat() if date_from else None,
         date_to=date_to.isoformat() if date_to else None,
         query=query,
     )
-    return _browse(lambda: explorer.list_bills(filters, page=page, page_size=page_size))
+    return _browse(
+        lambda: explorer.list_bills(
+            filters,
+            page=page,
+            page_size=page_size,
+            sort=sort,
+            direction=direction,
+        ),
+    )
 
 
 @router.get("/explore/bills/{bill_id}", response_model=BillResponse)

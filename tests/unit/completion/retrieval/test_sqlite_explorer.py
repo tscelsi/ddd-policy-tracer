@@ -11,6 +11,8 @@ from fastapi.testclient import TestClient
 
 from ddd_policy_tracer.api.explore import get_speech_explorer, router
 from ddd_policy_tracer.completion.retrieval.sqlite_explorer import (
+    BillSort,
+    SortDirection,
     SpeechCorpusUnavailableError,
     SpeechFilters,
     SQLiteSpeechExplorer,
@@ -230,6 +232,30 @@ def test_speakers_and_bills_are_counted_in_speeches(tmp_path: Path) -> None:
     assert overview.bill_count == 2
 
 
+def test_bills_can_be_ordered_by_a_chosen_count(tmp_path: Path) -> None:
+    """Order bills by latest speech date either way, and by tied counts with stable tie-breaks."""
+    database_path = tmp_path / "speeches.db"
+    _create_database(database_path)
+    explorer = SQLiteSpeechExplorer(database_path)
+
+    def bill_ids(sort: BillSort, direction: SortDirection) -> list[str]:
+        page = explorer.list_bills(
+            SpeechFilters(),
+            page=1,
+            page_size=10,
+            sort=sort,
+            direction=direction,
+        )
+        return [bill.bill_id for bill in page.items]
+
+    assert bill_ids(BillSort.LATEST, SortDirection.DESC) == ["bill-2", "bill-1"]
+    assert bill_ids(BillSort.LATEST, SortDirection.ASC) == ["bill-1", "bill-2"]
+    # Both bills have one speech by one speaker on one day, so the latest speech breaks the tie.
+    for sort in (BillSort.SPEECHES, BillSort.SPEAKERS, BillSort.SITTING_DAYS):
+        assert bill_ids(sort, SortDirection.DESC) == ["bill-2", "bill-1"]
+        assert bill_ids(sort, SortDirection.ASC) == ["bill-2", "bill-1"]
+
+
 def test_explorer_reports_a_database_without_saved_parts(tmp_path: Path) -> None:
     """Tell the operator to save parts rather than failing with a SQL error."""
     database_path = tmp_path / "empty.db"
@@ -255,6 +281,8 @@ def test_explore_http_routes_expose_whole_speeches(tmp_path: Path) -> None:
         page = client.get("/api/explore/speeches?page_size=1&speaker_id=talker-a")
         speaker = client.get("/api/explore/speakers/talker-a")
         bill = client.get("/api/explore/bills/bill-1")
+        oldest_bills = client.get("/api/explore/bills?sort=latest&direction=asc")
+        bad_sort = client.get("/api/explore/bills?sort=title")
         overview = client.get("/api/explore/overview")
         filters = client.get("/api/explore/filters")
         chunks = client.get("/api/explore/chunks")
@@ -271,6 +299,8 @@ def test_explore_http_routes_expose_whole_speeches(tmp_path: Path) -> None:
     assert page.json()["items"][0]["interjection_count"] == 2
     assert speaker.json()["speech_count"] == 1
     assert bill.json()["speech_count"] == 1
+    assert [item["bill_id"] for item in oldest_bills.json()["items"]] == ["bill-1", "bill-2"]
+    assert bad_sort.status_code == 422
     assert overview.json()["speech_count"] == 2
     assert filters.json()["electorates"] == ["Seat A", "Seat B"]
     assert chunks.status_code == 404
