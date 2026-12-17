@@ -127,6 +127,20 @@ their defaults are `mongodb://localhost:27017` and `hansard`. See
   to two answered clarification exchanges. Context is supplied by the frontend;
   the API does not persist conversations.
 
+- `page_context` (optional): the speech, member, or bill page the question is
+  asked from (`kind`, `id`), an optional selected `passage` (speech part ID,
+  offsets, and text), and an optional stated `role` (`scope` or `seed`). The
+  interpreter decides the page's role from the wording (scope, seed, or
+  unused) unless a role is stated. Scope adds the speech, member, or bill to
+  the exact-match filters. A seed searches the page's own question-relevant
+  passages first and uses them as the semantic target; a speech seed excludes
+  that speech and a member seed excludes that member, while a bill seed
+  excludes nothing. A selected passage is verified against the stored speech
+  part and is either cited directly (subject) or used as a seed. Unknown pages
+  and passages that do not match the stored text return HTTP 400. The response
+  reports `page_context_usage`: the page label, the role used, whether it was
+  inferred or stated, any seed passage count, and the passage role.
+
 ### Retrieved evidence
 
 The completion use case passes the full ranked `SQLiteChunkResult` sequence to

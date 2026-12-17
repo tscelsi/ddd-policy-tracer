@@ -123,7 +123,7 @@ inferred rather than assigned up front.
 ### Retrieval plan
 
 - Page scope adds to the plan's Exact-Match Scope:
-  - speech: the source document IDs of the main speaker's speech parts for that speech ID,
+  - speech: the chunks carrying that speech ID (only the main speaker's words are chunked),
   - member: the talker ID,
   - bill: the bill ID.
   Each is combined with typed constraints using the existing rules: the same kind is an alternative, different kinds are ANDed.
@@ -133,13 +133,13 @@ inferred rather than assigned up front.
   - A bill seed excludes nothing.
   - If the same entity is also in typed scope, it is not excluded.
 - A seed with no indexed passages abstains with the existing "seed has no indexed passages" reason, and usage reports zero passages.
-- A speech ID resolves to source documents through the stored speech parts: those sharing the speech ID whose talker is the main speaker, meaning the talker of part sequence 0. A retriever port method is added for this lookup.
+- Chunks already carry their speech ID and contain only the main speaker's words, so speech scope and speech exclusion filter on speech ID directly; no speech-to-source-document lookup is needed.
 
 ### Selected Passage
 
 - The backend verifies that the passage text equals the stored speech part's text at the given offsets, and rejects it with HTTP 400 otherwise. The cap is 2,000 characters.
 - As a subject, the passage is added to the synthesis evidence as a citable evidence item with its own stable identity derived from the speech part and offsets. Its citation label is built from the stored speech part metadata, like any retrieved chunk. It is not subject to the retrieval limit.
-- As a seed, the passage text is the semantic target directly. Its speech part is excluded from candidates.
+- As a seed, the passage text is the semantic target directly. Its speech is excluded from candidates.
 - A passage is never Exact-Match Scope.
 
 ### Frontend
@@ -189,5 +189,5 @@ inferred rather than assigned up front.
 ## Further Notes
 
 - Builds on the composable retrieval plans spec in `.scratch/composable-retrieval-plans/`, which introduced exact-match and seed roles from typed references.
-- Chunks are keyed by speech part (`{talker_id}_{part_id}`), not by speech, which is why the speech-to-source-document lookup is needed.
+- Chunks from the current Hansard pipeline are keyed by sitting day as source document and carry `speech_id`; the speech filter uses `speech_id`.
 - Including the page by default makes the `unused` role important. Interpretation evaluation cases should include unrelated questions asked from a page.
