@@ -11,10 +11,11 @@ import json
 import sqlite3
 from collections.abc import Callable
 from contextlib import closing
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from enum import StrEnum
 from pathlib import Path
+from typing import Literal
 
 from ddd_policy_tracer.completion.page_context import (
     PageContextKind,
@@ -29,6 +30,7 @@ from ddd_policy_tracer.completion.retrieval.sqlite_divisions import (
     DivisionPage,
     DivisionRecord,
     DivisionSort,
+    DivisionSummary,
     MemberVotingRecord,
     debate_id,
     parse_debate_id,
@@ -179,6 +181,25 @@ class SpeechPage:
     """Represent one page of speeches and its matching result count."""
 
     items: list[SpeechSummary]
+    page: int
+    page_size: int
+    total: int
+
+
+@dataclass(frozen=True)
+class ProceedingItem:
+    """One step of a bill's proceedings: a speech or a division."""
+
+    kind: Literal["speech", "division"]
+    speech: SpeechSummary | None
+    division: DivisionSummary | None
+
+
+@dataclass(frozen=True)
+class ProceedingsPage:
+    """One page of a bill's speeches and divisions, in the order they were taken."""
+
+    items: list[ProceedingItem]
     page: int
     page_size: int
     total: int
@@ -516,7 +537,7 @@ class SittingDaySummary:
 # One row per speech: its opening part joined with the main speaker's details.
 _SPEECHES_SQL = f"""
     SELECT sp.speech_id, sp.date, sp.house, sp.chamber, sp.debate_category,
-           sp.debate_seq, sp.subdebate_1_seq, sp.speech_seq,
+           sp.debate_seq, sp.subdebate_1_seq, sp.subdebate_2_seq, sp.speech_seq,
            sp.subdebate_1_title, sp.subdebate_2_title, sp.bill_ids,
            sp.talker_id, sp.speech_content,
            t.name AS talker_name, t.first_name, t.last_name,
@@ -1297,10 +1318,8 @@ class SQLiteSpeechExplorer:
                         WHERE p.speech_id = s.speech_id) AS part_count,
                        (SELECT COUNT(*) FROM {PARTS_TABLE} AS p
                         WHERE p.speech_id = s.speech_id
-                          AND p.speech_part_type = 'interjection') AS interjection_count,
-                       sp.subdebate_2_seq
+                          AND p.speech_part_type = 'interjection') AS interjection_count
                 FROM ({_SPEECHES_SQL}) AS s
-                JOIN {PARTS_TABLE} AS sp ON sp.speech_id = s.speech_id AND sp.part_seq = 0
                 WHERE s.date = ? AND s.house = ? AND s.chamber = ? AND s.debate_seq = ?
                 """,  # noqa: S608
                 (sitting_date, house, chamber, debate_seq),
@@ -1381,6 +1400,106 @@ class SQLiteSpeechExplorer:
             division_count=sum(1 for item in items if item.kind == "division"),
             items=items,
         )
+
+    def list_bill_proceedings(
+        self,
+        bill_id: str,
+        filters: SpeechFilters,
+        *,
+        include_divisions: bool,
+        page: int,
+        page_size: int,
+        direction: SortDirection = SortDirection.ASC,
+    ) -> ProceedingsPage:
+        """Return a bill's speeches and divisions as one list, in the order they were taken.
+
+        Speeches match the text search by their words, speaker or headings;
+        divisions by their question or headings. Earliest first unless asked otherwise.
+        """
+        speech_where, speech_values = _where_clause(replace(filters, bill_id=bill_id))
+        order = direction.value.upper()
+        with closing(self._connect()) as connection:
+            selects = [
+                f"""
+                SELECT 'speech' AS kind, s.speech_id AS item_id, s.date, s.house, s.chamber,
+                       s.debate_seq, COALESCE(s.subdebate_1_seq, -1) AS s1,
+                       COALESCE(s.subdebate_2_seq, -1) AS s2, s.speech_seq AS seq
+                FROM ({_SPEECHES_SQL}) AS s
+                WHERE {speech_where}
+                """,  # noqa: S608
+            ]
+            values: tuple[str, ...] = speech_values
+            if include_divisions and sqlite_divisions.divisions_available(connection):
+                division_where, division_values = sqlite_divisions.division_where_clause(
+                    DivisionFilters(
+                        bill_id=bill_id,
+                        date_from=filters.date_from,
+                        date_to=filters.date_to,
+                        query=filters.query,
+                    ),
+                )
+                selects.append(
+                    f"""
+                    SELECT 'division' AS kind, d.id AS item_id, d.date, d.house, d.chamber,
+                           d.debate_seq, COALESCE(d.subdebate_1_seq, -1) AS s1,
+                           COALESCE(d.subdebate_2_seq, -1) AS s2, d.speech_seq AS seq
+                    FROM {sqlite_divisions.DIVISIONS_TABLE} AS d
+                    WHERE {division_where}
+                    """,  # noqa: S608
+                )
+                values = (*values, *division_values)
+            union_sql = " UNION ALL ".join(selects)
+            total = int(
+                connection.execute(
+                    f"SELECT COUNT(*) FROM ({union_sql})",  # noqa: S608
+                    values,
+                ).fetchone()[0],
+            )
+            rows = connection.execute(
+                f"""
+                SELECT * FROM ({union_sql})
+                ORDER BY date {order}, house, chamber, debate_seq {order}, s1 {order},
+                         s2 {order}, seq {order}
+                LIMIT ? OFFSET ?
+                """,  # noqa: S608
+                (*values, page_size, (page - 1) * page_size),
+            ).fetchall()
+            speech_ids = [str(row["item_id"]) for row in rows if row["kind"] == "speech"]
+            speeches: dict[str, SpeechSummary] = {}
+            if speech_ids:
+                placeholders = ", ".join("?" for _ in speech_ids)
+                speech_rows = connection.execute(
+                    f"""
+                    SELECT s.*,
+                           (SELECT COUNT(*) FROM {PARTS_TABLE} AS p
+                            WHERE p.speech_id = s.speech_id) AS part_count,
+                           (SELECT COUNT(*) FROM {PARTS_TABLE} AS p
+                            WHERE p.speech_id = s.speech_id
+                              AND p.speech_part_type = 'interjection') AS interjection_count
+                    FROM ({_SPEECHES_SQL}) AS s
+                    WHERE s.speech_id IN ({placeholders})
+                    """,  # noqa: S608
+                    speech_ids,
+                ).fetchall()
+                speeches = {str(row["speech_id"]): _speech_summary(row) for row in speech_rows}
+            divisions = {
+                str(row["item_id"]): sqlite_divisions.get_division_summary(
+                    connection,
+                    str(row["item_id"]),
+                )
+                for row in rows
+                if row["kind"] == "division"
+            }
+        items: list[ProceedingItem] = []
+        for row in rows:
+            item_id = str(row["item_id"])
+            if row["kind"] == "speech" and item_id in speeches:
+                items.append(ProceedingItem(kind="speech", speech=speeches[item_id], division=None))
+            elif row["kind"] == "division" and divisions.get(item_id) is not None:
+                items.append(
+                    ProceedingItem(kind="division", speech=None, division=divisions[item_id]),
+                )
+        return ProceedingsPage(items=items, page=page, page_size=page_size, total=total)
 
     def get_division(self, division_id: str) -> DivisionRecord | None:
         """Return one division with every recorded vote and each party's line, or None."""

@@ -294,7 +294,7 @@ def list_divisions(
     """Return a filtered page of divisions; newest first unless another order is chosen."""
     if not divisions_available(connection):
         return DivisionPage(items=[], page=page, page_size=page_size, total=0)
-    where_sql, values = _where_clause(filters)
+    where_sql, values = division_where_clause(filters)
     order_sql = _DIVISION_SORT_COLUMNS[sort].format(direction="DESC" if descending else "ASC")
     total = int(
         connection.execute(
@@ -318,6 +318,20 @@ def list_divisions(
         page_size=page_size,
         total=total,
     )
+
+
+def get_division_summary(
+    connection: sqlite3.Connection,
+    division_id: str,
+) -> DivisionSummary | None:
+    """Return one division's summary without its votes, or None."""
+    if not divisions_available(connection):
+        return None
+    row = connection.execute(
+        f"SELECT * FROM {DIVISIONS_TABLE} WHERE id = ?",  # noqa: S608
+        (division_id,),
+    ).fetchone()
+    return _division_summary(row) if row is not None else None
 
 
 def get_division(connection: sqlite3.Connection, division_id: str) -> DivisionRecord | None:
@@ -437,8 +451,8 @@ def get_member_votes(
     )
 
 
-def _where_clause(filters: DivisionFilters) -> tuple[str, tuple[str, ...]]:
-    """Build a parameterized predicate over division rows from browse filters."""
+def division_where_clause(filters: DivisionFilters) -> tuple[str, tuple[str, ...]]:
+    """Build a parameterized predicate over division rows (aliased ``d``) from browse filters."""
     clauses = ["1 = 1"]
     values: list[str] = []
     if filters.house:
@@ -463,13 +477,14 @@ def _where_clause(filters: DivisionFilters) -> tuple[str, tuple[str, ...]]:
         clauses.append(
             "(d.subdebate_1_title LIKE ? ESCAPE '\\' "
             "OR d.subdebate_2_title LIKE ? ESCAPE '\\' "
-            "OR d.debate_category LIKE ? ESCAPE '\\')",
+            "OR d.debate_category LIKE ? ESCAPE '\\' "
+            "OR COALESCE(d.question, '') LIKE ? ESCAPE '\\')",
         )
         pattern = "%" + filters.query.replace("\\", "\\\\").replace("%", "\\%").replace(
             "_",
             "\\_",
         ) + "%"
-        values.extend((pattern, pattern, pattern))
+        values.extend((pattern, pattern, pattern, pattern))
     return " AND ".join(clauses), tuple(values)
 
 

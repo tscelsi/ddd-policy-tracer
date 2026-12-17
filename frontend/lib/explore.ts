@@ -955,3 +955,18 @@ export function debateHref(debateId: string, anchor?: { speech?: string; divisio
   }
   return base;
 }
+
+export type ProceedingItem =
+  | { kind: "speech"; speech: SpeechSummary }
+  | { kind: "division"; division: DivisionSummary };
+
+/** Validate one page of a bill's speeches and divisions, in the order they were taken. */
+export function parseProceedingsPage(value: unknown): Page<ProceedingItem> {
+  return parsePage(value, (entry): ProceedingItem => {
+    const item = asRecord(entry, "proceeding");
+    const kind = asOneOf(item.kind, ["speech", "division"] as const, "kind");
+    return kind === "speech"
+      ? { kind, speech: parseSpeechSummary(item.speech) }
+      : { kind, division: parseDivisionSummary(item.division) };
+  });
+}
