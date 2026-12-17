@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from datetime import date
 from time import perf_counter
-from typing import Annotated, Literal
+from typing import Annotated
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -24,8 +24,13 @@ from ddd_policy_tracer.completion.filtering.metadata_filters import (
 from ddd_policy_tracer.completion.page_context import (
     SELECTED_PASSAGE_CHARACTER_LIMIT,
     PageContext,
+    PageContextKind,
+    PageContextRole,
     PageContextUsage,
+    PassageRole,
+    RoleSource,
     SelectedPassage,
+    StatedPageContextRole,
 )
 from ddd_policy_tracer.completion.service_layer import CompletionRun, RagCompletionService
 
@@ -146,10 +151,10 @@ class PageContextRequest(BaseModel):
 
     model_config = ConfigDict(str_strip_whitespace=True)
 
-    kind: Literal["speech", "member", "bill"]
+    kind: PageContextKind
     id: str = Field(min_length=1, max_length=256)
     passage: SelectedPassageRequest | None = None
-    role: Literal["scope", "seed"] | None = None
+    role: StatedPageContextRole | None = None
 
     def to_domain(self) -> PageContext:
         """Convert the page reference into the completion use-case contract."""
@@ -185,10 +190,10 @@ class PageContextUsageResponse(BaseModel):
     """Report how an answer used its page context and what any seed contributed."""
 
     label: str
-    role: Literal["scope", "seed", "unused"]
-    role_source: Literal["inferred", "stated"]
+    role: PageContextRole
+    role_source: RoleSource
     seed_passage_count: int | None
-    passage_role: Literal["subject", "seed"] | None
+    passage_role: PassageRole | None
 
     @classmethod
     def from_usage(cls, usage: PageContextUsage) -> PageContextUsageResponse:

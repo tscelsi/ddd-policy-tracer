@@ -501,6 +501,32 @@ class SQLiteSpeechExplorer:
             ).fetchone()
         return _bill_record(row) if row is not None else None
 
+    def get_passage_source(self, part_id: str) -> PassageSource | None:
+        """Return one stored speech part with its talker and sitting details."""
+        with closing(self._connect()) as connection:
+            row = connection.execute(
+                f"""
+                SELECT p.id, p.speech_id, p.talker_id, p.speech_content, p.date,
+                       p.house, p.chamber, {_SPEAKER_NAME_SQL} AS speaker_name
+                FROM {PARTS_TABLE} AS p
+                LEFT JOIN {TALKERS_TABLE} AS t ON t.id = p.talker_id
+                WHERE p.id = ?
+                """,  # noqa: S608
+                (part_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        return PassageSource(
+            part_id=str(row["id"]),
+            speech_id=str(row["speech_id"]),
+            talker_id=str(row["talker_id"]),
+            speaker_name=_part_speaker_name(row),
+            date=str(row["date"]),
+            house=_optional_text(row["house"]),
+            chamber=_optional_text(row["chamber"]),
+            content=str(row["speech_content"]),
+        )
+
     def _connect(self) -> sqlite3.Connection:
         """Open a read-only connection and check that speech parts have been saved."""
         connection = sqlite3.connect(self._database_uri, uri=True)
@@ -602,9 +628,7 @@ def _speech_summary(row: sqlite3.Row) -> SpeechSummary:
         chamber=str(row["chamber"]),
         debate_category=str(row["debate_category"]),
         debate_titles=[
-            str(title)
-            for title in (row["subdebate_1_title"], row["subdebate_2_title"])
-            if title
+            str(title) for title in (row["subdebate_1_title"], row["subdebate_2_title"]) if title
         ],
         bill_ids=_json_string_list(row["bill_ids"]),
         talker_id=str(row["talker_id"]),
@@ -613,9 +637,7 @@ def _speech_summary(row: sqlite3.Row) -> SpeechSummary:
         electorate=_optional_text(row["electorate"]),
         opening_text=str(row["speech_content"]),
         part_count=int(row["part_count"]) if "part_count" in keys else 1,
-        interjection_count=(
-            int(row["interjection_count"]) if "interjection_count" in keys else 0
-        ),
+        interjection_count=(int(row["interjection_count"]) if "interjection_count" in keys else 0),
     )
 
 
@@ -647,9 +669,7 @@ def _bill_record(row: sqlite3.Row) -> BillRecord:
 
 def _display_name(row: sqlite3.Row) -> str | None:
     """Present a talker as "First Last", falling back to the stored Hansard name."""
-    full_name = " ".join(
-        part for part in (row["first_name"], row["last_name"]) if part
-    ).strip()
+    full_name = " ".join(part for part in (row["first_name"], row["last_name"]) if part).strip()
     return full_name or _optional_text(row["talker_name"])
 
 
@@ -718,26 +738,4 @@ class SQLitePageContextCatalog:
 
     def passage_source(self, part_id: str) -> PassageSource | None:
         """Return one stored speech part with its talker and sitting details."""
-        with closing(self._explorer._connect()) as connection:
-            row = connection.execute(
-                f"""
-                SELECT p.id, p.speech_id, p.talker_id, p.speech_content, p.date,
-                       p.house, p.chamber, {_SPEAKER_NAME_SQL} AS speaker_name
-                FROM {PARTS_TABLE} AS p
-                LEFT JOIN {TALKERS_TABLE} AS t ON t.id = p.talker_id
-                WHERE p.id = ?
-                """,  # noqa: S608
-                (part_id,),
-            ).fetchone()
-        if row is None:
-            return None
-        return PassageSource(
-            part_id=str(row["id"]),
-            speech_id=str(row["speech_id"]),
-            talker_id=str(row["talker_id"]),
-            speaker_name=_part_speaker_name(row),
-            date=str(row["date"]),
-            house=_optional_text(row["house"]),
-            chamber=_optional_text(row["chamber"]),
-            content=str(row["speech_content"]),
-        )
+        return self._explorer.get_passage_source(part_id)

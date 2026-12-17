@@ -23,6 +23,7 @@ from ddd_policy_tracer.completion.filtering.resolvers.resolver_manager import (
     ResolverManager,
 )
 from ddd_policy_tracer.completion.page_context import (
+    InvalidPageContextError,
     PageContext,
     PageContextCatalog,
     PageContextNotFoundError,
@@ -122,6 +123,7 @@ class _ResolvedPageContext:
             selected_passage=(
                 self.request.passage.text if self.request.passage is not None else None
             ),
+            stated_role=self.request.role,
         )
 
 
@@ -367,8 +369,8 @@ class RagCompletionService:
                 applied_filters=applied_filters,
                 stage_timings_ms=tuple(stage_timings.items()),
                 no_evidence_reason=(
-                    f"The page used as a seed ({page_usage.label if page_usage else 'page'}) "
-                    "has no indexed passages, so related evidence cannot be found."
+                    "The referenced seed page has no indexed passages, so related "
+                    "evidence cannot be assessed."
                 ),
                 page_context_usage=page_usage,
             )
@@ -390,7 +392,12 @@ class RagCompletionService:
         )
         lanes = await self._resolve_evidence_lanes(extraction.evidence_lanes, filters)
         plan = replace(plan, evidence_lanes=lanes)
-        logger.info(f"Validated retrieval plan for query '{question}': {plan}")
+        logger.info(
+            "Validated retrieval plan: exact_match=%s seed_count=%s lanes=%s",
+            plan.exact_match,
+            len(plan.seed_contexts),
+            len(plan.evidence_lanes),
+        )
         candidate_exclusions = tuple(
             source_document_id
             for source_document_id in seed_source_document_ids
@@ -441,9 +448,7 @@ class RagCompletionService:
         logger.info(f"Retrieved {len(evidence)} evidence passages")
         logger.debug(f"Evidence passages: {evidence}")
         seed_context = (
-            "\n\n".join(
-                f"Seed {seed.source_document_id}:\n{seed.text}" for seed in seed_contexts
-            )
+            "\n\n".join(f"Seed {seed.source_document_id}:\n{seed.text}" for seed in seed_contexts)
             if seed_contexts
             else None
         )
@@ -719,11 +724,15 @@ class RagCompletionService:
             raise PageContextNotFoundError(
                 f"The {page_context.kind} {page_context.id!r} was not found.",
             )
-        passage_source = (
-            verify_passage(self._page_context_catalog, page_context.passage)
-            if page_context.passage is not None
-            else None
-        )
+        passage_source = None
+        if page_context.passage is not None:
+            if page_context.kind != "speech":
+                raise InvalidPageContextError("A selected passage must come from a speech page.")
+            passage_source = verify_passage(self._page_context_catalog, page_context.passage)
+            if passage_source.speech_id != page_context.id:
+                raise InvalidPageContextError(
+                    "The selected passage does not belong to the speech it was sent with.",
+                )
         return _ResolvedPageContext(page_context, subject, passage_source)
 
     async def _page_seed_contexts(
@@ -840,6 +849,18 @@ def _page_plan(
     if role == "unused":
         return _PagePlan(role, passage_role, exclude_speech_ids=exclude_speech_ids)
     if role == "scope":
+        if (
+            subject.kind == "speech"
+            and typed_talker_ids
+            and subject.main_talker_id not in typed_talker_ids
+        ):
+            raise ClarificationRequiredError(
+                f"This page is a speech by someone other than "
+                f"{', '.join(typed_speaker_names)}. Should I search this speech, "
+                "or that member's speeches?",
+            )
+        if subject.kind == "speech" and subject.id in exclude_speech_ids:
+            exclude_speech_ids = ()
         if subject.kind == "member" and typed_talker_ids and subject.id not in typed_talker_ids:
             raise ClarificationRequiredError(
                 f"This page is about {subject.label}, but the question names "

@@ -74,8 +74,10 @@ member, or bill page. References such as "this speech", "this member", "they",
 - `unused` when the question is about something else.
 Never also return the page's speech, member, or bill in `speaker_names`,
 `bill_names`, or document references. Ask for clarification only when the role
-is genuinely ambiguous and would change which evidence is searched. Use null
-when no page context is supplied.
+is genuinely ambiguous and would change which evidence is searched. When
+`page_context.stated_role` is set, the user already chose the role: return it
+as `page_context_role` and never ask about it. Use null when no page context is
+supplied.
 
 When `page_context.selected_passage` is supplied, set `passage_role` to
 `subject` when the question is about that passage itself ("is this accurate?",
@@ -244,6 +246,7 @@ def _messages(
             "kind": page_context.kind,
             "label": page_context.label,
             "selected_passage": page_context.selected_passage,
+            "stated_role": page_context.stated_role,
         }
     if context is not None:
         applied_filters = context.applied_filters

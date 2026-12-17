@@ -653,3 +653,86 @@ async def test_no_page_context_reports_no_usage(tmp_path: Path) -> None:
 
     assert run.page_context_usage is None
     assert harness.interpreter.seen_page is None
+
+
+async def test_typed_speaker_conflicting_with_speech_scope_asks_for_clarification(
+    tmp_path: Path,
+) -> None:
+    """A speech scope and a different named speaker would silently find nothing."""
+    harness = _harness(
+        tmp_path,
+        MetadataFilterExtraction(page_context_role="scope", speaker_names=("Alice",)),
+    )
+
+    run = await harness.ask(
+        "What did Alice say in this speech?",
+        PageContext(kind="speech", id="speech-bob-1"),
+    )
+
+    assert run.clarification_required
+    assert harness.embedder.texts == []
+
+
+async def test_passage_seed_from_the_scoped_speech_keeps_that_speech(tmp_path: Path) -> None:
+    """Do not exclude the speech the question explicitly scopes to."""
+    harness = _harness(
+        tmp_path,
+        MetadataFilterExtraction(page_context_role="scope", passage_role="seed"),
+    )
+    text = "Climate transitions"
+
+    run = await harness.ask(
+        "Where else in this speech is this argued?",
+        PageContext(
+            kind="speech",
+            id="speech-bob-1",
+            passage=SelectedPassage(part_id="part-bob-1", start=0, end=len(text), text=text),
+        ),
+    )
+
+    assert _cited_chunks(run) == {"bob-1-chunk"}
+
+
+async def test_passage_from_another_speech_is_rejected(tmp_path: Path) -> None:
+    """A selected passage must come from the speech page it is sent with."""
+    harness = _harness(tmp_path, MetadataFilterExtraction(page_context_role="unused"))
+    text = "A gradual"
+
+    with pytest.raises(InvalidPageContextError):
+        await harness.ask(
+            "Is this accurate?",
+            PageContext(
+                kind="speech",
+                id="speech-bob-1",
+                passage=SelectedPassage(part_id="part-alice", start=0, end=len(text), text=text),
+            ),
+        )
+
+
+async def test_passage_on_a_member_page_is_rejected(tmp_path: Path) -> None:
+    """Passages are only selected on speech pages."""
+    harness = _harness(tmp_path, MetadataFilterExtraction(page_context_role="unused"))
+    text = "A gradual"
+
+    with pytest.raises(InvalidPageContextError):
+        await harness.ask(
+            "Is this accurate?",
+            PageContext(
+                kind="member",
+                id="talker-alice",
+                passage=SelectedPassage(part_id="part-alice", start=0, end=len(text), text=text),
+            ),
+        )
+
+
+async def test_stated_role_is_told_to_the_interpreter(tmp_path: Path) -> None:
+    """The interpreter must not re-decide or question a role the user stated."""
+    harness = _harness(tmp_path, MetadataFilterExtraction(page_context_role="scope"))
+
+    await harness.ask(
+        "What did they say in this speech?",
+        PageContext(kind="speech", id="speech-bob-1", role="seed"),
+    )
+
+    assert harness.interpreter.seen_page is not None
+    assert harness.interpreter.seen_page.stated_role == "seed"

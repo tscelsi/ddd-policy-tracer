@@ -92,6 +92,7 @@ class PageContextPrompt:
     kind: PageContextKind
     label: str
     selected_passage: str | None = None
+    stated_role: StatedPageContextRole | None = None
 
 
 @dataclass(frozen=True)
