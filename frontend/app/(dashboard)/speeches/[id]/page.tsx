@@ -144,7 +144,7 @@ function TranscriptPart({
     <article
       data-part-id={part.part_id}
       className={cn(
-        "max-w-[70ch] py-4",
+        "max-w-[90ch] py-4",
         isInterjection &&
           "my-2 ml-6 border-l-2 border-kicker bg-card px-4 py-3 @md:ml-10",
       )}

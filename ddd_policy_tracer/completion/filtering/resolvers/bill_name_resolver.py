@@ -8,7 +8,6 @@ import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
 from difflib import SequenceMatcher
-from typing import Protocol
 
 from ddd_policy_tracer.completion.filtering.resolvers.base_resolver import (
     AbstractBaseResolver,
@@ -50,14 +49,6 @@ class BillResolution:
     bill_ids: tuple[str, ...] = ()
     canonical_names: tuple[str, ...] = ()
     clarification_question: str | None = None
-
-
-class AbstractBillNameResolver(Protocol):
-    """Port for resolving a bill identifier against the Hansard bill catalog."""
-
-    async def resolve(self, bill_names: Sequence[str]) -> BillResolution:
-        """Return resolved bill IDs or a question for an ambiguous bill name."""
-        ...
 
 
 class MongoBillNameResolver(AbstractBaseResolver):

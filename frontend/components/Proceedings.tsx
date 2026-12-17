@@ -221,7 +221,7 @@ function SpeechStep({ speech }: { speech: SpeechSummary }) {
             <span className="text-muted-foreground"> · {speech.electorate}</span>
           )}
         </p>
-        <p className="mt-1.5 line-clamp-3 max-w-[72ch] text-[15.5px] leading-relaxed whitespace-pre-wrap text-foreground/85">
+        <p className="mt-1.5 line-clamp-3 text-[15.5px] leading-relaxed whitespace-pre-wrap text-foreground/85">
           {speech.opening_text}
         </p>
         <p className="mt-1.5 font-sans text-[12px] text-muted-foreground">
