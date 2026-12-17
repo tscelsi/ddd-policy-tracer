@@ -30,6 +30,11 @@ logger = logging.getLogger(__name__)
 PATTERN = re.compile(r".*?(?:\(\d{2}:\d{2}\))?:")
 WHITESPACE_PATTERN = re.compile(r"\s+")
 BRACKETS = re.compile(r"\s*\([^)]*\)")
+QUESTION_PUT_PATTERN = re.compile(r"\bQuestion(?:\s+\w+){0,2}?\s+put[:.]?\s*(.*)$", re.IGNORECASE)
+QUESTION_IS_PATTERN = re.compile(
+    r"\bquestion\s+(?:now\s+)?(?:before\s+the\s+(?:House|Senate|chair)\s+)?is\s+(that\b.*)$",
+    re.IGNORECASE,
+)
 DIVISION_TIME_PATTERN = re.compile(r"\[(\d{1,2})[:.](\d{2})\]")
 
 
@@ -246,6 +251,57 @@ def extract_division_time(division_tag: Tag) -> str | None:
         return None
     match = DIVISION_TIME_PATTERN.search(header.get_text(" ", strip=True))
     return f"{int(match.group(1)):02d}:{match.group(2)}" if match else None
+
+
+def extract_division_question(division_tag: Tag, lookback: int = 12) -> str | None:
+    """Find the question a division was called on in the text just before it.
+
+    The chair puts the question before the chamber divides, either as "The
+    question is that ..." or as "Question put:" followed by the motion. Only
+    the last few paragraphs before the division, back to any earlier
+    division, are searched; None when none of them states the question.
+    """
+    paragraphs: list[str] = []
+    for sibling in division_tag.find_previous_siblings():
+        if not isinstance(sibling, Tag):
+            continue
+        if sibling.name == "division":
+            break
+        sibling_paragraphs = (
+            [sibling] if sibling.name == "p" else list(sibling.find_all("p"))
+        )
+        texts = [
+            WHITESPACE_PATTERN.sub(" ", p.get_text(" ", strip=True)).strip()
+            for p in sibling_paragraphs
+        ]
+        paragraphs = [text for text in texts if text] + paragraphs
+        if len(paragraphs) >= lookback:
+            break
+    paragraphs = paragraphs[-lookback:]
+    for index in range(len(paragraphs) - 1, -1, -1):
+        text = paragraphs[index]
+        put = QUESTION_PUT_PATTERN.search(text)
+        if put:
+            motion = put.group(1).strip()
+            if not motion and index + 1 < len(paragraphs):
+                motion = paragraphs[index + 1]
+            if motion:
+                return _as_question(motion)
+            continue
+        question = QUESTION_IS_PATTERN.search(text)
+        if question:
+            return _as_question(question.group(1))
+    return None
+
+
+def _as_question(text: str) -> str:
+    """Present a question as the motion's own words, e.g. "That the bill be read."."""
+    text = text.strip().strip('"\u201c\u201d').strip()
+    if text[:5].casefold() == "that ":
+        text = "That " + text[5:]
+    if text and text[-1] not in ".?!":
+        text += "."
+    return text
 
 
 def extract_bill_ids(debate_tag: Tag) -> list[str] | None:
@@ -514,6 +570,7 @@ class Parser:
                 unknown_pairs=unknown_pairs,
                 result=result_tag.get_text(" ", strip=True) if result_tag else "",
                 time=extract_division_time(division_tag),
+                question=extract_division_question(division_tag),
                 speech_seq=seq,
             ),
         )

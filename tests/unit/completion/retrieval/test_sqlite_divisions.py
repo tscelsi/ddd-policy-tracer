@@ -82,6 +82,7 @@ _CLOSE_VOTE = _division(
     _DAY_ONE,
     1,
     time="10:15",
+    question="That the bill be now read a second time.",
     ayes=["red-1", "red-2", "ind-1"],
     aye_count=3,
     noes=["red-3", "blue-1", "blue-2"],
@@ -126,10 +127,21 @@ def _create_database(path: Path) -> SQLiteSpeechExplorer:
         speech_part_type=SpeechPartType.SPEECH,
     )
 
+    # The reply given in the second reading after the close vote.
+    reply = part.model_copy(
+        update={
+            "subdebate_2_title": "Second Reading",
+            "subdebate_2_seq": 0,
+            "speech_seq": 2,
+            "talker_id": "blue-1",
+            "speech_content": "We will keep fighting this bill.",
+        },
+    )
+
     async def save() -> None:
         """Persist the fixture records with the ingestion repositories."""
         await SQLiteTalkerRepository(path).save_talkers(_TALKERS)
-        await SQLitePartRepository(path).save_speech_parts([part])
+        await SQLitePartRepository(path).save_speech_parts([part, reply])
         await SQLiteDivisionRepository(path).replace_sitting_day_divisions(
             [],
             [_CLOSE_VOTE, _CLEAR_VOTE],
@@ -215,6 +227,31 @@ def test_a_members_voting_record_counts_votes_against_their_party(tmp_path: Path
     assert independent.pair_count == 1
 
 
+def test_a_debate_places_each_division_among_its_speeches(tmp_path: Path) -> None:
+    """Rebuild an item of business in running order, with the question each division decided."""
+    explorer = _create_database(tmp_path / "divisions.db")
+    debate_id = f"{_DAY_ONE.isoformat()}_hor_main_1"
+
+    debate = explorer.get_debate(debate_id)
+
+    assert debate is not None
+    assert [item.kind for item in debate.items] == ["speech", "division", "speech"]
+    assert [item.stage for item in debate.items] == [None, "Second Reading", "Second Reading"]
+    division = debate.items[1].division
+    assert division is not None
+    assert division.division.question == "That the bill be now read a second time."
+    assert division.division.debate_id == debate_id
+    assert debate.items[2].speech is not None
+    assert debate.items[2].speech.debate_id == debate_id
+    assert (debate.speech_count, debate.division_count) == (2, 1)
+    assert debate.title == "Housing Bill 2025"
+    assert explorer.get_debate(f"{_DAY_TWO.isoformat()}_hor_main_7") is None
+    assert explorer.get_debate("not-a-debate") is None
+    sitting = explorer.get_sitting_day_summary(_DAY_ONE.isoformat())
+    assert sitting is not None
+    assert [(d.debate_id, d.division_count) for d in sitting.debates] == [(debate_id, 1)]
+
+
 def test_division_http_routes(tmp_path: Path) -> None:
     """Expose division lists, one division, and a member's votes over HTTP."""
     explorer = _create_database(tmp_path / "divisions.db")
@@ -227,6 +264,8 @@ def test_division_http_routes(tmp_path: Path) -> None:
         division = client.get(f"/api/explore/divisions/{_CLOSE_VOTE.division_id}")
         missing = client.get("/api/explore/divisions/missing")
         votes = client.get("/api/explore/speakers/red-3/votes?against_party=true")
+        debate = client.get(f"/api/explore/debates/{_DAY_ONE.isoformat()}_hor_main_1")
+        missing_debate = client.get("/api/explore/debates/2020-01-01_hor_main_0")
 
     assert page.status_code == 200
     assert page.json()["total"] == 2
@@ -234,6 +273,8 @@ def test_division_http_routes(tmp_path: Path) -> None:
     assert division.json()["division"]["aye_count"] == 3
     assert missing.status_code == 404
     assert votes.json()["total"] == 1
+    assert [item["kind"] for item in debate.json()["items"]] == ["speech", "division", "speech"]
+    assert missing_debate.status_code == 404
 
 
 def test_divisions_are_empty_before_any_are_saved(tmp_path: Path) -> None:

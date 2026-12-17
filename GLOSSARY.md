@@ -41,6 +41,12 @@ The words a member said in their own speeches on a bill or sitting date, countin
 A recorded vote in one chamber on a contested question. Hansard lists every member who voted aye or no (or was paired) by surname and initials, with the tally and the clerk's result line. A division belongs to the debate and stage in which it was held.
 _Avoid_: Vote (meaning the whole division; a vote is one member's aye, no or pair)
 
+**Question (of a division)**:
+The motion the chamber divided on, as the chair put it, such as "That the bill be now read a second time." It is read from the text just before the division ("The question is that ..." or "Question put: ..."); when Hansard does not state it there, it is left unrecorded rather than guessed.
+
+**Running Order**:
+An item of business as it was taken: its speeches and divisions in sequence, so each division reads with the argument that led to it and the speeches that followed. A division is read in its running order rather than on its own.
+
 **Division Outcome**:
 Whether the question put to a division was agreed to or negatived. The clerk's result line decides; when it says neither, the side with more votes carries it.
 

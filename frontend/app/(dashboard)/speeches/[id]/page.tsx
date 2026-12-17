@@ -11,7 +11,7 @@ import {
   speechTitle,
 } from "@/components/ExplorerComponents";
 import { Badge } from "@/components/ui/badge";
-import { fetchExplore, parseSpeech, type SpeechPart } from "@/lib/explore";
+import { debateHref, fetchExplore, parseSpeech, type SpeechPart } from "@/lib/explore";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -85,6 +85,15 @@ export default async function SpeechDetailPage({
             <Metadata label="Category" value={speech.debate_category} />
             <Metadata label="Speech ID" value={speech.speech_id} />
           </dl>
+          <div className="mt-5 border-t border-border pt-4">
+            <span className="label-caps">In the debate</span>
+            <Link
+              className="mt-1 block font-sans text-[13px] font-semibold text-kicker hover:underline"
+              href={debateHref(speech.debate_id, { speech: speech.speech_id })}
+            >
+              Read it in order, with the speeches and divisions around it →
+            </Link>
+          </div>
           {speech.bill_ids.length > 0 && (
             <div className="mt-5 border-t border-border pt-4">
               <span className="label-caps">Bill references</span>

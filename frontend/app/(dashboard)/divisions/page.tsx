@@ -70,7 +70,7 @@ export default async function DivisionsPage({
       <PageHeading
         eyebrow="Votes"
         title="Divisions"
-        description="When a question is contested, the chamber divides and every member’s vote is recorded. Each division below shows what was put, the tally, and the full list of names."
+        description="When a question is contested, the chamber divides and every member’s vote is recorded. Each division below shows the question put and the tally; open one to read it in its debate, with the speeches before and after."
       />
       <FilterForm clearHref="/divisions">
         <FilterField id="division-query" label="Debate or stage">

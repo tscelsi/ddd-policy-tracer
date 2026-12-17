@@ -23,11 +23,15 @@ from ddd_policy_tracer.completion.page_context import (
 )
 from ddd_policy_tracer.completion.retrieval import sqlite_divisions
 from ddd_policy_tracer.completion.retrieval.sqlite_divisions import (
+    DebateItem,
+    DebateRecord,
     DivisionFilters,
     DivisionPage,
     DivisionRecord,
     DivisionSort,
     MemberVotingRecord,
+    debate_id,
+    parse_debate_id,
 )
 
 PARTS_TABLE = "hansard_speech_parts"
@@ -121,6 +125,7 @@ class SpeechSummary:
     """Represent one speech in a result list: who gave it, where, and how it opens."""
 
     speech_id: str
+    debate_id: str
     date: str
     house: str
     chamber: str
@@ -155,6 +160,7 @@ class SpeechRecord:
     """Represent a whole speech with its interjections and continuations in order."""
 
     speech_id: str
+    debate_id: str
     date: str
     house: str
     chamber: str
@@ -454,6 +460,8 @@ class SittingDebate:
     spans several topics (as question time does); ``topics`` lists them all.
     """
 
+    debate_id: str
+
     house: str
     chamber: str
     debate_category: str
@@ -465,6 +473,7 @@ class SittingDebate:
     word_count: int
     interjection_count: int
     parties: list[PartyWords]
+    division_count: int = 0
 
 
 @dataclass(frozen=True)
@@ -659,6 +668,7 @@ class SQLiteSpeechExplorer:
         summary = _speech_summary(opening)
         return SpeechRecord(
             speech_id=summary.speech_id,
+            debate_id=summary.debate_id,
             date=summary.date,
             house=summary.house,
             chamber=summary.chamber,
@@ -1189,6 +1199,7 @@ class SQLiteSpeechExplorer:
             parties = _party_shares(connection, _SITTING_PARTS_SQL, params)
             speakers = _speaker_shares(connection, _SITTING_PARTS_SQL, params, speaker_limit)
             interjections = _interjection_flows(connection, _SITTING_PARTS_SQL, params)
+            division_counts = sqlite_divisions.count_divisions_by_debate(connection, sitting_date)
             neighbours = connection.execute(
                 f"""
                 SELECT
@@ -1201,7 +1212,7 @@ class SQLiteSpeechExplorer:
             ).fetchone()
 
         speeches = [_sitting_speech(row) for row in speech_rows]
-        debates = _sitting_debates(speech_rows)
+        debates = _sitting_debates(sitting_date, speech_rows, division_counts)
         return SittingDaySummary(
             date=sitting_date,
             previous_date=_optional_text(neighbours["previous_date"]),
@@ -1267,6 +1278,109 @@ class SQLiteSpeechExplorer:
                 sort=sort,
                 descending=direction is SortDirection.DESC,
             )
+
+    def get_debate(self, debate: str) -> DebateRecord | None:
+        """Rebuild one item of business in running order: its speeches and divisions.
+
+        Each speech is shown by its opening; each division with its question,
+        tally and votes, in the place it was held. None when nothing is saved for it.
+        """
+        place = parse_debate_id(debate)
+        if place is None:
+            return None
+        sitting_date, house, chamber, debate_seq = place
+        with closing(self._connect()) as connection:
+            speech_rows = connection.execute(
+                f"""
+                SELECT s.*,
+                       (SELECT COUNT(*) FROM {PARTS_TABLE} AS p
+                        WHERE p.speech_id = s.speech_id) AS part_count,
+                       (SELECT COUNT(*) FROM {PARTS_TABLE} AS p
+                        WHERE p.speech_id = s.speech_id
+                          AND p.speech_part_type = 'interjection') AS interjection_count,
+                       sp.subdebate_2_seq
+                FROM ({_SPEECHES_SQL}) AS s
+                JOIN {PARTS_TABLE} AS sp ON sp.speech_id = s.speech_id AND sp.part_seq = 0
+                WHERE s.date = ? AND s.house = ? AND s.chamber = ? AND s.debate_seq = ?
+                """,  # noqa: S608
+                (sitting_date, house, chamber, debate_seq),
+            ).fetchall()
+            divisions = sqlite_divisions.list_debate_divisions(
+                connection,
+                sitting_date,
+                house,
+                chamber,
+                debate_seq,
+            )
+        if not speech_rows and not divisions:
+            return None
+        placed: list[tuple[tuple[int, int, int], DebateItem]] = []
+        for row in speech_rows:
+            speech = _speech_summary(row)
+            placed.append(
+                (
+                    (
+                        int(row["subdebate_1_seq"]) if row["subdebate_1_seq"] is not None else -1,
+                        int(row["subdebate_2_seq"]) if row["subdebate_2_seq"] is not None else -1,
+                        int(row["speech_seq"]),
+                    ),
+                    DebateItem(
+                        kind="speech",
+                        topic=_optional_text(row["subdebate_1_title"]),
+                        stage=_optional_text(row["subdebate_2_title"]),
+                        speech=speech,
+                        division=None,
+                    ),
+                ),
+            )
+        for division_place, record in divisions:
+            placed.append(
+                (
+                    division_place,
+                    DebateItem(
+                        kind="division",
+                        topic=record.division.title,
+                        stage=record.division.stage,
+                        speech=None,
+                        division=record,
+                    ),
+                ),
+            )
+        items = [item for _, item in sorted(placed, key=lambda entry: entry[0])]
+        first_speech = speech_rows[0] if speech_rows else None
+        first_division = divisions[0][1].division if divisions else None
+        category = (
+            str(first_speech["debate_category"])
+            if first_speech is not None
+            else first_division.debate_category if first_division is not None else ""
+        )
+        topics = list(dict.fromkeys(item.topic for item in items if item.topic))
+        bill_ids = list(
+            dict.fromkeys(
+                bill
+                for item in items
+                for bill in (
+                    item.speech.bill_ids
+                    if item.speech is not None
+                    else item.division.division.bill_ids
+                    if item.division is not None
+                    else []
+                )
+            ),
+        )
+        return DebateRecord(
+            debate_id=debate,
+            date=sitting_date,
+            house=house,
+            chamber=chamber,
+            debate_category=category,
+            title=topics[0] if len(topics) == 1 else category,
+            topics=topics,
+            bill_ids=bill_ids,
+            speech_count=sum(1 for item in items if item.kind == "speech"),
+            division_count=sum(1 for item in items if item.kind == "division"),
+            items=items,
+        )
 
     def get_division(self, division_id: str) -> DivisionRecord | None:
         """Return one division with every recorded vote and each party's line, or None."""
@@ -1701,7 +1815,11 @@ def _sitting_speech(row: sqlite3.Row) -> SittingSpeech:
     )
 
 
-def _sitting_debates(rows: list[sqlite3.Row]) -> list[SittingDebate]:
+def _sitting_debates(
+    sitting_date: str,
+    rows: list[sqlite3.Row],
+    division_counts: dict[str, int] | None = None,
+) -> list[SittingDebate]:
     """Group a sitting date's speech rows, already in running order, into debates."""
     groups: dict[tuple[str, str, int], list[sqlite3.Row]] = {}
     for row in rows:
@@ -1712,7 +1830,7 @@ def _sitting_debates(rows: list[sqlite3.Row]) -> list[SittingDebate]:
             row,
         )
     debates: list[SittingDebate] = []
-    for (house, chamber, _), debate_rows in groups.items():
+    for (house, chamber, debate_seq), debate_rows in groups.items():
         topics = list(
             dict.fromkeys(
                 str(row["subdebate_1_title"]) for row in debate_rows if row["subdebate_1_title"]
@@ -1725,6 +1843,7 @@ def _sitting_debates(rows: list[sqlite3.Row]) -> list[SittingDebate]:
             party_words[party] = party_words.get(party, 0) + int(row["word_count"])
         debates.append(
             SittingDebate(
+                debate_id=debate_id(sitting_date, house, chamber, debate_seq),
                 house=house,
                 chamber=chamber,
                 debate_category=category,
@@ -1746,6 +1865,10 @@ def _sitting_debates(rows: list[sqlite3.Row]) -> list[SittingDebate]:
                         key=lambda item: (-item[1], item[0] or ""),
                     )
                 ],
+                division_count=(division_counts or {}).get(
+                    debate_id(sitting_date, house, chamber, debate_seq),
+                    0,
+                ),
             ),
         )
     return debates
@@ -1822,6 +1945,12 @@ def _speech_summary(row: sqlite3.Row) -> SpeechSummary:
     keys = row.keys()
     return SpeechSummary(
         speech_id=str(row["speech_id"]),
+        debate_id=debate_id(
+            str(row["date"]),
+            str(row["house"]),
+            str(row["chamber"]),
+            int(row["debate_seq"]),
+        ),
         date=str(row["date"]),
         house=str(row["house"]),
         chamber=str(row["chamber"]),

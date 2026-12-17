@@ -15,6 +15,10 @@ import json
 import sqlite3
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import TYPE_CHECKING, Literal
+
+if TYPE_CHECKING:
+    from ddd_policy_tracer.completion.retrieval.sqlite_explorer import SpeechSummary
 
 DIVISIONS_TABLE = "hansard_divisions"
 DIVISION_VOTES_TABLE = "hansard_division_votes"
@@ -54,6 +58,7 @@ class DivisionSummary:
     """Represent one division in a list: what was voted on, when, and how it went."""
 
     division_id: str
+    debate_id: str
     date: str
     time: str | None
     house: str
@@ -67,6 +72,7 @@ class DivisionSummary:
     pair_count: int
     result: str
     outcome: str
+    question: str | None
 
 
 @dataclass(frozen=True)
@@ -139,6 +145,39 @@ class MemberVotingRecord:
     total: int
 
 
+@dataclass(frozen=True)
+class DebateItem:
+    """One step of an item of business in running order: a speech or a division."""
+
+    kind: Literal["speech", "division"]
+    topic: str | None
+    stage: str | None
+    speech: SpeechSummary | None
+    division: DivisionRecord | None
+
+
+@dataclass(frozen=True)
+class DebateRecord:
+    """One item of business on a sitting day, with its speeches and divisions in order.
+
+    ``title`` is the only topic taken, or the debate's category when it spans
+    several (as question time does). A division appears where it was held, so
+    the speeches before it show what was argued and those after it what followed.
+    """
+
+    debate_id: str
+    date: str
+    house: str
+    chamber: str
+    debate_category: str
+    title: str
+    topics: list[str]
+    bill_ids: list[str]
+    speech_count: int
+    division_count: int
+    items: list[DebateItem]
+
+
 # Each matched vote with its member's party, and whether it went against that party's majority.
 _VOTES_SQL = f"""
     WITH party_lines AS (
@@ -165,6 +204,73 @@ _VOTES_SQL = f"""
             ON pl.division_id = v.division_id AND pl.party = t.party
     )
 """  # noqa: S608
+
+
+def debate_id(sitting_date: str, house: str, chamber: str, debate_seq: int) -> str:
+    """Name one item of business: its sitting date, house, chamber and place in the day."""
+    return f"{sitting_date[:10]}_{house}_{chamber}_{debate_seq}"
+
+
+def parse_debate_id(value: str) -> tuple[str, str, str, int] | None:
+    """Split a debate id into its sitting date, house, chamber and place; None if malformed."""
+    parts = value.split("_")
+    if len(parts) != 4 or not parts[3].isdigit():
+        return None
+    return parts[0], parts[1], parts[2], int(parts[3])
+
+
+def list_debate_divisions(
+    connection: sqlite3.Connection,
+    sitting_date: str,
+    house: str,
+    chamber: str,
+    debate_seq: int,
+) -> list[tuple[tuple[int, int, int], DivisionRecord]]:
+    """Return every division held in one item of business with its place in the running order.
+
+    The place is (subdebate, stage, position) with -1 for a level the division sits above.
+    """
+    if not divisions_available(connection):
+        return []
+    rows = connection.execute(
+        f"""
+        SELECT id, subdebate_1_seq, subdebate_2_seq, speech_seq FROM {DIVISIONS_TABLE}
+        WHERE date = ? AND house = ? AND chamber = ? AND debate_seq = ?
+        ORDER BY subdebate_1_seq, subdebate_2_seq, speech_seq
+        """,  # noqa: S608
+        (sitting_date, house, chamber, debate_seq),
+    ).fetchall()
+    placed: list[tuple[tuple[int, int, int], DivisionRecord]] = []
+    for row in rows:
+        record = get_division(connection, str(row["id"]))
+        if record is None:
+            continue
+        place = (
+            int(row["subdebate_1_seq"]) if row["subdebate_1_seq"] is not None else -1,
+            int(row["subdebate_2_seq"]) if row["subdebate_2_seq"] is not None else -1,
+            int(row["speech_seq"]),
+        )
+        placed.append((place, record))
+    return placed
+
+
+def count_divisions_by_debate(connection: sqlite3.Connection, sitting_date: str) -> dict[str, int]:
+    """Count the divisions held in each item of business on one sitting date."""
+    if not divisions_available(connection):
+        return {}
+    rows = connection.execute(
+        f"""
+        SELECT date, house, chamber, debate_seq, COUNT(*) AS division_count
+        FROM {DIVISIONS_TABLE} WHERE date = ?
+        GROUP BY date, house, chamber, debate_seq
+        """,  # noqa: S608
+        (sitting_date,),
+    ).fetchall()
+    return {
+        debate_id(str(row["date"]), str(row["house"]), str(row["chamber"]), int(row["debate_seq"])):
+        int(row["division_count"])
+        for row in rows
+    }
 
 
 def divisions_available(connection: sqlite3.Connection) -> bool:
@@ -372,6 +478,12 @@ def _division_summary(row: sqlite3.Row) -> DivisionSummary:
     bill_ids = json.loads(row["bill_ids"]) if row["bill_ids"] else []
     return DivisionSummary(
         division_id=str(row["id"]),
+        debate_id=debate_id(
+            str(row["date"]),
+            str(row["house"]),
+            str(row["chamber"]),
+            int(row["debate_seq"]),
+        ),
         date=str(row["date"]),
         time=row["time"] or None,
         house=str(row["house"]),
@@ -385,6 +497,7 @@ def _division_summary(row: sqlite3.Row) -> DivisionSummary:
         pair_count=int(row["pair_count"]),
         result=str(row["result"]),
         outcome=str(row["outcome"]),
+        question=(row["question"] or None) if "question" in row.keys() else None,
     )
 
 

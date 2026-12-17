@@ -298,6 +298,12 @@ class DivisionPart(Part):
         default=None,
         description="The time the chamber divided, as 'HH:MM', when Hansard records it.",
     )
+    question: str | None = Field(
+        default=None,
+        description="""The question the chamber divided on, as the chair put it,
+        e.g. 'That the amendment be agreed to.' None when Hansard's text before
+        the division does not state it.""",
+    )
 
 
 class Speech(BaseModel):

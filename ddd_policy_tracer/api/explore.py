@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict
 
 from ddd_policy_tracer.completion.retrieval.sqlite_divisions import (
+    DebateRecord,
     DivisionFilters,
     DivisionPage,
     DivisionRecord,
@@ -46,6 +47,7 @@ class SpeechSummaryResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     speech_id: str
+    debate_id: str
     date: str
     house: str
     chamber: str
@@ -93,6 +95,7 @@ class SpeechResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     speech_id: str
+    debate_id: str
     date: str
     house: str
     chamber: str
@@ -357,6 +360,7 @@ class SittingDebateResponse(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
+    debate_id: str
     house: str
     chamber: str
     debate_category: str
@@ -368,6 +372,7 @@ class SittingDebateResponse(BaseModel):
     word_count: int
     interjection_count: int
     parties: list[PartyWordsResponse]
+    division_count: int
 
 
 class SittingChamberResponse(BaseModel):
@@ -434,6 +439,7 @@ class DivisionSummaryResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     division_id: str
+    debate_id: str
     date: str
     time: str | None
     house: str
@@ -447,6 +453,7 @@ class DivisionSummaryResponse(BaseModel):
     pair_count: int
     result: str
     outcome: str
+    question: str | None
 
 
 class DivisionPageResponse(BaseModel):
@@ -520,6 +527,36 @@ class MemberVotingRecordResponse(BaseModel):
     page: int
     page_size: int
     total: int
+
+
+class DebateItemResponse(BaseModel):
+    """Expose one step of an item of business: a speech or a division, in running order."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    kind: str
+    topic: str | None
+    stage: str | None
+    speech: SpeechSummaryResponse | None
+    division: DivisionResponse | None
+
+
+class DebateResponse(BaseModel):
+    """Expose one item of business with its speeches and divisions in the order taken."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    debate_id: str
+    date: str
+    house: str
+    chamber: str
+    debate_category: str
+    title: str
+    topics: list[str]
+    bill_ids: list[str]
+    speech_count: int
+    division_count: int
+    items: list[DebateItemResponse]
 
 
 def get_speech_explorer(request: Request) -> SQLiteSpeechExplorer:
@@ -807,3 +844,12 @@ def read_member_votes(
             against_party_only=against_party,
         ),
     )
+
+
+@router.get("/explore/debates/{debate_id}", response_model=DebateResponse)
+def read_debate(debate_id: str, explorer: Explorer) -> DebateRecord:
+    """Return one item of business with its speeches and divisions in running order."""
+    debate = _browse(lambda: explorer.get_debate(debate_id))
+    if debate is None:
+        raise HTTPException(status_code=404, detail="Debate not found.")
+    return debate

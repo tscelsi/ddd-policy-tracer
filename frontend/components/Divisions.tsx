@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { Figure } from "@/components/DebateFigures";
 import {
   Entry,
   EntryTitle,
@@ -18,12 +17,14 @@ import {
   isSplit,
   marginLabel,
 } from "@/lib/divisions";
-import type {
-  DivisionOutcome,
-  DivisionSummary,
-  DivisionVote,
-  DivisionVoter,
-  PartyVote,
+import {
+  debateHref,
+  type DivisionOutcome,
+  type DivisionRecord,
+  type DivisionSummary,
+  type DivisionVote,
+  type DivisionVoter,
+  type PartyVote,
 } from "@/lib/explore";
 import { cn } from "@/lib/utils";
 
@@ -116,7 +117,7 @@ function divisionPlace(division: DivisionSummary): string[] {
   ].filter((value) => value !== "");
 }
 
-/** One division in a list, linking to its full division list. */
+/** One division in a list, with the question it decided, linking to its place in the debate. */
 export function DivisionCard({
   division,
   memberVote,
@@ -125,7 +126,7 @@ export function DivisionCard({
   memberVote?: { vote: DivisionVote; against_party: boolean };
 }) {
   return (
-    <Entry href={`/divisions/${encodeURIComponent(division.division_id)}`}>
+    <Entry href={debateHref(division.debate_id, { division: division.division_id })}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <p className="kicker">
           {[division.debate_category, division.stage].filter(Boolean).join(" · ")}
@@ -133,7 +134,8 @@ export function DivisionCard({
         <OutcomeStamp outcome={division.outcome} />
       </div>
       <EntryTitle>{division.title}</EntryTitle>
-      <MetadataRow>
+      <QuestionLine question={division.question} />
+      <MetadataRow className="mt-2">
         {divisionPlace(division).map((value) => (
           <span key={value}>{value}</span>
         ))}
@@ -176,89 +178,163 @@ export function MemberVoteMark({
   );
 }
 
-/** How each party's members voted, flagging parties that split. */
-export function PartyLines({
-  parties,
-  number,
+/** The question a division decided, as the chair put it. */
+export function QuestionLine({
+  question,
+  size = "small",
 }: {
-  parties: PartyVote[];
-  number: number;
+  question: string | null;
+  size?: "small" | "large";
 }) {
+  if (!question) {
+    return size === "large" ? (
+      <p className="font-serif text-lg text-muted-foreground italic">
+        Hansard does not state the question just before this division. The speeches above show
+        what was being decided.
+      </p>
+    ) : null;
+  }
+  return (
+    <p
+      className={cn(
+        "max-w-[72ch] font-serif text-pretty",
+        size === "large" ? "text-[1.35rem] leading-snug" : "text-[15px] text-foreground/85 italic",
+      )}
+    >
+      {size === "large" && <span className="label-caps mr-2 align-middle not-italic">Question</span>}
+      {question}
+    </p>
+  );
+}
+
+/** A division set in the running order of its debate: question, result, party lines and names. */
+export function DivisionInDebate({
+  record,
+  index,
+}: {
+  record: DivisionRecord;
+  index: number;
+}) {
+  const { division } = record;
+  const voterCount = record.voters.filter((voter) => voter.vote !== "pair").length;
+  const againstParty = record.voters.filter((voter) => voter.against_party).length;
+  return (
+    <section
+      aria-label={`Division ${index}`}
+      className="my-6 scroll-mt-6 border-y-2 border-rule bg-card px-4 py-5 target:outline-2 target:outline-offset-4 target:outline-kicker @md:px-6"
+      id={`division-${division.division_id}`}
+    >
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <p className="kicker">
+          Division {index}
+          {division.time ? ` · ${division.time}` : ""}
+        </p>
+        <OutcomeStamp outcome={division.outcome} />
+        <span className="font-sans text-[12px] text-muted-foreground">{marginLabel(division)}</span>
+        {againstParty > 0 && (
+          <span className="font-sans text-[12px] font-semibold text-kicker">
+            {pluralize(againstParty, "member")} against their party
+          </span>
+        )}
+      </div>
+      <div className="mt-2 mb-4">
+        <QuestionLine question={division.question} size="large" />
+      </div>
+      <div className="grid gap-x-10 gap-y-5 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+        <div>
+          <TallyBar division={division} size="large" />
+          {division.result && (
+            <p className="mt-3 font-serif text-muted-foreground italic">{division.result}</p>
+          )}
+        </div>
+        <PartyLineTable parties={record.parties} />
+      </div>
+      <details className="group mt-4 border-t border-border pt-3">
+        <summary className="label-caps cursor-pointer text-kicker hover:underline">
+          <span className="group-open:hidden">Show</span>
+          <span className="hidden group-open:inline">Hide</span> the {voterCount} names
+        </summary>
+        <div className="mt-4">
+          <VoteColumns unmatchedCount={record.unmatched_count} voters={record.voters} />
+        </div>
+      </details>
+    </section>
+  );
+}
+
+/** How each party's members voted, flagging parties that split. */
+export function PartyLineTable({ parties }: { parties: PartyVote[] }) {
   if (parties.length === 0) {
     return null;
   }
   const largest = Math.max(1, ...parties.map((party) => party.aye_count + party.noe_count));
   return (
-    <Figure
-      note="Each row is one party's members who were matched to the division list. Ink is ayes, the lighter tone noes; a party is marked split when its members voted on both sides."
-      number={number}
-      title="How the parties voted"
-    >
-      <table className="w-full font-sans text-[12.5px] tabular-nums">
-        <thead className="sr-only">
-          <tr>
-            <th>Party</th>
-            <th>Votes</th>
-            <th>Ayes</th>
-            <th>Noes</th>
+    <table className="w-full font-sans text-[12.5px] tabular-nums">
+      <caption className="label-caps mb-1 text-left">How the parties voted</caption>
+      <thead className="sr-only">
+        <tr>
+          <th>Party</th>
+          <th>Votes</th>
+          <th>Ayes</th>
+          <th>Noes</th>
+        </tr>
+      </thead>
+      <tbody>
+        {parties.map((party) => (
+          <tr className="border-b border-border last:border-b-0" key={party.party ?? "unknown"}>
+            <td className="w-[34%] py-1.5 pr-3">
+              <span className="flex items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className="size-2.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: partyColor(party.party) }}
+                />
+                <span className="truncate font-semibold">{partyLabel(party.party)}</span>
+                {isSplit(party) && (
+                  <span className="text-[10.5px] font-bold tracking-[0.1em] text-kicker uppercase">
+                    Split
+                  </span>
+                )}
+              </span>
+            </td>
+            <td className="py-1.5">
+              <div
+                className="flex h-2.5"
+                style={{ width: `${((party.aye_count + party.noe_count) / largest) * 100}%` }}
+              >
+                <span className="h-full bg-foreground" style={{ flexGrow: party.aye_count, flexBasis: 0 }} />
+                <span
+                  className="h-full bg-muted-foreground/35"
+                  style={{ flexGrow: party.noe_count, flexBasis: 0 }}
+                />
+              </div>
+            </td>
+            <td className="w-14 py-1.5 pl-3 text-right">{party.aye_count} aye</td>
+            <td className="w-14 py-1.5 pl-3 text-right">{party.noe_count} no</td>
           </tr>
-        </thead>
-        <tbody>
-          {parties.map((party) => (
-            <tr className="border-b border-border last:border-b-0" key={party.party ?? "unknown"}>
-              <td className="w-[34%] py-2 pr-3">
-                <span className="flex items-center gap-2">
-                  <span
-                    aria-hidden="true"
-                    className="size-2.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: partyColor(party.party) }}
-                  />
-                  <span className="truncate font-semibold">{partyLabel(party.party)}</span>
-                  {isSplit(party) && (
-                    <span className="text-[10.5px] font-bold tracking-[0.1em] text-kicker uppercase">
-                      Split
-                    </span>
-                  )}
-                </span>
-              </td>
-              <td className="py-2">
-                <div className="flex h-3" style={{ width: `${((party.aye_count + party.noe_count) / largest) * 100}%` }}>
-                  <span className="h-full bg-foreground" style={{ flexGrow: party.aye_count, flexBasis: 0 }} />
-                  <span className="h-full bg-muted-foreground/35" style={{ flexGrow: party.noe_count, flexBasis: 0 }} />
-                </div>
-              </td>
-              <td className="w-14 py-2 pl-3 text-right">{party.aye_count} aye</td>
-              <td className="w-14 py-2 pl-3 text-right">{party.noe_count} no</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </Figure>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
-/** The division list: every member's name under the side they voted on, grouped by party. */
-export function DivisionList({
+/** The division list: every name under the side they voted on, grouped by party. */
+function VoteColumns({
   voters,
-  number,
   unmatchedCount,
 }: {
   voters: DivisionVoter[];
-  number: number;
   unmatchedCount: number;
 }) {
   const sides: DivisionVote[] = ["aye", "no"];
   const pairs = voters.filter((voter) => voter.vote === "pair");
   return (
-    <Figure
-      note={
-        unmatchedCount > 0
-          ? `Names as recorded in Hansard. ${pluralize(unmatchedCount, "name")} could not be matched to a single member and ${unmatchedCount === 1 ? "is" : "are"} shown in italics. A marked name voted against most of their party.`
-          : "Names as recorded in Hansard. A marked name voted against most of their party."
-      }
-      number={number}
-      title="The division list"
-    >
+    <>
+      <p className="mb-4 text-sm text-muted-foreground italic">
+        Names as recorded in Hansard. A marked name voted against most of their party.
+        {unmatchedCount > 0 &&
+          ` ${pluralize(unmatchedCount, "name")} could not be matched to a single member and ${unmatchedCount === 1 ? "is" : "are"} shown in italics.`}
+      </p>
       <div className="grid gap-x-10 gap-y-6 @2xl:grid-cols-2">
         {sides.map((side) => (
           <VoteColumn key={side} side={side} voters={voters} />
@@ -269,7 +345,7 @@ export function DivisionList({
           <VoteColumn side="pair" voters={voters} />
         </div>
       )}
-    </Figure>
+    </>
   );
 }
 
