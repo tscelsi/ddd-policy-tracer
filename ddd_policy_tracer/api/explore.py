@@ -15,6 +15,7 @@ from ddd_policy_tracer.completion.retrieval.sqlite_explorer import (
     BillRecord,
     BillSort,
     CorpusOverview,
+    SittingDaySummary,
     SortDirection,
     SpeakerPage,
     SpeakerRecord,
@@ -221,6 +222,85 @@ class BillDebateSummaryResponse(BaseModel):
     interjections: list[InterjectionFlowResponse]
 
 
+class PartyWordsResponse(BaseModel):
+    """Expose the words one party's members said in a debate."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    party: str | None
+    word_count: int
+
+
+class SittingSpeechResponse(BaseModel):
+    """Expose one speech given on a sitting date, with its length and interruptions."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    speech_id: str
+    house: str
+    chamber: str
+    debate_category: str
+    title: str
+    talker_id: str
+    speaker_name: str
+    party: str | None
+    word_count: int
+    interjection_count: int
+
+
+class SittingDebateResponse(BaseModel):
+    """Expose one item of business taken in one chamber on a sitting date."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    house: str
+    chamber: str
+    debate_category: str
+    title: str
+    topics: list[str]
+    bill_ids: list[str]
+    speech_count: int
+    speaker_count: int
+    word_count: int
+    interjection_count: int
+    parties: list[PartyWordsResponse]
+
+
+class SittingChamberResponse(BaseModel):
+    """Expose one chamber's sitting on a date."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    house: str
+    chamber: str
+    debate_count: int
+    speech_count: int
+    speaker_count: int
+    word_count: int
+    interjection_count: int
+
+
+class SittingDaySummaryResponse(BaseModel):
+    """Expose what Parliament did on one date, across every house that sat."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    date: str
+    previous_date: str | None
+    next_date: str | None
+    speech_count: int
+    speaker_count: int
+    word_count: int
+    interjection_count: int
+    bill_ids: list[str]
+    chambers: list[SittingChamberResponse]
+    debates: list[SittingDebateResponse]
+    parties: list[BillPartyShareResponse]
+    speakers: list[BillSpeakerResponse]
+    interjections: list[InterjectionFlowResponse]
+    liveliest_speeches: list[SittingSpeechResponse]
+
+
 class PartyCountResponse(BaseModel):
     """Expose the number of speeches given by one party's members."""
 
@@ -414,4 +494,27 @@ def read_bill_debate_summary(bill_id: str, explorer: Explorer) -> BillDebateSumm
     summary = _browse(lambda: explorer.get_bill_debate_summary(bill_id))
     if summary is None:
         raise HTTPException(status_code=404, detail="Bill reference not found.")
+    return summary
+
+
+@router.get("/explore/sittings/latest", response_model=SittingDaySummaryResponse)
+def read_latest_sitting_day(explorer: Explorer) -> SittingDaySummary:
+    """Return what Parliament did on the most recent date with saved speeches."""
+
+    def latest() -> SittingDaySummary | None:
+        latest_date = explorer.latest_sitting_date()
+        return explorer.get_sitting_day_summary(latest_date) if latest_date else None
+
+    summary = _browse(latest)
+    if summary is None:
+        raise HTTPException(status_code=404, detail="No sitting days are saved yet.")
+    return summary
+
+
+@router.get("/explore/sittings/{sitting_date}", response_model=SittingDaySummaryResponse)
+def read_sitting_day(sitting_date: date, explorer: Explorer) -> SittingDaySummary:
+    """Return what Parliament did on one date, or an explicit not-found response."""
+    summary = _browse(lambda: explorer.get_sitting_day_summary(sitting_date.isoformat()))
+    if summary is None:
+        raise HTTPException(status_code=404, detail="Parliament did not sit on that date.")
     return summary

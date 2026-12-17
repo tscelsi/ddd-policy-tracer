@@ -42,7 +42,8 @@ The app loads `.env` from the repository root during startup. Set
 `RAG_DATABASE_PATH` there to the SQLite database containing `document_chunks`
 and `chunk_embeddings` (defaults to `data/new4.db`). The same database powers
 the read-only `/api/explore` browse endpoints for chunks, speakers, and bill
-references. Configure the local
+references, and the sitting day summaries behind the dashboard's Latest
+sitting page (`/api/explore/sittings/latest` and `/api/explore/sittings/{date}`). Configure the local
 Ollama instance with `OLLAMA_HOST` if it is not using the client default, and
 select the answer model with `OLLAMA_MODEL` (defaults to `llama3.1:8b`).
 Existing process environment variables take precedence over `.env`. The
