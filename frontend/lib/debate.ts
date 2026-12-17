@@ -1,4 +1,4 @@
-import type { DebateItem, DebateRecord } from "./explore";
+import type { DebateItem, DebateRecord, ProceedingItem } from "./explore";
 
 /**
  * Presentation logic for a debate's running order: where a new topic or stage
@@ -39,5 +39,28 @@ export function runningOrder(debate: Pick<DebateRecord, "items" | "topics">): Ru
       heading,
       divisionNumber: item.kind === "division" ? divisions : 0,
     };
+  });
+}
+
+/** The sitting day and house a step of proceedings belongs to, e.g. for a dateline. */
+export function proceedingSitting(item: ProceedingItem): { date: string; house: string } {
+  const source = item.kind === "speech" ? item.speech : item.division;
+  return { date: source.date.slice(0, 10), house: source.house };
+}
+
+/**
+ * Mark the steps that open a new sitting day (or move to the other house),
+ * so a chronological list can carry a dateline above each day's proceedings.
+ */
+export function withDatelines<T extends ProceedingItem>(
+  items: T[],
+): { item: T; dateline: { date: string; house: string } | null }[] {
+  let previous = "";
+  return items.map((item) => {
+    const sitting = proceedingSitting(item);
+    const key = `${sitting.date}:${sitting.house}`;
+    const dateline = key === previous ? null : sitting;
+    previous = key;
+    return { item, dateline };
   });
 }

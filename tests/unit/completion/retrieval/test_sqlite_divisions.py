@@ -14,6 +14,7 @@ from ddd_policy_tracer.completion.retrieval.sqlite_divisions import (
 )
 from ddd_policy_tracer.completion.retrieval.sqlite_explorer import (
     SortDirection,
+    SpeechFilters,
     SQLiteSpeechExplorer,
 )
 from ddd_policy_tracer.ingestion.hansard.division_repository import SQLiteDivisionRepository
@@ -252,6 +253,51 @@ def test_a_debate_places_each_division_among_its_speeches(tmp_path: Path) -> Non
     assert [(d.debate_id, d.division_count) for d in sitting.debates] == [(debate_id, 1)]
 
 
+def test_a_bills_proceedings_interleave_speeches_and_divisions(tmp_path: Path) -> None:
+    """List a bill's speeches and divisions in the order taken, optionally without divisions."""
+    explorer = _create_database(tmp_path / "divisions.db")
+
+    proceedings = explorer.list_bill_proceedings(
+        "bill-1",
+        SpeechFilters(),
+        include_divisions=True,
+        page=1,
+        page_size=10,
+    )
+    newest_first = explorer.list_bill_proceedings(
+        "bill-1",
+        SpeechFilters(),
+        include_divisions=True,
+        page=1,
+        page_size=2,
+        direction=SortDirection.DESC,
+    )
+    speeches_only = explorer.list_bill_proceedings(
+        "bill-1",
+        SpeechFilters(),
+        include_divisions=False,
+        page=1,
+        page_size=10,
+    )
+    searched = explorer.list_bill_proceedings(
+        "bill-1",
+        SpeechFilters(query="second time"),
+        include_divisions=True,
+        page=1,
+        page_size=10,
+    )
+
+    assert [item.kind for item in proceedings.items] == ["speech", "division", "speech"]
+    assert proceedings.total == 3
+    division = proceedings.items[1].division
+    assert division is not None
+    assert division.division_id == _CLOSE_VOTE.division_id
+    assert [item.kind for item in newest_first.items] == ["speech", "division"]
+    assert newest_first.total == 3
+    assert [item.kind for item in speeches_only.items] == ["speech", "speech"]
+    assert [item.kind for item in searched.items] == ["division"]
+
+
 def test_division_http_routes(tmp_path: Path) -> None:
     """Expose division lists, one division, and a member's votes over HTTP."""
     explorer = _create_database(tmp_path / "divisions.db")
@@ -265,6 +311,7 @@ def test_division_http_routes(tmp_path: Path) -> None:
         missing = client.get("/api/explore/divisions/missing")
         votes = client.get("/api/explore/speakers/red-3/votes?against_party=true")
         debate = client.get(f"/api/explore/debates/{_DAY_ONE.isoformat()}_hor_main_1")
+        proceedings = client.get("/api/explore/bills/bill-1/proceedings?divisions=false")
         missing_debate = client.get("/api/explore/debates/2020-01-01_hor_main_0")
 
     assert page.status_code == 200
@@ -275,6 +322,7 @@ def test_division_http_routes(tmp_path: Path) -> None:
     assert votes.json()["total"] == 1
     assert [item["kind"] for item in debate.json()["items"]] == ["speech", "division", "speech"]
     assert missing_debate.status_code == 404
+    assert [item["kind"] for item in proceedings.json()["items"]] == ["speech", "speech"]
 
 
 def test_divisions_are_empty_before_any_are_saved(tmp_path: Path) -> None:

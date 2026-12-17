@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { RegisterPageContext } from "@/components/ask/RegisterPageContext";
 import { BillDebateSummaryView } from "@/components/BillDebateSummary";
 import { DivisionCard } from "@/components/Divisions";
@@ -5,30 +6,32 @@ import {
   Breadcrumb,
   ColumnGrid,
   EmptyState,
-  EntryList,
   FilterField,
   FilterForm,
   FilterInput,
+  FilterSelect,
   Section,
   StatCard,
   PageHeading,
   Pagination,
   formatDate,
+  formatHouse,
   pageNumber,
+  pluralize,
   searchValue,
-  SortFields,
   SpeechCard,
   type SearchParams,
 } from "@/components/ExplorerComponents";
+import { longDate } from "@/lib/billSummary";
+import { withDatelines } from "@/lib/debate";
 import {
   fetchExplore,
   parseBill,
   parseBillDebateSummary,
-  parseDivisionPage,
-  parseSpeechPage,
+  parseProceedingsPage,
   queryString,
 } from "@/lib/explore";
-import { SPEECH_SORT, chooseSortOrder } from "@/lib/sorting";
+import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -44,37 +47,39 @@ export default async function BillDetailPage({
   const query = searchValue(paramsValue, "query");
   const dateFrom = searchValue(paramsValue, "date_from");
   const dateTo = searchValue(paramsValue, "date_to");
-  const order = chooseSortOrder(
-    SPEECH_SORT,
-    searchValue(paramsValue, "sort"),
-    searchValue(paramsValue, "direction"),
-  );
+  const direction = searchValue(paramsValue, "direction") === "desc" ? "desc" : "asc";
+  const hideDivisions = searchValue(paramsValue, "divisions") === "hide";
   const page = pageNumber(searchValue(paramsValue, "page"));
-  const pageSize = 20;
+  const pageSize = 25;
   const filters = {
     query,
     date_from: dateFrom,
     date_to: dateTo,
-    ...order,
+    direction: direction === "desc" ? "desc" : undefined,
+    divisions: hideDivisions ? "hide" : undefined,
   };
   const billId = encodeURIComponent(id);
-  const [bill, summary, divisions, speeches] = await Promise.all([
+  const pathname = `/bills/details/${billId}`;
+  const [bill, summary, proceedings] = await Promise.all([
     fetchExplore(`bills/${billId}`, parseBill),
     fetchExplore(`bills/${billId}/summary`, parseBillDebateSummary),
     fetchExplore(
-      `divisions${queryString({ bill_id: id, sort: "date", direction: "asc", page_size: 100 })}`,
-      parseDivisionPage,
-    ),
-    fetchExplore(
-      `speeches${queryString({
-        ...filters,
-        bill_id: id,
+      `bills/${billId}/proceedings${queryString({
+        query,
+        date_from: dateFrom,
+        date_to: dateTo,
+        direction,
+        divisions: hideDivisions ? "false" : undefined,
         page,
         page_size: pageSize,
       })}`,
-      parseSpeechPage,
+      parseProceedingsPage,
     ),
   ]);
+  const toggleHref = `${pathname}${queryString({
+    ...filters,
+    divisions: hideDivisions ? undefined : "hide",
+  })}#proceedings`;
 
   return (
     <>
@@ -115,60 +120,100 @@ export default async function BillDetailPage({
       <Section aria-label="The debate in figures" title="The debate in figures">
         <BillDebateSummaryView summary={summary} />
       </Section>
-      {divisions.total > 0 && (
-        <Section id="divisions" title="Divisions">
-          <p className="mb-3 max-w-3xl text-muted-foreground italic">
-            Every recorded vote taken in this bill&apos;s debates, earliest first.
-          </p>
-          <EntryList>
-            {divisions.items.map((division) => (
-              <DivisionCard division={division} key={division.division_id} />
-            ))}
-          </EntryList>
-        </Section>
-      )}
-      <Section className="border-b-0" title="Speeches">
-        <FilterForm clearHref={`/bills/details/${billId}`}>
-          <FilterField id="bill-speech-query" label="Text search">
+      <Section className="border-b-0" id="proceedings" title="Proceedings">
+        <p className="mb-1 max-w-3xl text-muted-foreground italic">
+          Every speech and division in this bill&apos;s debates, in the order they were taken.
+          Open a division to read it with the speeches around it.
+        </p>
+        <FilterForm clearHref={`${pathname}#proceedings`}>
+          <FilterField id="bill-proceedings-query" label="Text search">
             <FilterInput
               defaultValue={query}
-              id="bill-speech-query"
+              id="bill-proceedings-query"
               name="query"
-              placeholder="Search speeches..."
+              placeholder="Search speeches and questions..."
             />
           </FilterField>
-          <FilterField id="bill-speech-from" label="Earliest">
+          <FilterField id="bill-proceedings-from" label="Earliest">
             <FilterInput
               defaultValue={dateFrom}
-              id="bill-speech-from"
+              id="bill-proceedings-from"
               name="date_from"
               type="date"
             />
           </FilterField>
-          <FilterField id="bill-speech-to" label="Latest">
+          <FilterField id="bill-proceedings-to" label="Latest">
             <FilterInput
               defaultValue={dateTo}
-              id="bill-speech-to"
+              id="bill-proceedings-to"
               name="date_to"
               type="date"
             />
           </FilterField>
-          <SortFields choices={SPEECH_SORT} idPrefix="bill-speech" order={order} />
+          <FilterField id="bill-proceedings-direction" label="Order">
+            <FilterSelect
+              defaultValue={direction}
+              id="bill-proceedings-direction"
+              name="direction"
+              options={[
+                { value: "asc", label: "Earliest first" },
+                { value: "desc", label: "Latest first" },
+              ]}
+            />
+          </FilterField>
+          {hideDivisions && <input name="divisions" type="hidden" value="hide" />}
         </FilterForm>
-        {speeches.items.length > 0 ? (
-          <EntryList>
-            {speeches.items.map((speech) => (
-              <SpeechCard key={speech.speech_id} speech={speech} />
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <p className="label-caps">
+            {hideDivisions
+              ? pluralize(proceedings.total, "speech", "speeches")
+              : pluralize(proceedings.total, "speech or division", "speeches and divisions")}
+          </p>
+          <Link
+            aria-pressed={!hideDivisions}
+            className={cn(
+              "inline-flex items-center gap-2 border px-2.5 py-1 font-sans text-[12px] hover:no-underline",
+              hideDivisions
+                ? "border-border text-muted-foreground hover:border-rule hover:text-foreground"
+                : "border-rule bg-foreground text-background",
+            )}
+            href={toggleHref}
+            role="button"
+          >
+            <span
+              aria-hidden="true"
+              className={cn(
+                "size-2.5 border",
+                hideDivisions ? "border-muted-foreground" : "border-background bg-background",
+              )}
+            />
+            {hideDivisions ? "Show divisions" : "Hide divisions"}
+          </Link>
+        </div>
+        {proceedings.items.length > 0 ? (
+          <ol className="m-0 list-none border-t border-rule p-0">
+            {withDatelines(proceedings.items).map(({ item, dateline }) => (
+              <li key={item.kind === "speech" ? item.speech.speech_id : item.division.division_id}>
+                {dateline && (
+                  <p className="label-caps flex items-center gap-3 border-b border-border bg-card px-1 py-2 @md:px-3">
+                    <Link className="text-kicker hover:underline" href={`/sittings/${dateline.date}`}>
+                      {longDate(dateline.date)}
+                    </Link>
+                    <span>{formatHouse(dateline.house)}</span>
+                  </p>
+                )}
+                {item.kind === "speech" ? (
+                  <SpeechCard speech={item.speech} />
+                ) : (
+                  <DivisionCard division={item.division} />
+                )}
+              </li>
             ))}
-          </EntryList>
+          </ol>
         ) : (
-          <EmptyState>No speeches match the selected filters.</EmptyState>
+          <EmptyState>Nothing in this bill&apos;s proceedings matches the selected filters.</EmptyState>
         )}
-        <Pagination
-          filters={filters}
-          pathname={`/bills/details/${billId}`}
-          result={speeches}
-        />
+        <Pagination filters={filters} pathname={pathname} result={proceedings} />
       </Section>
     </>
   );

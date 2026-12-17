@@ -24,6 +24,7 @@ from ddd_policy_tracer.completion.retrieval.sqlite_explorer import (
     BillSort,
     CorpusOverview,
     MemberActivity,
+    ProceedingsPage,
     SittingDaySummary,
     SortDirection,
     SpeakerPage,
@@ -559,6 +560,27 @@ class DebateResponse(BaseModel):
     items: list[DebateItemResponse]
 
 
+class ProceedingItemResponse(BaseModel):
+    """Expose one step of a bill's proceedings: a speech or a division."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    kind: str
+    speech: SpeechSummaryResponse | None
+    division: DivisionSummaryResponse | None
+
+
+class ProceedingsPageResponse(BaseModel):
+    """Expose one page of a bill's speeches and divisions in the order they were taken."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    items: list[ProceedingItemResponse]
+    page: int
+    page_size: int
+    total: int
+
+
 def get_speech_explorer(request: Request) -> SQLiteSpeechExplorer:
     """Resolve the SQLite speech browse adapter from the application's lifespan state."""
     explorer = getattr(request.state, "speech_explorer", None)
@@ -853,3 +875,33 @@ def read_debate(debate_id: str, explorer: Explorer) -> DebateRecord:
     if debate is None:
         raise HTTPException(status_code=404, detail="Debate not found.")
     return debate
+
+
+@router.get("/explore/bills/{bill_id}/proceedings", response_model=ProceedingsPageResponse)
+def read_bill_proceedings(
+    bill_id: str,
+    explorer: Explorer,
+    date_from: date | None = None,
+    date_to: date | None = None,
+    query: Annotated[str | None, Query(max_length=200)] = None,
+    divisions: bool = True,
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 20,
+    direction: SortDirection = SortDirection.ASC,
+) -> ProceedingsPage:
+    """Return a bill's speeches and, unless hidden, its divisions in the order they were taken."""
+    filters = SpeechFilters(
+        date_from=date_from.isoformat() if date_from else None,
+        date_to=date_to.isoformat() if date_to else None,
+        query=query,
+    )
+    return _browse(
+        lambda: explorer.list_bill_proceedings(
+            bill_id,
+            filters,
+            include_divisions=divisions,
+            page=page,
+            page_size=page_size,
+            direction=direction,
+        ),
+    )
