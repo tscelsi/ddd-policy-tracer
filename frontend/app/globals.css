@@ -1,6 +1,9 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+/* Night edition is switched by a .dark class on <html>, set before first paint. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /*
  * Broadsheet theme: warm newsprint, ink-black type and hairline rules, with
  * one restrained red for kickers, focus rings and citations.
@@ -50,6 +53,35 @@
   --party-unknown: #8f8778;
   --chart-grid: rgb(233 226 208 / 0.08);
   --chart-heat: #e9e2d0;
+}
+
+/*
+ * Night edition: the same broadsheet printed in reverse. Warm charcoal stock,
+ * cream ink, and a lifted red so kickers keep their contrast.
+ */
+.dark {
+  color-scheme: dark;
+  --background: #14130f;
+  --foreground: #e9e2d0;
+  --card: #1c1a15;
+  --card-foreground: #e9e2d0;
+  --popover: #1c1a15;
+  --popover-foreground: #e9e2d0;
+  --primary: #e9e2d0;
+  --primary-foreground: #14130f;
+  --secondary: #26231c;
+  --secondary-foreground: #e9e2d0;
+  --muted: #24211b;
+  --muted-foreground: #a39a87;
+  --accent: #2c2820;
+  --accent-foreground: #e9e2d0;
+  --destructive: #e0675a;
+  --border: #3a352c;
+  --input: #5a5345;
+  --ring: #e06c5c;
+  --rule: #d9d1bd;
+  --kicker: #e06c5c;
+  --highlight: #4f421f;
 }
 
 @theme inline {

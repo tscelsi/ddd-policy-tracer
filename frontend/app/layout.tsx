@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Libre_Franklin, Newsreader, Source_Serif_4 } from "next/font/google";
 import "./globals.css";
 import { ConversationProvider } from "@/components/ask/ConversationProvider";
+import { themeInitScript } from "@/lib/theme";
 
 const display = Newsreader({
   subsets: ["latin"],
@@ -31,7 +32,12 @@ export default function RootLayout({
     <html
       lang="en"
       className={`${display.variable} ${body.variable} ${label.variable}`}
+      suppressHydrationWarning
     >
+      <head>
+        {/* Sets the day or night edition before first paint to avoid a flash. */}
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
       <body>
         <ConversationProvider>{children}</ConversationProvider>
       </body>
