@@ -199,6 +199,79 @@ class CorpusOverview:
     party_counts: list[PartyCount]
 
 
+@dataclass(frozen=True)
+class BillSitting:
+    """Represent one sitting day, in one chamber, on which a bill was debated."""
+
+    date: str
+    house: str
+    chamber: str
+    speech_count: int
+    speaker_count: int
+
+
+@dataclass(frozen=True)
+class BillPartyShare:
+    """Represent how much one party contributed to a bill's debates."""
+
+    party: str | None
+    speech_count: int
+    speaker_count: int
+    word_count: int
+
+
+@dataclass(frozen=True)
+class BillSpeaker:
+    """Represent one member's part in a bill's debates: what they said and the interruptions."""
+
+    talker_id: str
+    speaker_name: str
+    party: str | None
+    speech_count: int
+    word_count: int
+    interjections_made: int
+    interjections_received: int
+    first_date: str
+    latest_date: str
+
+
+@dataclass(frozen=True)
+class BillStage:
+    """Represent one stage of a bill's debates, such as its second reading."""
+
+    title: str
+    speech_count: int
+    first_date: str
+    latest_date: str
+
+
+@dataclass(frozen=True)
+class InterjectionFlow:
+    """Count interjections by members of one party during speeches by another party's members."""
+
+    from_party: str
+    to_party: str
+    count: int
+
+
+@dataclass(frozen=True)
+class BillDebateSummary:
+    """Describe where, when, and by whom a bill was debated.
+
+    Speakers are the members who gave the most words in the bill's speeches,
+    counting their speeches and continuations but not their interjections.
+    """
+
+    bill_id: str
+    word_count: int
+    interjection_count: int
+    sittings: list[BillSitting]
+    parties: list[BillPartyShare]
+    speakers: list[BillSpeaker]
+    stages: list[BillStage]
+    interjections: list[InterjectionFlow]
+
+
 # One row per speech: its opening part joined with the main speaker's details.
 _SPEECHES_SQL = f"""
     SELECT sp.speech_id, sp.date, sp.house, sp.chamber, sp.debate_category,
@@ -537,6 +610,173 @@ class SQLiteSpeechExplorer:
             ).fetchone()
         return _bill_record(row) if row is not None else None
 
+    def get_bill_debate_summary(
+        self,
+        bill_id: str,
+        *,
+        speaker_limit: int = 10,
+    ) -> BillDebateSummary | None:
+        """Summarize where, when, and by whom one bill was debated, or None if it never was."""
+        with closing(self._connect()) as connection:
+            speech_count = connection.execute(
+                f"{_BILL_PARTS_SQL} SELECT COUNT(*) FROM bill_speeches",  # noqa: S608
+                (bill_id,),
+            ).fetchone()
+            if int(speech_count[0]) == 0:
+                return None
+            totals = connection.execute(
+                f"""
+                {_BILL_PARTS_SQL}
+                SELECT COALESCE(SUM(CASE WHEN is_main THEN words END), 0) AS word_count,
+                       COALESCE(SUM(CASE WHEN speech_part_type = 'interjection'
+                                     THEN 1 END), 0) AS interjection_count
+                FROM bill_parts
+                """,  # noqa: S608
+                (bill_id,),
+            ).fetchone()
+            sitting_rows = connection.execute(
+                f"""
+                {_BILL_PARTS_SQL}
+                SELECT date, house, chamber, COUNT(*) AS speech_count,
+                       COUNT(DISTINCT talker_id) AS speaker_count
+                FROM bill_speeches
+                GROUP BY date, house, chamber
+                ORDER BY date, house, chamber
+                """,  # noqa: S608
+                (bill_id,),
+            ).fetchall()
+            party_rows = connection.execute(
+                f"""
+                {_BILL_PARTS_SQL}
+                SELECT NULLIF(s.party, '') AS party, COUNT(*) AS speech_count,
+                       COUNT(DISTINCT s.talker_id) AS speaker_count,
+                       COALESCE(SUM(w.words), 0) AS word_count
+                FROM bill_speeches AS s
+                LEFT JOIN (
+                    SELECT speech_id, SUM(words) AS words FROM bill_parts
+                    WHERE is_main GROUP BY speech_id
+                ) AS w ON w.speech_id = s.speech_id
+                GROUP BY NULLIF(s.party, '')
+                ORDER BY word_count DESC, speech_count DESC, party
+                """,  # noqa: S608
+                (bill_id,),
+            ).fetchall()
+            speaker_rows = connection.execute(
+                f"""
+                {_BILL_PARTS_SQL},
+                spoken AS (
+                    SELECT talker_id, SUM(CASE WHEN is_main THEN words ELSE 0 END) AS word_count,
+                           SUM(CASE WHEN speech_part_type = 'interjection'
+                                    THEN 1 ELSE 0 END) AS interjections_made
+                    FROM bill_parts GROUP BY talker_id
+                ),
+                received AS (
+                    SELECT main_talker_id AS talker_id, COUNT(*) AS interjections_received
+                    FROM bill_parts WHERE speech_part_type = 'interjection'
+                    GROUP BY main_talker_id
+                ),
+                speakers AS (
+                    SELECT talker_id, COUNT(*) AS speech_count,
+                           MIN(date) AS first_date, MAX(date) AS latest_date
+                    FROM bill_speeches GROUP BY talker_id
+                )
+                SELECT speakers.*, COALESCE(spoken.word_count, 0) AS word_count,
+                       COALESCE(spoken.interjections_made, 0) AS interjections_made,
+                       COALESCE(received.interjections_received, 0) AS interjections_received,
+                       t.party, {_SPEAKER_NAME_SQL} AS speaker_name
+                FROM speakers
+                LEFT JOIN spoken ON spoken.talker_id = speakers.talker_id
+                LEFT JOIN received ON received.talker_id = speakers.talker_id
+                LEFT JOIN {TALKERS_TABLE} AS t ON t.id = speakers.talker_id
+                ORDER BY word_count DESC, speech_count DESC, speakers.talker_id
+                LIMIT ?
+                """,  # noqa: S608
+                (bill_id, speaker_limit),
+            ).fetchall()
+            stage_rows = connection.execute(
+                f"""
+                {_BILL_PARTS_SQL}
+                SELECT COALESCE(NULLIF(subdebate_2_title, ''), subdebate_1_title) AS title,
+                       COUNT(*) AS speech_count, MIN(date) AS first_date,
+                       MAX(date) AS latest_date
+                FROM bill_speeches
+                GROUP BY title
+                ORDER BY first_date, latest_date, title
+                """,  # noqa: S608
+                (bill_id,),
+            ).fetchall()
+            flow_rows = connection.execute(
+                f"""
+                {_BILL_PARTS_SQL}
+                SELECT interjector.party AS from_party, speaker.party AS to_party,
+                       COUNT(*) AS count
+                FROM bill_parts AS p
+                JOIN {TALKERS_TABLE} AS interjector ON interjector.id = p.talker_id
+                JOIN {TALKERS_TABLE} AS speaker ON speaker.id = p.main_talker_id
+                WHERE p.speech_part_type = 'interjection'
+                  AND interjector.party IS NOT NULL AND interjector.party != ''
+                  AND speaker.party IS NOT NULL AND speaker.party != ''
+                GROUP BY interjector.party, speaker.party
+                ORDER BY count DESC, from_party, to_party
+                """,  # noqa: S608
+                (bill_id,),
+            ).fetchall()
+        return BillDebateSummary(
+            bill_id=bill_id,
+            word_count=int(totals["word_count"]),
+            interjection_count=int(totals["interjection_count"]),
+            sittings=[
+                BillSitting(
+                    date=str(row["date"]),
+                    house=str(row["house"]),
+                    chamber=str(row["chamber"]),
+                    speech_count=int(row["speech_count"]),
+                    speaker_count=int(row["speaker_count"]),
+                )
+                for row in sitting_rows
+            ],
+            parties=[
+                BillPartyShare(
+                    party=_optional_text(row["party"]),
+                    speech_count=int(row["speech_count"]),
+                    speaker_count=int(row["speaker_count"]),
+                    word_count=int(row["word_count"]),
+                )
+                for row in party_rows
+            ],
+            speakers=[
+                BillSpeaker(
+                    talker_id=str(row["talker_id"]),
+                    speaker_name=_part_speaker_name(row) or str(row["talker_id"]),
+                    party=_optional_text(row["party"]),
+                    speech_count=int(row["speech_count"]),
+                    word_count=int(row["word_count"]),
+                    interjections_made=int(row["interjections_made"]),
+                    interjections_received=int(row["interjections_received"]),
+                    first_date=str(row["first_date"]),
+                    latest_date=str(row["latest_date"]),
+                )
+                for row in speaker_rows
+            ],
+            stages=[
+                BillStage(
+                    title=str(row["title"]),
+                    speech_count=int(row["speech_count"]),
+                    first_date=str(row["first_date"]),
+                    latest_date=str(row["latest_date"]),
+                )
+                for row in stage_rows
+            ],
+            interjections=[
+                InterjectionFlow(
+                    from_party=str(row["from_party"]),
+                    to_party=str(row["to_party"]),
+                    count=int(row["count"]),
+                )
+                for row in flow_rows
+            ],
+        )
+
     def get_passage_source(self, part_id: str) -> PassageSource | None:
         """Return one stored speech part with its talker and sitting details."""
         with closing(self._connect()) as connection:
@@ -608,6 +848,30 @@ _BILL_SELECT_SQL = """
            COUNT(DISTINCT s.date || ':' || s.house) AS sitting_day_count,
            MAX(s.date) AS latest_date
 """
+
+
+# The speeches given in one bill's debates, and every part of them, with each
+# part's word count and whether the speech's main speaker said it. Bound to the
+# bill id; later CTEs may follow with a comma.
+_BILL_PARTS_SQL = f"""
+    WITH bill_speeches AS (
+        SELECT DISTINCT s.*
+        FROM ({_SPEECHES_SQL}) AS s
+        JOIN json_each(COALESCE(s.bill_ids, '[]')) AS bills
+        WHERE bills.value = ?
+    ),
+    bill_parts AS (
+        SELECT p.speech_id, p.talker_id, p.speech_part_type, p.date,
+               bs.talker_id AS main_talker_id,
+               p.speech_part_type != 'interjection' AND p.talker_id = bs.talker_id AS is_main,
+               CASE WHEN TRIM(p.speech_content) = '' THEN 0
+                    ELSE LENGTH(TRIM(p.speech_content))
+                         - LENGTH(REPLACE(TRIM(p.speech_content), ' ', '')) + 1
+               END AS words
+        FROM {PARTS_TABLE} AS p
+        JOIN bill_speeches AS bs ON bs.speech_id = p.speech_id
+    )
+"""  # noqa: S608
 
 
 def _where_clause(

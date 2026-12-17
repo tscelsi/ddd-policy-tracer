@@ -256,6 +256,37 @@ def test_bills_can_be_ordered_by_a_chosen_count(tmp_path: Path) -> None:
         assert bill_ids(sort, SortDirection.ASC) == ["bill-2", "bill-1"]
 
 
+def test_bill_debate_summary_shows_where_when_and_who(tmp_path: Path) -> None:
+    """Summarize a bill's sittings, parties, leading speakers, stages and interjections."""
+    database_path = tmp_path / "speeches.db"
+    _create_database(database_path)
+    explorer = SQLiteSpeechExplorer(database_path)
+
+    summary = explorer.get_bill_debate_summary("bill-1")
+
+    assert summary is not None
+    # Alex's opening and continuation count; interjections do not.
+    assert summary.word_count == 4 + 7
+    assert summary.interjection_count == 2
+    assert [(s.date, s.house, s.chamber, s.speech_count) for s in summary.sittings] == [
+        ("2025-02-01", "hor", "main", 1),
+    ]
+    assert [(p.party, p.speech_count, p.word_count) for p in summary.parties] == [
+        ("Red", 1, 11),
+    ]
+    alex = summary.speakers[0]
+    assert (alex.speaker_name, alex.party, alex.word_count) == ("Alex Example", "Red", 11)
+    assert (alex.interjections_made, alex.interjections_received) == (0, 2)
+    assert [(stage.title, stage.speech_count) for stage in summary.stages] == [
+        ("Second Reading", 1),
+    ]
+    # The chair has no party, so only Blair's interjection is a party-to-party flow.
+    assert [(f.from_party, f.to_party, f.count) for f in summary.interjections] == [
+        ("Blue", "Red", 1),
+    ]
+    assert explorer.get_bill_debate_summary("missing") is None
+
+
 def test_explorer_reports_a_database_without_saved_parts(tmp_path: Path) -> None:
     """Tell the operator to save parts rather than failing with a SQL error."""
     database_path = tmp_path / "empty.db"
@@ -281,6 +312,8 @@ def test_explore_http_routes_expose_whole_speeches(tmp_path: Path) -> None:
         page = client.get("/api/explore/speeches?page_size=1&speaker_id=talker-a")
         speaker = client.get("/api/explore/speakers/talker-a")
         bill = client.get("/api/explore/bills/bill-1")
+        bill_summary = client.get("/api/explore/bills/bill-2/summary")
+        missing_bill_summary = client.get("/api/explore/bills/missing/summary")
         oldest_bills = client.get("/api/explore/bills?sort=latest&direction=asc")
         bad_sort = client.get("/api/explore/bills?sort=title")
         overview = client.get("/api/explore/overview")
@@ -299,6 +332,9 @@ def test_explore_http_routes_expose_whole_speeches(tmp_path: Path) -> None:
     assert page.json()["items"][0]["interjection_count"] == 2
     assert speaker.json()["speech_count"] == 1
     assert bill.json()["speech_count"] == 1
+    assert bill_summary.json()["speakers"][0]["speaker_name"] == "Blair Sample"
+    assert bill_summary.json()["parties"][0]["word_count"] == 6
+    assert missing_bill_summary.status_code == 404
     assert [item["bill_id"] for item in oldest_bills.json()["items"]] == ["bill-1", "bill-2"]
     assert bad_sort.status_code == 422
     assert overview.json()["speech_count"] == 2

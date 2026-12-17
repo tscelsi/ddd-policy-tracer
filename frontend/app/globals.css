@@ -29,6 +29,27 @@
   --rule: #1b1915;
   --kicker: #9c2a20;
   --highlight: #f1e3b8;
+  /* Party colours for charts, by side of the chamber. Ordered Labor, Coalition,
+     crossbench, Greens, they pass the adjacent-pair colour-blindness check; every
+     party mark also carries its name. */
+  --party-labor: #c0392b;
+  --party-coalition: #2563a8;
+  --party-crossbench: #b07c0c;
+  --party-greens: #2d7234;
+  --party-unknown: #8a8170;
+  --chart-grid: rgb(27 25 21 / 0.08);
+  --chart-heat: #1b1915;
+}
+
+/* Chart colours stepped for the dark theme's charcoal surface. */
+.dark {
+  --party-labor: #e46f5e;
+  --party-coalition: #5596e2;
+  --party-crossbench: #bf8a1f;
+  --party-greens: #2e8540;
+  --party-unknown: #8f8778;
+  --chart-grid: rgb(233 226 208 / 0.08);
+  --chart-heat: #e9e2d0;
 }
 
 @theme inline {

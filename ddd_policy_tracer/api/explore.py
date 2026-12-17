@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict
 
 from ddd_policy_tracer.completion.retrieval.sqlite_explorer import (
+    BillDebateSummary,
     BillPage,
     BillRecord,
     BillSort,
@@ -141,6 +142,81 @@ class BillPageResponse(BaseModel):
     page: int
     page_size: int
     total: int
+
+
+class BillSittingResponse(BaseModel):
+    """Expose one sitting day, in one chamber, on which a bill was debated."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    date: str
+    house: str
+    chamber: str
+    speech_count: int
+    speaker_count: int
+
+
+class BillPartyShareResponse(BaseModel):
+    """Expose how much one party contributed to a bill's debates."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    party: str | None
+    speech_count: int
+    speaker_count: int
+    word_count: int
+
+
+class BillSpeakerResponse(BaseModel):
+    """Expose one member's speeches and interruptions in a bill's debates."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    talker_id: str
+    speaker_name: str
+    party: str | None
+    speech_count: int
+    word_count: int
+    interjections_made: int
+    interjections_received: int
+    first_date: str
+    latest_date: str
+
+
+class BillStageResponse(BaseModel):
+    """Expose one stage of a bill's debates."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    title: str
+    speech_count: int
+    first_date: str
+    latest_date: str
+
+
+class InterjectionFlowResponse(BaseModel):
+    """Expose how often one party's members interjected on another party's speeches."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    from_party: str
+    to_party: str
+    count: int
+
+
+class BillDebateSummaryResponse(BaseModel):
+    """Expose where, when, and by whom a bill was debated."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    bill_id: str
+    word_count: int
+    interjection_count: int
+    sittings: list[BillSittingResponse]
+    parties: list[BillPartyShareResponse]
+    speakers: list[BillSpeakerResponse]
+    stages: list[BillStageResponse]
+    interjections: list[InterjectionFlowResponse]
 
 
 class PartyCountResponse(BaseModel):
@@ -314,3 +390,12 @@ def read_bill(bill_id: str, explorer: Explorer) -> BillRecord:
     if bill is None:
         raise HTTPException(status_code=404, detail="Bill reference not found.")
     return bill
+
+
+@router.get("/explore/bills/{bill_id}/summary", response_model=BillDebateSummaryResponse)
+def read_bill_debate_summary(bill_id: str, explorer: Explorer) -> BillDebateSummary:
+    """Return where, when, and by whom a bill was debated, or an explicit not-found response."""
+    summary = _browse(lambda: explorer.get_bill_debate_summary(bill_id))
+    if summary is None:
+        raise HTTPException(status_code=404, detail="Bill reference not found.")
+    return summary

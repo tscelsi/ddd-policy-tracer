@@ -1,4 +1,5 @@
 import { RegisterPageContext } from "@/components/ask/RegisterPageContext";
+import { BillDebateSummaryView } from "@/components/BillDebateSummary";
 import {
   Breadcrumb,
   ColumnGrid,
@@ -20,6 +21,7 @@ import {
 import {
   fetchExplore,
   parseBill,
+  parseBillDebateSummary,
   parseSpeechPage,
   queryString,
 } from "@/lib/explore";
@@ -46,8 +48,9 @@ export default async function BillDetailPage({
     date_to: dateTo,
   };
   const billId = encodeURIComponent(id);
-  const [bill, speeches] = await Promise.all([
+  const [bill, summary, speeches] = await Promise.all([
     fetchExplore(`bills/${billId}`, parseBill),
+    fetchExplore(`bills/${billId}/summary`, parseBillDebateSummary),
     fetchExplore(
       `speeches${queryString({
         ...filters,
@@ -94,6 +97,9 @@ export default async function BillDetailPage({
             value={formatDate(bill.latest_date)}
           />
         </ColumnGrid>
+      </Section>
+      <Section aria-label="The debate in figures" title="The debate in figures">
+        <BillDebateSummaryView summary={summary} />
       </Section>
       <Section className="border-b-0" title="Speeches">
         <FilterForm clearHref={`/bills/details/${billId}`}>
