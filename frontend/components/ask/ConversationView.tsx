@@ -11,6 +11,10 @@ import {
   answerParts,
 } from "@/lib/completion";
 import { type SearchThread, roleLabel } from "@/lib/conversation";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 import { useConversation } from "./ConversationProvider";
 
 const suggestedQuestions = [
@@ -48,6 +52,7 @@ export function ConversationView({ variant }: { variant: "sidebar" | "full" }) {
   const [openCitation, setOpenCitation] = useState<string | null>(null);
   const { messages, threads, continuation } = conversation;
   const activeThread = continuation ? threads[continuation.threadId] : undefined;
+  const inset = variant === "sidebar" ? "mx-4" : "mx-6 sm:mx-8";
 
   async function submit(text: string) {
     if (await ask(text)) {
@@ -68,53 +73,74 @@ export function ConversationView({ variant }: { variant: "sidebar" | "full" }) {
   }
 
   return (
-    <div className={`conversation-view conversation-view-${variant}`}>
-      <div className="conversation" aria-live="polite">
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div
+        aria-live="polite"
+        className={cn(
+          "flex flex-1 flex-col",
+          variant === "sidebar" ? "overflow-y-auto px-4" : "px-6 sm:px-8",
+        )}
+      >
         {messages.length === 0 && !isLoading ? (
-          <div className="welcome">
-            <span className="welcome-symbol" aria-hidden="true">
-              ✳
+          <div className="mx-auto flex max-w-xl flex-1 flex-col items-center justify-center py-12 text-center">
+            <span aria-hidden="true" className="kicker">
+              ✶ Inquiry desk ✶
             </span>
-            <h2>What would you like to know?</h2>
-            <p>
+            <h2 className="mt-3 font-display text-3xl font-semibold tracking-[-0.01em]">
+              What would you like to know?
+            </h2>
+            <p className="mt-2 max-w-md text-muted-foreground italic">
               Ask a question about parliamentary speeches. On a speech, member, or bill
               page, the page goes along with your question.
             </p>
             {variant === "full" && (
-              <div className="suggestions" aria-label="Suggested questions">
+              <div
+                aria-label="Suggested questions"
+                className="mt-7 grid w-full max-w-lg border-t border-rule"
+              >
                 {suggestedQuestions.map((suggestion) => (
                   <button
-                    className="suggestion"
+                    className="flex items-center justify-between gap-3 border-b border-border px-1 py-3 text-left transition-colors hover:bg-card hover:text-kicker"
                     key={suggestion}
                     onClick={() => void submit(suggestion)}
                     type="button"
                   >
                     {suggestion}
-                    <span aria-hidden="true">↗</span>
+                    <span aria-hidden="true" className="text-kicker">
+                      →
+                    </span>
                   </button>
                 ))}
               </div>
             )}
           </div>
         ) : (
-          <div className="message-list">
+          <div className="flex flex-col gap-7 py-6">
             {messages.map((message) =>
               message.role === "user" ? (
-                <article className="message message-user" key={message.id}>
-                  <div className="message-label">
-                    YOU
+                <article
+                  className="ml-auto w-[min(92%,600px)] border-l-2 border-rule bg-card px-4 py-3"
+                  key={message.id}
+                >
+                  <div className="label-caps mb-1.5">
+                    You asked
                     {message.askedFrom && (
-                      <span className="asked-from"> · asked from {message.askedFrom}</span>
+                      <span className="tracking-normal normal-case">
+                        {" "}
+                        · from {message.askedFrom}
+                      </span>
                     )}
                   </div>
-                  <p>{message.text}</p>
+                  <p className="font-display text-lg leading-snug whitespace-pre-wrap">
+                    {message.text}
+                  </p>
                 </article>
               ) : "notice" in message ? (
                 <article
-                  className="message message-assistant clarification-limit"
+                  className="border-l-2 border-kicker bg-highlight/40 px-4 py-3"
                   key={message.id}
                 >
-                  <div className="message-label">PARLIAMENTARY RECORD</div>
+                  <div className="kicker mb-1.5">The record</div>
                   <p>{message.notice}</p>
                 </article>
               ) : (
@@ -137,10 +163,13 @@ export function ConversationView({ variant }: { variant: "sidebar" | "full" }) {
               ),
             )}
             {isLoading && (
-              <div className="message message-assistant loading-message">
-                <div className="message-label">PARLIAMENTARY RECORD</div>
-                <p>
-                  <span className="loading-dot" aria-hidden="true" />
+              <div>
+                <div className="kicker mb-1.5">The record</div>
+                <p className="flex items-center gap-2.5 text-muted-foreground italic">
+                  <span
+                    aria-hidden="true"
+                    className="size-2 animate-pulse rounded-full bg-kicker"
+                  />
                   Checking filters, searching speeches, and preparing an answer…
                 </p>
               </div>
@@ -149,88 +178,127 @@ export function ConversationView({ variant }: { variant: "sidebar" | "full" }) {
         )}
 
         {error && (
-          <div className="error-banner" role="alert">
+          <div
+            className="mb-5 flex flex-col gap-1 border-y-2 border-destructive py-3 text-sm text-destructive"
+            role="alert"
+          >
             <strong>We couldn’t complete that request.</strong>
-            <span>{error}</span>
+            <span className="text-foreground">{error}</span>
           </div>
         )}
       </div>
 
       {continuation && activeThread && (
-        <div className="continuation-banner" role="status">
-          <div>
-            <strong>
+        <div
+          className={cn(
+            inset,
+            "mb-2 flex flex-col gap-2 border border-rule bg-card px-3 py-2 text-sm sm:flex-row sm:items-center sm:justify-between",
+          )}
+          role="status"
+        >
+          <div className="flex min-w-0 flex-col">
+            <strong className="kicker">
               {continuation.kind === "clarification"
                 ? "Answering a clarification"
                 : "Correcting search filters"}
             </strong>
-            <span>{activeThread.originalQuestion}</span>
+            <span className="truncate italic">{activeThread.originalQuestion}</span>
           </div>
-          <button
-            className="text-button"
+          <Button
+            className="h-auto self-start p-0 font-sans text-xs"
             disabled={isLoading}
             onClick={() => {
               startFresh();
               setQuestion("");
             }}
             type="button"
+            variant="link"
           >
             Start a new question
-          </button>
+          </Button>
         </div>
       )}
 
       {!continuation && (offeredPage || currentPage) && (
-        <div className="page-context-line" role="status">
+        <div
+          className={cn(
+            inset,
+            "mb-2 flex items-start justify-between gap-2 border-y border-border py-2 font-sans text-xs",
+          )}
+          role="status"
+        >
           {offeredPage ? (
             <>
               <span>
-                Using this {pageKindLabel[offeredPage.kind]}: <strong>{offeredPage.label}</strong>
+                Using this {pageKindLabel[offeredPage.kind]}:{" "}
+                <strong className="font-serif text-sm">{offeredPage.label}</strong>
               </span>
-              <button
+              <Button
                 aria-label="Don't include this page"
-                className="text-button"
+                className="size-6 shrink-0"
                 onClick={dismissPage}
+                size="icon-xs"
                 type="button"
+                variant="ghost"
               >
                 ✕
-              </button>
+              </Button>
             </>
           ) : currentPage ? (
-            <button className="text-button" onClick={restorePage} type="button">
+            <Button
+              className="h-auto p-0 font-sans text-xs"
+              onClick={restorePage}
+              type="button"
+              variant="link"
+            >
               Include this {pageKindLabel[currentPage.kind]} with my question
-            </button>
+            </Button>
           ) : null}
         </div>
       )}
 
       {!continuation && offeredPage && passage && (
-        <div className="selected-passage" role="status">
-          <div>
-            <span className="metadata-label">SELECTED PASSAGE</span>
-            <blockquote>{passage.text}</blockquote>
+        <div
+          className={cn(inset, "mb-2 flex items-start justify-between gap-2 border border-border bg-card px-3 py-2")}
+          role="status"
+        >
+          <div className="min-w-0">
+            <span className="label-caps">Selected passage</span>
+            <blockquote className="my-1 line-clamp-5 border-l-2 border-kicker pl-3 text-sm italic">
+              {passage.text}
+            </blockquote>
             {passage.truncated && (
-              <span className="metadata-label">
+              <span className="label-caps">
                 Trimmed to one speaker’s words and at most 2,000 characters.
               </span>
             )}
           </div>
-          <button
+          <Button
             aria-label="Remove selected passage"
-            className="text-button"
+            className="size-6 shrink-0"
             onClick={removePassage}
+            size="icon-xs"
             type="button"
+            variant="ghost"
           >
             ✕
-          </button>
+          </Button>
         </div>
       )}
 
-      <form className="composer" onSubmit={handleSubmit}>
-        <label className="visually-hidden" htmlFor={`question-${variant}`}>
+      <form
+        className={cn(
+          inset,
+          "border border-rule bg-card p-2 focus-within:ring-[3px] focus-within:ring-ring/30",
+          variant === "sidebar" && "mb-4",
+        )}
+        onSubmit={handleSubmit}
+      >
+        <label className="sr-only" htmlFor={`question-${variant}`}>
           Ask a question
         </label>
-        <textarea
+        <Textarea
+          className="min-h-14 resize-y border-0 bg-transparent font-serif text-base shadow-none focus-visible:ring-0 md:text-base"
           id={`question-${variant}`}
           name="question"
           onChange={(event) => setQuestion(event.target.value)}
@@ -247,11 +315,11 @@ export function ConversationView({ variant }: { variant: "sidebar" | "full" }) {
           rows={2}
           value={question}
         />
-        <div className="composer-footer">
+        <div className="mt-1 flex items-center justify-between gap-3 px-1 font-sans text-[11px] text-muted-foreground">
           <span>Enter to send · Shift + Enter for a new line</span>
-          <button
-            className="send-button"
+          <Button
             disabled={!question.trim() || isLoading}
+            size="sm"
             type="submit"
           >
             {isLoading
@@ -261,8 +329,8 @@ export function ConversationView({ variant }: { variant: "sidebar" | "full" }) {
                 : continuation?.kind === "filter_correction"
                   ? "Rerun search"
                   : "Ask"}
-            <span aria-hidden="true">↗</span>
-          </button>
+            <span aria-hidden="true">→</span>
+          </Button>
         </div>
       </form>
     </div>
@@ -301,9 +369,11 @@ function AssistantMessage({
 }) {
   if (result.kind === "clarification") {
     return (
-      <article className="message message-assistant">
-        <div className="message-label">CLARIFICATION NEEDED</div>
-        <p className="clarification-question">{result.clarification_question}</p>
+      <article>
+        <div className="kicker mb-1.5">Clarification needed</div>
+        <p className="border-l-2 border-kicker bg-card px-4 py-3 font-display text-lg">
+          {result.clarification_question}
+        </p>
       </article>
     );
   }
@@ -324,20 +394,20 @@ function AssistantMessage({
     : [];
 
   return (
-    <article className="message message-assistant">
-      <div className="message-label">PARLIAMENTARY RECORD</div>
+    <article>
+      <div className="kicker mb-1.5">The record</div>
       {result.abstained && (
-        <div className="abstention-banner">
+        <div className="mb-3 flex flex-col gap-0.5 border-l-2 border-kicker bg-highlight/40 px-3 py-2 text-sm">
           <strong>Not enough evidence to answer confidently</strong>
           {result.abstention_reason && <span>{result.abstention_reason}</span>}
         </div>
       )}
-      <div className="answer-text">
+      <div className="text-[16.5px] leading-[1.75] [overflow-wrap:anywhere] whitespace-pre-wrap">
         {parts.map((part, index) =>
           part.kind === "citation" ? (
             <button
               aria-label={`Show source excerpt ${part.number}`}
-              className="inline-citation"
+              className="cursor-pointer px-0.5 align-super font-sans text-[0.7em] font-semibold text-kicker hover:underline"
               key={`${part.number}-${index}`}
               onClick={() => onToggleCitation(`${messageId}-${part.number}`)}
               type="button"
@@ -350,19 +420,24 @@ function AssistantMessage({
         )}
       </div>
 
-      <section className="applied-filters" aria-label="Applied search filters">
-        <div className="applied-filters-heading">SEARCH FILTERS</div>
+      <section
+        aria-label="Applied search filters"
+        className="mt-4 border-t border-border pt-3 font-sans text-xs text-muted-foreground"
+      >
+        <div className="label-caps mb-1.5">Search filters</div>
         {filterLabels.length === 0 ? (
-          <p>No metadata filters applied from your wording.</p>
+          <p className="italic">No metadata filters applied from your wording.</p>
         ) : (
-          <ul>
+          <ul className="flex flex-wrap gap-1.5">
             {filterLabels.map((label) => (
-              <li key={label}>{label}</li>
+              <li key={label}>
+                <Badge variant="outline">{label}</Badge>
+              </li>
             ))}
           </ul>
         )}
         {usage && (
-          <div className="page-usage">
+          <div className="mt-2 space-y-0.5">
             <p>{usageLabel(usage)}</p>
             {usage.role === "seed" && usage.seed_passage_count !== null && (
               <p>
@@ -382,38 +457,40 @@ function AssistantMessage({
               </p>
             )}
             {thread?.pageContext && (
-              <div className="page-usage-actions">
+              <div className="flex flex-wrap gap-3">
                 {swapRoles.map((role) => (
-                  <button
-                    className="text-button"
+                  <Button
+                    className="h-auto p-0 text-xs"
                     disabled={disabled}
                     key={role}
                     onClick={() => onSwapRole(role)}
                     type="button"
+                    variant="link"
                   >
                     Use page as “{roleLabel(role)}”
-                  </button>
+                  </Button>
                 ))}
               </div>
             )}
           </div>
         )}
         {thread && (
-          <button
-            className="text-button correct-filters-button"
+          <Button
+            className="mt-1 h-auto p-0 text-xs"
             disabled={disabled || thread.clarificationCount > 2}
             onClick={() => onCorrectFilters(result.applied_filters)}
             type="button"
+            variant="link"
           >
             Correct filters
-          </button>
+          </Button>
         )}
       </section>
 
       {citations.length > 0 && (
-        <section className="sources" aria-label="Sources">
-          <div className="sources-heading">
-            <span>SUPPORTING EXCERPTS</span>
+        <section aria-label="Sources" className="mt-5 border-t-2 border-rule">
+          <div className="label-caps flex items-center justify-between py-2">
+            <span>Supporting excerpts</span>
             <span>{citations.length}</span>
           </div>
           {citations.map((citation) => {
@@ -422,23 +499,31 @@ function AssistantMessage({
             const label = citationLabel(citation);
 
             return (
-              <article className="source-card" key={citation.number}>
+              <article className="border-t border-border" key={citation.number}>
                 <button
                   aria-controls={`excerpt-${citationKey}`}
                   aria-expanded={isOpen}
-                  className="source-toggle"
+                  className="flex w-full cursor-pointer items-center gap-3 py-2.5 text-left transition-colors hover:bg-card"
                   onClick={() => onToggleCitation(citationKey)}
                   type="button"
                 >
-                  <span className="source-number">[{citation.number}]</span>
-                  <span className="source-summary">{label || "Source excerpt"}</span>
-                  <span className="source-action">
+                  <span className="font-sans text-xs font-semibold text-kicker">
+                    [{citation.number}]
+                  </span>
+                  <span className="flex-1 text-sm">{label || "Source excerpt"}</span>
+                  <span className="font-sans text-[11px] whitespace-nowrap text-muted-foreground">
                     {isOpen ? "Hide excerpt" : "Read excerpt"}
                   </span>
                 </button>
-                <div className="source-detail" hidden={!isOpen} id={`excerpt-${citationKey}`}>
-                  <blockquote>{citation.passage}</blockquote>
-                  <dl className="source-metadata">
+                <div
+                  className="pb-4 pl-8"
+                  hidden={!isOpen}
+                  id={`excerpt-${citationKey}`}
+                >
+                  <blockquote className="mb-3 border-l-2 border-kicker pl-3 text-[15px] leading-relaxed whitespace-pre-wrap italic">
+                    {citation.passage}
+                  </blockquote>
+                  <dl className="flex flex-wrap gap-x-5 gap-y-2">
                     <MetadataItem label="Speaker" value={citation.speaker} />
                     <MetadataItem label="Date" value={citation.date} />
                     <MetadataItem label="House" value={citation.house} />
@@ -460,8 +545,8 @@ function MetadataItem({ label, value }: { label: string; value: string | null })
   }
   return (
     <div>
-      <dt>{label}</dt>
-      <dd>{value}</dd>
+      <dt className="label-caps">{label}</dt>
+      <dd className="text-sm">{value}</dd>
     </div>
   );
 }

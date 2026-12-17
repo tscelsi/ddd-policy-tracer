@@ -1,5 +1,11 @@
-import Link from "next/link";
 import {
+  asOptions,
+  EmptyState,
+  EntryList,
+  FilterField,
+  FilterForm,
+  FilterInput,
+  FilterSelect,
   PageHeading,
   Pagination,
   pageNumber,
@@ -54,103 +60,82 @@ export default async function SpeechesPage({
         title="Speeches"
         description="Search whole parliamentary speeches. Text search matches anything said in a speech, including interjections."
       />
-      <form className="filter-form" method="get">
-        <div className="filter-field">
-          <label htmlFor="speech-query">Text search</label>
-          <input
+      <FilterForm clearHref="/speeches">
+        <FilterField id="speech-query" label="Text search">
+          <FilterInput
+            defaultValue={query}
             id="speech-query"
             name="query"
             placeholder="Search speeches..."
-            defaultValue={query}
           />
-        </div>
-        <div className="filter-field">
-          <label htmlFor="speech-party">Party</label>
-          <select defaultValue={party} id="speech-party" name="party">
-            <option value="">All parties</option>
-            {options.parties.map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="filter-field">
-          <label htmlFor="speech-electorate">Electorate</label>
-          <select
+        </FilterField>
+        <FilterField id="speech-party" label="Party">
+          <FilterSelect
+            allLabel="All parties"
+            defaultValue={party}
+            id="speech-party"
+            name="party"
+            options={asOptions(options.parties)}
+          />
+        </FilterField>
+        <FilterField id="speech-electorate" label="Electorate">
+          <FilterSelect
+            allLabel="All electorates"
             defaultValue={electorate}
             id="speech-electorate"
             name="electorate"
-          >
-            <option value="">All electorates</option>
-            {options.electorates.map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="filter-field">
-          <label htmlFor="speech-house">House</label>
-          <select defaultValue={house} id="speech-house" name="house">
-            <option value="">Both houses</option>
-            {options.houses.map((value) => (
-              <option key={value} value={value}>
-                {value === "hor" ? "House of Representatives" : value}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="filter-field">
-          <label htmlFor="speech-category">Category</label>
-          <select defaultValue={category} id="speech-category" name="category">
-            <option value="">All categories</option>
-            {options.categories.map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="filter-field">
-          <label htmlFor="speech-from">Earliest</label>
-          <input
+            options={asOptions(options.electorates)}
+          />
+        </FilterField>
+        <FilterField id="speech-house" label="House">
+          <FilterSelect
+            allLabel="Both houses"
+            defaultValue={house}
+            id="speech-house"
+            name="house"
+            options={asOptions(options.houses, (value) =>
+              value === "hor" ? "House of Representatives" : value,
+            )}
+          />
+        </FilterField>
+        <FilterField id="speech-category" label="Category">
+          <FilterSelect
+            allLabel="All categories"
+            defaultValue={category}
+            id="speech-category"
+            name="category"
+            options={asOptions(options.categories)}
+          />
+        </FilterField>
+        <FilterField id="speech-from" label="Earliest">
+          <FilterInput
+            defaultValue={dateFrom}
             id="speech-from"
             name="date_from"
             type="date"
-            defaultValue={dateFrom}
           />
-        </div>
-        <div className="filter-field">
-          <label htmlFor="speech-to">Latest</label>
-          <input
+        </FilterField>
+        <FilterField id="speech-to" label="Latest">
+          <FilterInput
+            defaultValue={dateTo}
             id="speech-to"
             name="date_to"
             type="date"
-            defaultValue={dateTo}
           />
-        </div>
-        <div className="filter-actions">
-          <button className="dashboard-button dashboard-button-primary" type="submit">
-            Apply
-          </button>
-          <Link className="dashboard-button" href="/speeches">
-            Clear
-          </Link>
-        </div>
-      </form>
+        </FilterField>
+      </FilterForm>
 
-      <p className="metadata-row" style={{ padding: "12px 0" }}>
+      <p className="label-caps pb-3">
         {results.total.toLocaleString("en-AU")} matching speeches
       </p>
       {results.items.length > 0 ? (
-        <div className="dashboard-list">
+        <EntryList>
           {results.items.map((speech) => (
             <SpeechCard key={speech.speech_id} speech={speech} />
           ))}
-        </div>
+        </EntryList>
       ) : (
-        <p className="empty-state">No speeches match the selected filters.</p>
+        <EmptyState>No speeches match the selected filters.</EmptyState>
       )}
       <Pagination
         filters={filters}

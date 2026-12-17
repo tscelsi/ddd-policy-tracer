@@ -42,6 +42,15 @@ needed, the user is asked to rephrase in a fresh question context.
 See [`../docs/COMPLETION_CLARIFICATION_UI.md`](../docs/COMPLETION_CLARIFICATION_UI.md)
 for the request/response contract and interaction details.
 
+## Styling
+
+The UI uses Tailwind CSS v4 and [shadcn/ui](https://ui.shadcn.com) components,
+which live as editable source in `components/ui/` (see `components.json`). The
+broadsheet theme (newsprint palette, serif headlines, hairline rules) is defined
+as CSS variables in `app/globals.css`; shared page pieces such as the masthead,
+page headings, filter forms and list entries are in `components/Masthead.tsx`
+and `components/ExplorerComponents.tsx`.
+
 ## Checks
 
 ```sh

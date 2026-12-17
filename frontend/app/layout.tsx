@@ -1,6 +1,21 @@
 import type { Metadata } from "next";
+import { Libre_Franklin, Newsreader, Source_Serif_4 } from "next/font/google";
 import "./globals.css";
 import { ConversationProvider } from "@/components/ask/ConversationProvider";
+
+const display = Newsreader({
+  subsets: ["latin"],
+  variable: "--nf-display",
+  axes: ["opsz"],
+  style: ["normal", "italic"],
+});
+const body = Source_Serif_4({
+  subsets: ["latin"],
+  variable: "--nf-body",
+  axes: ["opsz"],
+  style: ["normal", "italic"],
+});
+const label = Libre_Franklin({ subsets: ["latin"], variable: "--nf-label" });
 
 export const metadata: Metadata = {
   title: "Hansard Insights",
@@ -13,7 +28,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html
+      lang="en"
+      className={`${display.variable} ${body.variable} ${label.variable}`}
+    >
       <body>
         <ConversationProvider>{children}</ConversationProvider>
       </body>
