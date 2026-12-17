@@ -48,7 +48,7 @@ from ddd_policy_tracer.completion.synthesis.generators.openai_generator import (
 )
 from ddd_policy_tracer.enrichment.chunking.adapters import SQLiteDocumentChunkRepository
 from ddd_policy_tracer.enrichment.embedding import EmbeddingService
-from ddd_policy_tracer.ingestion.hansard.bill_repository import MongoBillRepository
+from ddd_policy_tracer.ingestion.hansard.bill_repository import SQLiteBillRepository
 from ddd_policy_tracer.ingestion.hansard.talker_repository import MongoTalkerRepository
 from ddd_policy_tracer.paths import DATA_DIR
 from ddd_policy_tracer.utils.db_manager import DbManager, get_db_async
@@ -141,10 +141,9 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[dict[str, object], None]:
             mongo_client,
             os.environ.get("HANSARD_MONGO_DATABASE", "tmp"),
         )
-        bill_repository = MongoBillRepository(
-            mongo_client,
-            os.environ.get("HANSARD_MONGO_DATABASE", "tmp"),
-        )
+        # Bills come from the SQLite database the Hansard pipeline writes, so bills
+        # ingested by `hansard run` (or backfilled by `hansard save-parts`) resolve.
+        bill_repository = SQLiteBillRepository(database_path)
         resolver_manager = ResolverManager(
             resolvers=[
                 MongoTalkerNameResolver(talker_repository),

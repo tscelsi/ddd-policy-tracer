@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Literal, TextIO
 
 from ddd_policy_tracer.enrichment.chunking.adapters import SQLiteDocumentChunkRepository
+from ddd_policy_tracer.ingestion.hansard.bill_repository import SQLiteBillRepository
 from ddd_policy_tracer.ingestion.hansard.part_repository import SQLitePartRepository
 from ddd_policy_tracer.ingestion.hansard.service_layer import (
     acquire_and_chunk_hansard_documents,
@@ -84,7 +85,10 @@ def run_hansard_cli(
 
     parts_parser = commands.add_parser(
         "save-parts",
-        help="Re-parse every latest persisted Hansard version and save its speech parts",
+        help=(
+            "Re-parse every latest persisted Hansard version and save its speech parts, "
+            "talkers, and bills"
+        ),
     )
     _add_state_and_database_options(parts_parser)
     parts_parser.add_argument(
@@ -101,6 +105,7 @@ def run_hansard_cli(
     chunk_repository = SQLiteDocumentChunkRepository(db_manager)
     part_repository = SQLitePartRepository(db_manager)
     talker_repository = SQLiteTalkerRepository(db_manager)
+    bill_repository = SQLiteBillRepository(db_manager)
 
     async def execute() -> int:
         """Run the selected Hansard use case and close its database connection."""
@@ -114,6 +119,7 @@ def run_hansard_cli(
                     chunk_repository=chunk_repository,
                     part_repository=part_repository,
                     talker_repository=talker_repository,
+                    bill_repository=bill_repository,
                     published_since=args.published_since,
                     limit=args.limit,
                 )
@@ -142,6 +148,7 @@ def run_hansard_cli(
                     state_path=args.state_path,
                     part_repository=part_repository,
                     talker_repository=talker_repository,
+                    bill_repository=bill_repository,
                 )
                 stdout.write(
                     "action=save-parts "
@@ -158,6 +165,7 @@ def run_hansard_cli(
                 chunk_repository=chunk_repository,
                 part_repository=part_repository,
                 talker_repository=talker_repository,
+                bill_repository=bill_repository,
             )
             stdout.write(
                 "action=recover-chunks "

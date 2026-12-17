@@ -64,19 +64,25 @@ class MongoBillNameResolver(AbstractBaseResolver):
     """Resolve canonical and shortened bill names against a cached catalog."""
 
     def __init__(self, repository: AbstractBillRepository) -> None:
-        """Accept the Mongo-backed bill repository port."""
+        """Accept the bill repository port that holds the ingested bill catalog."""
         self._repository = repository
         self._bills: tuple[Bill, ...] | None = None
         self._catalog_lock = asyncio.Lock()
 
     async def resolve(self, to_resolve: Sequence[str]) -> ResolutionResult:
-        """Return unique bill IDs, or a clarification for the first unresolved name."""
+        """Return unique bill IDs, or a clarification for the first unresolved name.
+
+        The catalog is cached, so a name that matches no cached bill reloads it
+        once: bills ingested after the catalog was loaded still resolve.
+        """
         if not to_resolve:
             return ResolutionResult()
         bills = await self._load_catalog()
+        if any(not _matching_bills(bill_name, bills) for bill_name in to_resolve):
+            bills = await self._load_catalog(refresh=True)
         resolved: dict[str, str] = {}
         for bill_name in to_resolve:
-            matches = {bill.id: bill.name for bill in bills if _matches_bill(bill_name, bill)}
+            matches = _matching_bills(bill_name, bills)
             if len(matches) != 1:
                 reason = "I couldn't find" if not matches else "I found multiple matches for"
                 return ResolutionResult(
@@ -92,14 +98,21 @@ class MongoBillNameResolver(AbstractBaseResolver):
             canonical_names=tuple(resolved.values()),
         )
 
-    async def _load_catalog(self) -> tuple[Bill, ...]:
-        """Load the bill catalog once, preserving a single concurrent repository read."""
-        if self._bills is not None:
+    async def _load_catalog(self, *, refresh: bool = False) -> tuple[Bill, ...]:
+        """Load the bill catalog once, or again on refresh, with one concurrent read."""
+        if self._bills is not None and not refresh:
             return self._bills
+        stale = self._bills
         async with self._catalog_lock:
-            if self._bills is None:
+            # Another caller may have loaded or refreshed the catalog while this one waited.
+            if self._bills is None or (refresh and self._bills is stale):
                 self._bills = tuple(await self._repository.list_bills())
         return self._bills
+
+
+def _matching_bills(bill_name: str, bills: Sequence[Bill]) -> dict[str, str]:
+    """Map the ID of each bill a name matches to its canonical name."""
+    return {bill.id: bill.name for bill in bills if _matches_bill(bill_name, bill)}
 
 
 def _matches_bill(bill_name: str, bill: Bill) -> bool:

@@ -133,3 +133,36 @@ async def test_resolver_returns_empty_result_without_loading_catalog_for_no_name
 
     assert result == ResolutionResult()
     assert repository.read_count == 0
+
+
+_GAS_BILL = Bill(id="r7400", name="Domestic Gas Reservation Bill 2026")
+
+
+@pytest.mark.parametrize(
+    "query",
+    ["Domestic Gas Reservation Bill 2026", "domestic gas reservation bill", "r7400"],
+)
+async def test_resolver_finds_bill_added_to_catalog_after_it_was_loaded(query: str) -> None:
+    """Reload a cached catalog on a miss, so newly ingested bills still resolve."""
+    repository = FakeBillRepository([_UNIVERSITIES_BILL])
+    resolver = MongoBillNameResolver(repository)
+    await resolver.resolve(["Universities Accord"])
+
+    repository.bills = [_UNIVERSITIES_BILL, _GAS_BILL]
+    result = await resolver.resolve([query])
+
+    assert result == ResolutionResult(ids=("r7400",), canonical_names=(_GAS_BILL.name,))
+    assert repository.read_count == 2
+
+
+async def test_resolver_reloads_catalog_once_for_a_name_no_bill_matches() -> None:
+    """Ask for clarification after one reload, without a reload per unmatched name."""
+    repository = FakeBillRepository([_UNIVERSITIES_BILL])
+    resolver = MongoBillNameResolver(repository)
+
+    result = await resolver.resolve(["Domestic Gas Reservation", "Gas Reservation"])
+
+    assert result.ids == ()
+    assert result.clarification_question is not None
+    assert "couldn't find" in result.clarification_question
+    assert repository.read_count == 2
