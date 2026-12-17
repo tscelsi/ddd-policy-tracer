@@ -28,7 +28,10 @@ from ddd_policy_tracer.completion.filtering.resolvers import (
     MongoTalkerNameResolver,
 )
 from ddd_policy_tracer.completion.filtering.resolvers.resolver_manager import ResolverManager
-from ddd_policy_tracer.completion.retrieval.sqlite_explorer import SQLiteSpeechExplorer
+from ddd_policy_tracer.completion.retrieval.sqlite_explorer import (
+    SQLitePageContextCatalog,
+    SQLiteSpeechExplorer,
+)
 from ddd_policy_tracer.completion.retrieval.sqlite_retrieval import SQLiteHybridRetriever
 from ddd_policy_tracer.completion.service_layer import RagCompletionService
 from ddd_policy_tracer.completion.synthesis.answer_synthesizer import (
@@ -154,6 +157,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[dict[str, object], None]:
             synthesizer=AnswerSynthesizer(create_answer_generator()),
             metadata_filter_extractor=create_metadata_filter_extractor(),
             resolver_manager=resolver_manager,
+            page_context_catalog=SQLitePageContextCatalog(database_path),
         )
         app_started = True
         yield {

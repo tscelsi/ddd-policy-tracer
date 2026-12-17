@@ -18,6 +18,7 @@ from ddd_policy_tracer.completion.filtering.metadata_filters import (
     MetadataFilterExtraction,
     MetadataFilterExtractionError,
 )
+from ddd_policy_tracer.completion.page_context import PageContextPrompt
 
 _SYSTEM_PROMPT = """Extract only metadata constraints the user requests for narrowing
 parliamentary speech retrieval. Never rewrite the question.
@@ -61,6 +62,27 @@ does not change, replace a dimension when the user corrects it, and honor
 explicit additions or removals. Use clarification answers to resolve the
 original intent; do not mistake the assistant's clarification wording for a
 user-requested constraint.
+
+When `page_context` is supplied, the question was asked from that speech,
+member, or bill page. References such as "this speech", "this member", "they",
+"this bill", or "here" refer to it. Set `page_context_role`:
+- `scope` when the question limits evidence to the page ("what did they say in
+  this speech", "what has this member said", "arguments on this bill").
+- `seed` when the page is a starting point for finding related evidence
+  elsewhere ("speeches like this", "who argues like this member", "what else
+  resembles this").
+- `unused` when the question is about something else.
+Never also return the page's speech, member, or bill in `speaker_names`,
+`bill_names`, or document references. Ask for clarification only when the role
+is genuinely ambiguous and would change which evidence is searched. When
+`page_context.stated_role` is set, the user already chose the role: return it
+as `page_context_role` and never ask about it. Use null when no page context is
+supplied.
+
+When `page_context.selected_passage` is supplied, set `passage_role` to
+`subject` when the question is about that passage itself ("is this accurate?",
+"what does this mean?") or `seed` when it asks for similar arguments elsewhere
+("who else argued this?"). Use null when no passage is supplied.
 """
 
 
@@ -108,8 +130,9 @@ class AbstractMetadataFilterExtractor(Protocol):
         *,
         reference_date: date,
         context: MetadataFilterContext | None = None,
+        page_context: PageContextPrompt | None = None,
     ) -> MetadataFilterExtraction:
-        """Return date, speaker, and unsupported constraints in the question."""
+        """Return constraints in the question and the role of any page context."""
         ...
 
 
@@ -135,11 +158,12 @@ class OllamaMetadataFilterExtractor(AbstractMetadataFilterExtractor):
         *,
         reference_date: date,
         context: MetadataFilterContext | None = None,
+        page_context: PageContextPrompt | None = None,
     ) -> MetadataFilterExtraction:
         """Extract supported and unsupported retrieval constraints from a question."""
         response = self._client.chat(
             model=self.config.model,
-            messages=_messages(question, reference_date, context),
+            messages=_messages(question, reference_date, context, page_context),
             format=METADATA_FILTER_SCHEMA,
             options={"temperature": self.config.temperature},
             stream=False,
@@ -174,11 +198,12 @@ class OpenAIMetadataFilterExtractor(AbstractMetadataFilterExtractor):
         *,
         reference_date: date,
         context: MetadataFilterContext | None = None,
+        page_context: PageContextPrompt | None = None,
     ) -> MetadataFilterExtraction:
         """Extract supported and unsupported retrieval constraints from a question."""
         response = self._client.chat.completions.create(  # type: ignore[call-overload]
             model=self.config.model,
-            messages=_messages(question, reference_date, context),
+            messages=_messages(question, reference_date, context, page_context),
             response_format={
                 "type": "json_schema",
                 "json_schema": {
@@ -209,12 +234,20 @@ def _messages(
     question: str,
     reference_date: date,
     context: MetadataFilterContext | None = None,
+    page_context: PageContextPrompt | None = None,
 ) -> list[dict[str, str]]:
     """Build the provider prompt with the current Canberra date for relative terms."""
     request: dict[str, Any] = {
         "current_canberra_date": reference_date.isoformat(),
         "question": question,
     }
+    if page_context is not None:
+        request["page_context"] = {
+            "kind": page_context.kind,
+            "label": page_context.label,
+            "selected_passage": page_context.selected_passage,
+            "stated_role": page_context.stated_role,
+        }
     if context is not None:
         applied_filters = context.applied_filters
         request["followup_context"] = {

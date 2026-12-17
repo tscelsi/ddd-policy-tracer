@@ -83,8 +83,10 @@ class HybridChunkRetriever(Protocol):
         candidate_limit: int | None = None,
         filters: MetadataFilter | None = None,
         exclude_source_document_ids: Sequence[str] = (),
+        exclude_speech_ids: Sequence[str] = (),
+        exclude_talker_ids: Sequence[str] = (),
     ) -> Sequence[RetrievedChunk]:
-        """Return ranked evidence while honoring exact scope and source exclusions."""
+        """Return ranked evidence honoring exact scope and source, speech, or talker exclusions."""
         ...
 
 

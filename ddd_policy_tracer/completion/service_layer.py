@@ -22,6 +22,20 @@ from ddd_policy_tracer.completion.filtering.metadata_filters import (
 from ddd_policy_tracer.completion.filtering.resolvers.resolver_manager import (
     ResolverManager,
 )
+from ddd_policy_tracer.completion.page_context import (
+    InvalidPageContextError,
+    PageContext,
+    PageContextCatalog,
+    PageContextNotFoundError,
+    PageContextPrompt,
+    PageContextRole,
+    PageContextUsage,
+    PageSubject,
+    PassageEvidence,
+    PassageRole,
+    PassageSource,
+    verify_passage,
+)
 from ddd_policy_tracer.completion.retrieval.plans import (
     EvidenceLane,
     RetrievalPlan,
@@ -68,6 +82,7 @@ class CompletionRun:
     clarification_question: str | None = None
     applied_filters: AppliedMetadataFilters | None = None
     stage_timings_ms: tuple[tuple[str, float], ...] = ()
+    page_context_usage: PageContextUsage | None = None
 
     @property
     def clarification_required(self) -> bool:
@@ -88,6 +103,42 @@ class _CompletionEvidence:
     evidence_context: str | None = None
     required_evidence_groups: tuple[frozenset[str], ...] = ()
     no_evidence_reason: str | None = None
+    page_context_usage: PageContextUsage | None = None
+
+
+@dataclass(frozen=True)
+class _ResolvedPageContext:
+    """A page context checked against the corpus, with its verified passage."""
+
+    request: PageContext
+    subject: PageSubject
+    passage_source: PassageSource | None
+
+    @property
+    def prompt(self) -> PageContextPrompt:
+        """Describe the page and passage to the question interpreter."""
+        return PageContextPrompt(
+            kind=self.subject.kind,
+            label=self.subject.label,
+            selected_passage=(
+                self.request.passage.text if self.request.passage is not None else None
+            ),
+            stated_role=self.request.role,
+        )
+
+
+@dataclass(frozen=True)
+class _PagePlan:
+    """How the page and passage shape candidate scope, seeds, and exclusions."""
+
+    role: PageContextRole
+    passage_role: PassageRole | None
+    speech_ids: tuple[str, ...] = ()
+    talker_ids: tuple[str, ...] = ()
+    bill_ids: tuple[str, ...] = ()
+    exclude_speech_ids: tuple[str, ...] = ()
+    exclude_talker_ids: tuple[str, ...] = ()
+    seed_filter: MetadataFilter | None = None
 
 
 class UnsupportedFilterError(ValueError):
@@ -107,13 +158,15 @@ class RagCompletionService:
         synthesizer: AnswerSynthesizer,
         metadata_filter_extractor: AbstractMetadataFilterExtractor,
         resolver_manager: ResolverManager,
+        page_context_catalog: PageContextCatalog | None = None,
     ) -> None:
-        """Accept reusable ports for extraction, speaker resolution, retrieval, and answers."""
+        """Accept reusable ports for extraction, resolution, page context, retrieval, answers."""
         self._retriever = retriever
         self._embedding_service = embedding_service
         self._synthesizer = synthesizer
         self._metadata_filter_extractor = metadata_filter_extractor
         self._resolver_manager = resolver_manager
+        self._page_context_catalog = page_context_catalog
 
     async def retrieve(
         self,
@@ -131,8 +184,14 @@ class RagCompletionService:
         *,
         limit: int = 10,
         context: MetadataFilterContext | None = None,
+        page_context: PageContext | None = None,
     ) -> _CompletionEvidence:
         """Return retrieved evidence with its validated plan and applied filter state."""
+        page = (
+            await asyncio.to_thread(self._resolve_page_context, page_context)
+            if page_context is not None
+            else None
+        )
         stage_timings: dict[str, float] = {
             "metadata_filter": 0.0,
             "embedding": 0.0,
@@ -147,6 +206,7 @@ class RagCompletionService:
             question,
             reference_date=reference_date,
             context=context,
+            page_context=page.prompt if page is not None else None,
         )
         if extraction.clarification_question is not None:
             raise ClarificationRequiredError(extraction.clarification_question)
@@ -178,6 +238,19 @@ class RagCompletionService:
             )
         bill_ids = bill_resolution.ids
         canonical_bill_names = bill_resolution.canonical_names
+        page_plan = (
+            _page_plan(
+                page,
+                extraction.page_context_role,
+                extraction.passage_role,
+                typed_talker_ids=speaker_resolution.ids,
+                typed_bill_ids=bill_ids,
+                typed_speaker_names=extraction.speaker_names,
+                typed_bill_names=extraction.bill_names,
+            )
+            if page is not None
+            else None
+        )
         document_references = tuple(
             dict.fromkeys(
                 (*extraction.source_document_references, *extraction.seed_document_references),
@@ -216,11 +289,15 @@ class RagCompletionService:
             ),
         )
         filters = MetadataFilter(
-            talker_ids=speaker_resolution.ids,
+            talker_ids=(
+                *speaker_resolution.ids,
+                *(page_plan.talker_ids if page_plan is not None else ()),
+            ),
             date_from=extraction.date_from,
             date_to=extraction.date_to,
-            bill_ids=bill_ids,
+            bill_ids=(*bill_ids, *(page_plan.bill_ids if page_plan is not None else ())),
             source_document_ids=source_document_ids,
+            speech_ids=page_plan.speech_ids if page_plan is not None else (),
         )
         applied_filters = AppliedMetadataFilters(
             date_from=extraction.date_from,
@@ -263,6 +340,51 @@ class RagCompletionService:
                 for source_document_id in seed_source_document_ids
                 if source_document_id in seed_chunks_by_document
             )
+        page_seed_passage_count: int | None = None
+        if page is not None and page_plan is not None:
+            page_seed_contexts, page_seed_passage_count = await self._page_seed_contexts(
+                question,
+                page,
+                page_plan,
+                limit=limit,
+                stage_timings=stage_timings,
+            )
+            seed_contexts = (*seed_contexts, *page_seed_contexts)
+        page_usage = (
+            PageContextUsage(
+                label=page.subject.label,
+                role=page_plan.role,
+                role_source="stated" if page.request.role is not None else "inferred",
+                seed_passage_count=page_seed_passage_count,
+                passage_role=page_plan.passage_role,
+            )
+            if page is not None and page_plan is not None
+            else None
+        )
+        if page_seed_passage_count == 0:
+            return _CompletionEvidence(
+                chunks=(),
+                lanes=(),
+                missing_lanes=("page seed evidence",),
+                applied_filters=applied_filters,
+                stage_timings_ms=tuple(stage_timings.items()),
+                no_evidence_reason=(
+                    "The referenced seed page has no indexed passages, so related "
+                    "evidence cannot be assessed."
+                ),
+                page_context_usage=page_usage,
+            )
+        subject_evidence: tuple[EvidenceChunk, ...] = ()
+        if (
+            page is not None
+            and page_plan is not None
+            and page_plan.passage_role == "subject"
+            and page.passage_source is not None
+            and page.request.passage is not None
+        ):
+            subject_evidence = (PassageEvidence(page.passage_source, page.request.passage),)
+        exclude_speech_ids = page_plan.exclude_speech_ids if page_plan is not None else ()
+        exclude_talker_ids = page_plan.exclude_talker_ids if page_plan is not None else ()
         plan = RetrievalPlan(
             question=question,
             exact_match=filters,
@@ -270,7 +392,12 @@ class RagCompletionService:
         )
         lanes = await self._resolve_evidence_lanes(extraction.evidence_lanes, filters)
         plan = replace(plan, evidence_lanes=lanes)
-        logger.info(f"Validated retrieval plan for query '{question}': {plan}")
+        logger.info(
+            "Validated retrieval plan: exact_match=%s seed_count=%s lanes=%s",
+            plan.exact_match,
+            len(plan.seed_contexts),
+            len(plan.evidence_lanes),
+        )
         candidate_exclusions = tuple(
             source_document_id
             for source_document_id in seed_source_document_ids
@@ -288,12 +415,15 @@ class RagCompletionService:
                     "The referenced seed speech has no indexed passages, so related "
                     "evidence cannot be assessed."
                 ),
+                page_context_usage=page_usage,
             )
         if plan.evidence_lanes:
             evidence, result_lanes, missing_lanes = await self._retrieve_lanes(
                 plan,
                 limit=limit,
                 exclude_source_document_ids=candidate_exclusions,
+                exclude_speech_ids=exclude_speech_ids,
+                exclude_talker_ids=exclude_talker_ids,
                 stage_timings=stage_timings,
             )
         else:
@@ -310,25 +440,26 @@ class RagCompletionService:
                 limit=limit,
                 filters=plan.exact_match,
                 exclude_source_document_ids=candidate_exclusions,
+                exclude_speech_ids=exclude_speech_ids,
+                exclude_talker_ids=exclude_talker_ids,
             )
             result_lanes = ()
             missing_lanes = ()
         logger.info(f"Retrieved {len(evidence)} evidence passages")
         logger.debug(f"Evidence passages: {evidence}")
         seed_context = (
-            "\n\n".join(
-                f"Seed speech {seed.source_document_id}:\n{seed.text}" for seed in seed_contexts
-            )
+            "\n\n".join(f"Seed {seed.source_document_id}:\n{seed.text}" for seed in seed_contexts)
             if seed_contexts
             else None
         )
         return _CompletionEvidence(
-            chunks=evidence,
+            chunks=(*subject_evidence, *evidence),
             lanes=result_lanes,
             missing_lanes=missing_lanes,
             applied_filters=applied_filters,
             stage_timings_ms=tuple(stage_timings.items()),
             seed_context=seed_context,
+            page_context_usage=page_usage,
         )
 
     async def _resolve_evidence_lanes(
@@ -370,6 +501,8 @@ class RagCompletionService:
         *,
         limit: int,
         exclude_source_document_ids: Sequence[str] = (),
+        exclude_speech_ids: Sequence[str] = (),
+        exclude_talker_ids: Sequence[str] = (),
         stage_timings: dict[str, float],
     ) -> tuple[Sequence[EvidenceChunk], tuple[EvidenceLane, ...], tuple[str, ...]]:
         """Search each lane with its own filter and result limit before combining evidence."""
@@ -391,6 +524,8 @@ class RagCompletionService:
                 limit=limit,
                 filters=lane.filters,
                 exclude_source_document_ids=exclude_source_document_ids,
+                exclude_speech_ids=exclude_speech_ids,
+                exclude_talker_ids=exclude_talker_ids,
             )
             if not lane_evidence:
                 missing_lanes.append(lane.name)
@@ -535,6 +670,7 @@ class RagCompletionService:
         *,
         limit: int = 10,
         context: MetadataFilterContext | None = None,
+        page_context: PageContext | None = None,
     ) -> CompletionRun:
         """Extract constraints, clarify unresolved intent, and answer from filtered evidence."""
         completion_started = perf_counter()
@@ -544,6 +680,7 @@ class RagCompletionService:
                 question,
                 limit=limit,
                 context=context,
+                page_context=page_context,
             )
         except (ClarificationRequiredError, UnsupportedFilterError) as exc:
             return self._clarification_run(
@@ -575,7 +712,66 @@ class RagCompletionService:
             evidence_count=len(evidence.chunks),
             applied_filters=evidence.applied_filters,
             stage_timings_ms=tuple(stage_timings.items()),
+            page_context_usage=evidence.page_context_usage,
         )
+
+    def _resolve_page_context(self, page_context: PageContext) -> _ResolvedPageContext:
+        """Check the page and any selected passage against the stored corpus."""
+        if self._page_context_catalog is None:
+            raise PageContextNotFoundError("Page context is not available in this application.")
+        subject = self._page_context_catalog.page_subject(page_context.kind, page_context.id)
+        if subject is None:
+            raise PageContextNotFoundError(
+                f"The {page_context.kind} {page_context.id!r} was not found.",
+            )
+        passage_source = None
+        if page_context.passage is not None:
+            if page_context.kind != "speech":
+                raise InvalidPageContextError("A selected passage must come from a speech page.")
+            passage_source = verify_passage(self._page_context_catalog, page_context.passage)
+            if passage_source.speech_id != page_context.id:
+                raise InvalidPageContextError(
+                    "The selected passage does not belong to the speech it was sent with.",
+                )
+        return _ResolvedPageContext(page_context, subject, passage_source)
+
+    async def _page_seed_contexts(
+        self,
+        question: str,
+        page: _ResolvedPageContext,
+        page_plan: _PagePlan,
+        *,
+        limit: int,
+        stage_timings: dict[str, float],
+    ) -> tuple[tuple[SeedDocumentContext, ...], int | None]:
+        """Collect the page's question-relevant passages and any selected-passage seed."""
+        contexts: list[SeedDocumentContext] = []
+        passage_count: int | None = None
+        if page_plan.seed_filter is not None:
+            seed_embedding = await self._embed_query(question, stage_timings)
+            seed_chunks = await self._search_hybrid(
+                stage_timings,
+                query=question,
+                query_embedding=seed_embedding,
+                limit=min(limit, 5),
+                filters=page_plan.seed_filter,
+            )
+            passage_count = len(seed_chunks)
+            if seed_chunks:
+                contexts.append(
+                    SeedDocumentContext(
+                        source_document_id=f"page {page.subject.label}",
+                        text="\n".join(chunk.chunk_text for chunk in seed_chunks),
+                    ),
+                )
+        if page_plan.passage_role == "seed" and page.request.passage is not None:
+            contexts.append(
+                SeedDocumentContext(
+                    source_document_id="selected passage",
+                    text=page.request.passage.text,
+                ),
+            )
+        return tuple(contexts), passage_count
 
     async def _embed_query(
         self,
@@ -602,6 +798,8 @@ class RagCompletionService:
         limit: int,
         filters: MetadataFilter | None,
         exclude_source_document_ids: Sequence[str] = (),
+        exclude_speech_ids: Sequence[str] = (),
+        exclude_talker_ids: Sequence[str] = (),
     ) -> Sequence[RetrievedChunk]:
         """Search hybrid candidates and record the time spent in retrieval."""
         started = perf_counter()
@@ -613,6 +811,8 @@ class RagCompletionService:
                 limit=limit,
                 filters=filters,
                 exclude_source_document_ids=exclude_source_document_ids,
+                exclude_speech_ids=exclude_speech_ids,
+                exclude_talker_ids=exclude_talker_ids,
             )
         finally:
             _record_stage_timing(stage_timings, "hybrid_retrieval", started)
@@ -625,6 +825,81 @@ class RagCompletionService:
             evidence_count=0,
             clarification_question=question,
         )
+
+
+def _page_plan(
+    page: _ResolvedPageContext,
+    inferred_role: PageContextRole | None,
+    inferred_passage_role: PassageRole | None,
+    *,
+    typed_talker_ids: tuple[str, ...],
+    typed_bill_ids: tuple[str, ...],
+    typed_speaker_names: Sequence[str],
+    typed_bill_names: Sequence[str],
+) -> _PagePlan:
+    """Turn the page's stated or inferred role into scope, seed, and exclusions."""
+    role: PageContextRole = page.request.role or inferred_role or "unused"
+    passage_role: PassageRole | None = None
+    exclude_speech_ids: tuple[str, ...] = ()
+    if page.passage_source is not None:
+        passage_role = inferred_passage_role or "subject"
+        if passage_role == "seed":
+            exclude_speech_ids = (page.passage_source.speech_id,)
+    subject = page.subject
+    if role == "unused":
+        return _PagePlan(role, passage_role, exclude_speech_ids=exclude_speech_ids)
+    if role == "scope":
+        if (
+            subject.kind == "speech"
+            and typed_talker_ids
+            and subject.main_talker_id not in typed_talker_ids
+        ):
+            raise ClarificationRequiredError(
+                f"This page is a speech by someone other than "
+                f"{', '.join(typed_speaker_names)}. Should I search this speech, "
+                "or that member's speeches?",
+            )
+        if subject.kind == "speech" and subject.id in exclude_speech_ids:
+            exclude_speech_ids = ()
+        if subject.kind == "member" and typed_talker_ids and subject.id not in typed_talker_ids:
+            raise ClarificationRequiredError(
+                f"This page is about {subject.label}, but the question names "
+                f"{', '.join(typed_speaker_names)}. Whose speeches should I search?",
+            )
+        if subject.kind == "bill" and typed_bill_ids and subject.id not in typed_bill_ids:
+            raise ClarificationRequiredError(
+                f"This page is about {subject.label}, but the question names "
+                f"{', '.join(typed_bill_names)}. Which bill should I search?",
+            )
+        return _PagePlan(
+            role,
+            passage_role,
+            speech_ids=(subject.id,) if subject.kind == "speech" else (),
+            talker_ids=(subject.id,) if subject.kind == "member" else (),
+            bill_ids=(subject.id,) if subject.kind == "bill" else (),
+            exclude_speech_ids=exclude_speech_ids,
+        )
+    if subject.kind == "speech":
+        return _PagePlan(
+            role,
+            passage_role,
+            exclude_speech_ids=(*exclude_speech_ids, subject.id),
+            seed_filter=MetadataFilter(speech_ids=(subject.id,)),
+        )
+    if subject.kind == "member":
+        return _PagePlan(
+            role,
+            passage_role,
+            exclude_speech_ids=exclude_speech_ids,
+            exclude_talker_ids=() if subject.id in typed_talker_ids else (subject.id,),
+            seed_filter=MetadataFilter(talker_ids=(subject.id,)),
+        )
+    return _PagePlan(
+        role,
+        passage_role,
+        exclude_speech_ids=exclude_speech_ids,
+        seed_filter=MetadataFilter(bill_ids=(subject.id,)),
+    )
 
 
 def _lane_filters(

@@ -53,10 +53,10 @@ async def test_resolver_matches_name_forms_and_caches_catalog() -> None:
     first = await resolver.resolve(["Tanya Plibersek", "Alex Smith", "Plibersek"])
     second = await resolver.resolve(["Tanya Plibersek"])
 
-    assert first.talker_ids == ("talker-1", "talker-2")
+    assert first.ids == ("talker-1", "talker-2")
     assert first.canonical_names == ("Plibersek, Tanya Joan MP", "Smith, Alex MP")
     assert first.clarification_question is None
-    assert second.talker_ids == ("talker-1",)
+    assert second.ids == ("talker-1",)
     assert second.canonical_names == ("Plibersek, Tanya Joan MP",)
     assert repository.calls == 1
 
@@ -69,9 +69,9 @@ async def test_resolver_requests_clarification_for_ambiguous_or_unknown_names() 
     ambiguous = await resolver.resolve(["Smith"])
     unknown = await resolver.resolve(["Unknown Member"])
 
-    assert ambiguous.talker_ids == ()
+    assert ambiguous.ids == ()
     assert "Smith" in (ambiguous.clarification_question or "")
-    assert unknown.talker_ids == ()
+    assert unknown.ids == ()
     assert "Unknown Member" in (unknown.clarification_question or "")
 
 
@@ -83,6 +83,6 @@ async def test_resolver_empty_names_does_not_load_catalog() -> None:
 
     result = await resolver.resolve([])
 
-    assert result.talker_ids == ()
+    assert result.ids == ()
     assert result.clarification_question is None
     assert repository.calls == 0

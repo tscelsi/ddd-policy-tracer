@@ -17,6 +17,10 @@ One successfully acquired snapshot of a proceedings record, including its transc
 **Speech**:
 A contribution by one primary speaker within a proceedings record. It may contain multiple ordered speech parts; text spoken by other speakers during an interjection is not part of that speech.
 
+**Debate**:
+An item of business in a proceedings record, named by its debate titles, that groups the speeches of many members. One member's contribution to it is a speech, not a debate.
+_Avoid_: Debate (meaning a single speech)
+
 **Speech Part**:
 An ordered segment within a speech, such as an initial contribution, continuation, or interjection.
 
@@ -31,3 +35,24 @@ The newest source version with successfully persisted chunks. Earlier chunk vers
 
 **Backfill**:
 A deliberate discovery run over a wider historical date range than the routine correction lookback, used to recover missed proceedings records.
+
+## Asking questions
+
+**Page Context**:
+The speech, member, or bill page a question is asked from, sent along with the question, plus any Selected Passage. The question's wording decides its Page Context Role.
+_Avoid_: Badge, context item, attachment
+
+**Page Context Role**:
+How a question uses its Page Context: as Exact-Match Scope, as a Seed, or unused when the question is about something else. It is inferred from wording and the user can swap it after the answer.
+
+**Exact-Match Scope**:
+The speeches, members, bills, and dates that evidence must come from. Identities of the same kind are alternatives; different kinds must all hold.
+_Avoid_: Exact-match context, hard filter
+
+**Seed**:
+A speech, passage, member, or bill that steers the search toward related evidence elsewhere without restricting which evidence can be found.
+_Avoid_: Seed context, hint
+
+**Selected Passage**:
+Text a user highlights within one speech part and adds to a question. It is either the subject of the question, quoted and citable, or a Seed.
+_Avoid_: Quote, snippet

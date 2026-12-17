@@ -25,6 +25,8 @@ from ddd_policy_tracer.completion.filtering.resolvers.base_resolver import (
     AbstractBaseResolver,
     ResolutionResult,
 )
+from ddd_policy_tracer.completion.filtering.resolvers.resolver_manager import ResolverManager
+from ddd_policy_tracer.completion.page_context import PageContextPrompt
 from ddd_policy_tracer.completion.retrieval.sqlite_retrieval import SQLiteHybridRetriever
 from ddd_policy_tracer.completion.service_layer import RagCompletionService
 from ddd_policy_tracer.completion.synthesis.answer_synthesizer import AnswerSynthesizer
@@ -72,6 +74,14 @@ _DOCUMENTS = (
 )
 
 
+class StubEmptyResolver:
+    """Resolve no names, as when a question carries no bill constraint."""
+
+    async def resolve(self, to_resolve: Sequence[str]) -> ResolutionResult:
+        """Return an empty resolution without a catalog lookup."""
+        return ResolutionResult()
+
+
 class FixedEmbeddingService:
     """Return a stable query vector and retain the resolved search target."""
 
@@ -103,6 +113,7 @@ class ControlledPlanInterpreter(AbstractMetadataFilterExtractor):
         *,
         reference_date: date,
         context: MetadataFilterContext | None = None,
+        page_context: PageContextPrompt | None = None,
     ) -> MetadataFilterExtraction:
         """Return the configured structured interpretation without a model call."""
         return self.result
@@ -279,7 +290,12 @@ def _completion_service(
             answer_generator or CitingRetrievedEvidenceGenerator(),
         ),
         metadata_filter_extractor=ControlledPlanInterpreter(plan),
-        speaker_name_resolver=FixedSpeakerResolver(),
+        resolver_manager=ResolverManager(
+            {
+                "MongoTalkerNameResolver": FixedSpeakerResolver(),
+                "MongoBillNameResolver": StubEmptyResolver(),
+            },
+        ),
     )
     return service, retriever
 
@@ -417,7 +433,12 @@ async def test_comparison_retrieves_and_cites_each_subject_in_its_own_lane(
                 ),
             ),
         ),
-        speaker_name_resolver=ComparisonSpeakerResolver(),
+        resolver_manager=ResolverManager(
+            {
+                "MongoTalkerNameResolver": ComparisonSpeakerResolver(),
+                "MongoBillNameResolver": StubEmptyResolver(),
+            },
+        ),
     )
 
     try:
@@ -500,7 +521,12 @@ async def test_chronology_keeps_period_dates_and_sources_with_each_lane(
                 ),
             ),
         ),
-        speaker_name_resolver=FixedSpeakerResolver(),
+        resolver_manager=ResolverManager(
+            {
+                "MongoTalkerNameResolver": FixedSpeakerResolver(),
+                "MongoBillNameResolver": StubEmptyResolver(),
+            },
+        ),
     )
 
     try:
@@ -548,7 +574,12 @@ async def test_empty_lane_is_disclosed_without_reusing_another_lanes_evidence(
                 ),
             ),
         ),
-        speaker_name_resolver=FixedSpeakerResolver(),
+        resolver_manager=ResolverManager(
+            {
+                "MongoTalkerNameResolver": FixedSpeakerResolver(),
+                "MongoBillNameResolver": StubEmptyResolver(),
+            },
+        ),
     )
 
     try:

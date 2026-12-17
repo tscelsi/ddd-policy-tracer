@@ -70,7 +70,7 @@
 | Parser Chain | Ordered extraction strategies per content type, with fallback attempts on failure. | Smart Extractor (implies ML sophistication) | No |
 | Compliance Policy | Per-source operational rules: robots awareness, throttling, user-agent, retries, and URL/path allow/deny behavior. | Best effort crawl | No |
 | Speech Part | One ordered segment of a Hansard speech said by one talker: the opening speech, an interjection by another talker, or the main speaker's continuation after one. Parsed from proceedings XML and saved per sitting day. | Chunk (chunks are retrieval passages, not parts) | No |
-| Speech | Every speech part sharing a `speech_id`, read in `part_seq` order. Its main speaker is the talker of the opening part (`part_seq = 0`). | Speech chunk | No |
+| Speech | The main speaker's speech parts sharing a `speech_id`, read in `part_seq` order; interjections by other talkers are shown alongside it but are not part of it. Its main speaker is the talker of the opening part (`part_seq = 0`). See `GLOSSARY.md`. | Speech chunk | No |
 | Sitting Day | One house's proceedings on one date; re-parsing a sitting day replaces all of its saved speech parts. | Proceedings file (when meaning the stored parts) | No |
 
 ## Supporting terms

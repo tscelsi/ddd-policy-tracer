@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
@@ -23,13 +23,20 @@ class MetadataFilter:
     date_to: date | None = None
     bill_ids: tuple[str, ...] = ()
     source_document_ids: tuple[str, ...] = ()
+    speech_ids: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         """Reject contradictory dates and unusable exact-match identities."""
         if self.date_from is not None and self.date_to is not None:
             if self.date_from > self.date_to:
                 raise ValueError("date_from must not be later than date_to")
-        for field_name in ("talker_ids", "source_ids", "bill_ids", "source_document_ids"):
+        for field_name in (
+            "talker_ids",
+            "source_ids",
+            "bill_ids",
+            "source_document_ids",
+            "speech_ids",
+        ):
             values = getattr(self, field_name)
             if any(not value.strip() for value in values):
                 raise ValueError(f"{field_name} must not contain empty values")
@@ -45,6 +52,7 @@ class MetadataFilter:
             and self.date_to is None
             and not self.bill_ids
             and not self.source_document_ids
+            and not self.speech_ids
         )
 
 
@@ -166,6 +174,8 @@ class MetadataFilterExtraction(BaseModel):
     evidence_lanes: tuple[EvidenceLaneExtraction, ...] = ()
     unsupported_filters: tuple[str, ...] = ()
     clarification_question: str | None = None
+    page_context_role: Literal["scope", "seed", "unused"] | None = None
+    passage_role: Literal["subject", "seed"] | None = None
 
     @model_validator(mode="after")
     def validate_contract(self) -> MetadataFilterExtraction:
@@ -216,6 +226,11 @@ METADATA_FILTER_SCHEMA: dict[str, Any] = {
         },
         "unsupported_filters": {"type": "array", "items": {"type": "string"}},
         "clarification_question": {"type": ["string", "null"]},
+        "page_context_role": {
+            "type": ["string", "null"],
+            "enum": ["scope", "seed", "unused", None],
+        },
+        "passage_role": {"type": ["string", "null"], "enum": ["subject", "seed", None]},
     },
     "required": [
         "date_from",
@@ -227,6 +242,8 @@ METADATA_FILTER_SCHEMA: dict[str, Any] = {
         "evidence_lanes",
         "unsupported_filters",
         "clarification_question",
+        "page_context_role",
+        "passage_role",
     ],
     "additionalProperties": False,
 }

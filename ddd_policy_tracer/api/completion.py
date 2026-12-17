@@ -21,6 +21,17 @@ from ddd_policy_tracer.completion.filtering.metadata_filters import (
     MetadataFilterContext,
     MetadataFilterExtractionError,
 )
+from ddd_policy_tracer.completion.page_context import (
+    SELECTED_PASSAGE_CHARACTER_LIMIT,
+    PageContext,
+    PageContextKind,
+    PageContextRole,
+    PageContextUsage,
+    PassageRole,
+    RoleSource,
+    SelectedPassage,
+    StatedPageContextRole,
+)
 from ddd_policy_tracer.completion.service_layer import CompletionRun, RagCompletionService
 
 logger = logging.getLogger(__name__)
@@ -119,14 +130,81 @@ class CompletionContextRequest(BaseModel):
         )
 
 
+class SelectedPassageRequest(BaseModel):
+    """Locate highlighted text within one stored speech part."""
+
+    part_id: str = Field(min_length=1, max_length=256)
+    start: int = Field(ge=0)
+    end: int = Field(ge=1)
+    text: str = Field(min_length=1, max_length=SELECTED_PASSAGE_CHARACTER_LIMIT)
+
+    @model_validator(mode="after")
+    def validate_offsets(self) -> SelectedPassageRequest:
+        """Require the offsets to span exactly the selected text."""
+        if self.end - self.start != len(self.text):
+            raise ValueError("passage offsets must span exactly its text")
+        return self
+
+
+class PageContextRequest(BaseModel):
+    """Identify the speech, member, or bill page a question is asked from."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    kind: PageContextKind
+    id: str = Field(min_length=1, max_length=256)
+    passage: SelectedPassageRequest | None = None
+    role: StatedPageContextRole | None = None
+
+    def to_domain(self) -> PageContext:
+        """Convert the page reference into the completion use-case contract."""
+        return PageContext(
+            kind=self.kind,
+            id=self.id,
+            role=self.role,
+            passage=(
+                SelectedPassage(
+                    part_id=self.passage.part_id,
+                    start=self.passage.start,
+                    end=self.passage.end,
+                    text=self.passage.text,
+                )
+                if self.passage is not None
+                else None
+            ),
+        )
+
+
 class CompletionRequest(BaseModel):
-    """Represent a question, optional contextual continuation, and retrieval limit."""
+    """Represent a question, optional continuation and page context, and retrieval limit."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
 
     question: str = Field(min_length=1, max_length=4000)
     limit: int = Field(default=10, ge=1, le=50)
     context: CompletionContextRequest | None = None
+    page_context: PageContextRequest | None = None
+
+
+class PageContextUsageResponse(BaseModel):
+    """Report how an answer used its page context and what any seed contributed."""
+
+    label: str
+    role: PageContextRole
+    role_source: RoleSource
+    seed_passage_count: int | None
+    passage_role: PassageRole | None
+
+    @classmethod
+    def from_usage(cls, usage: PageContextUsage) -> PageContextUsageResponse:
+        """Convert domain page context usage into the public response contract."""
+        return cls(
+            label=usage.label,
+            role=usage.role,
+            role_source=usage.role_source,
+            seed_passage_count=usage.seed_passage_count,
+            passage_role=usage.passage_role,
+        )
 
 
 class CitationResponse(BaseModel):
@@ -152,6 +230,7 @@ class CompletionResponse(BaseModel):
     clarification_required: bool = False
     clarification_question: str | None = None
     applied_filters: AppliedFiltersResponse | None = None
+    page_context_usage: PageContextUsageResponse | None = None
 
     @classmethod
     def from_run(cls, run: CompletionRun) -> CompletionResponse:
@@ -191,6 +270,11 @@ class CompletionResponse(BaseModel):
             clarification_required=False,
             clarification_question=None,
             applied_filters=AppliedFiltersResponse.from_applied_filters(run.applied_filters),
+            page_context_usage=(
+                PageContextUsageResponse.from_usage(run.page_context_usage)
+                if run.page_context_usage is not None
+                else None
+            ),
         )
 
 
@@ -221,6 +305,9 @@ async def create_completion(
             payload.question,
             limit=payload.limit,
             context=payload.context.to_domain() if payload.context is not None else None,
+            page_context=(
+                payload.page_context.to_domain() if payload.page_context is not None else None
+            ),
         )
     except MetadataFilterExtractionError as exc:
         logger.exception("Metadata filter extraction returned an invalid response")
@@ -254,6 +341,12 @@ async def create_completion(
             "evidence_count": run.evidence_count,
             "abstained": run.answer.abstained if run.answer is not None else False,
             "clarification_required": run.clarification_required,
+            "page_context_kind": (
+                payload.page_context.kind if payload.page_context is not None else None
+            ),
+            "page_context_role": (
+                run.page_context_usage.role if run.page_context_usage is not None else None
+            ),
         },
     )
     return completion_response

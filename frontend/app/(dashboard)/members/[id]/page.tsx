@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { RegisterPageContext } from "@/components/ask/RegisterPageContext";
 import {
   PageHeading,
   Pagination,
@@ -56,6 +57,7 @@ export default async function MemberDetailPage({
 
   return (
     <>
+      <RegisterPageContext kind="member" id={member.talker_id} label={member.speaker_name} />
       <p className="metadata-row" style={{ padding: "12px 0" }}>
         <Link href="/members">Members</Link>
         <span aria-hidden="true"> / </span>
