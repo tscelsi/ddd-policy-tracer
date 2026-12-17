@@ -257,31 +257,31 @@ def test_a_bills_proceedings_interleave_speeches_and_divisions(tmp_path: Path) -
     """List a bill's speeches and divisions in the order taken, optionally without divisions."""
     explorer = _create_database(tmp_path / "divisions.db")
 
-    proceedings = explorer.list_bill_proceedings(
-        "bill-1",
+    proceedings = explorer.list_proceedings(
         SpeechFilters(),
+        bill_id="bill-1",
         include_divisions=True,
         page=1,
         page_size=10,
     )
-    newest_first = explorer.list_bill_proceedings(
-        "bill-1",
+    newest_first = explorer.list_proceedings(
         SpeechFilters(),
+        bill_id="bill-1",
         include_divisions=True,
         page=1,
         page_size=2,
         direction=SortDirection.DESC,
     )
-    speeches_only = explorer.list_bill_proceedings(
-        "bill-1",
+    speeches_only = explorer.list_proceedings(
         SpeechFilters(),
+        bill_id="bill-1",
         include_divisions=False,
         page=1,
         page_size=10,
     )
-    searched = explorer.list_bill_proceedings(
-        "bill-1",
+    searched = explorer.list_proceedings(
         SpeechFilters(query="second time"),
+        bill_id="bill-1",
         include_divisions=True,
         page=1,
         page_size=10,
@@ -291,11 +291,39 @@ def test_a_bills_proceedings_interleave_speeches_and_divisions(tmp_path: Path) -
     assert proceedings.total == 3
     division = proceedings.items[1].division
     assert division is not None
-    assert division.division_id == _CLOSE_VOTE.division_id
+    assert division.division.division_id == _CLOSE_VOTE.division_id
+    assert division.voters
+    assert proceedings.items[1].stage == "Second Reading"
+    assert proceedings.items[1].debate_id == proceedings.items[0].debate_id
     assert [item.kind for item in newest_first.items] == ["speech", "division"]
     assert newest_first.total == 3
     assert [item.kind for item in speeches_only.items] == ["speech", "speech"]
     assert [item.kind for item in searched.items] == ["division"]
+
+
+def test_one_debates_proceedings_keep_to_that_debate(tmp_path: Path) -> None:
+    """Scope the proceedings to one item of business by its debate id."""
+    explorer = _create_database(tmp_path / "divisions.db")
+    debate = f"{_DAY_ONE.isoformat()}_hor_main_1"
+
+    proceedings = explorer.list_proceedings(
+        SpeechFilters(),
+        debate=debate,
+        include_divisions=True,
+        page=1,
+        page_size=50,
+    )
+    malformed = explorer.list_proceedings(
+        SpeechFilters(),
+        debate="not-a-debate",
+        include_divisions=True,
+        page=1,
+        page_size=50,
+    )
+
+    assert [item.kind for item in proceedings.items] == ["speech", "division", "speech"]
+    assert {item.debate_id for item in proceedings.items} == {debate}
+    assert malformed.total == 0
 
 
 def test_division_http_routes(tmp_path: Path) -> None:
@@ -311,7 +339,8 @@ def test_division_http_routes(tmp_path: Path) -> None:
         missing = client.get("/api/explore/divisions/missing")
         votes = client.get("/api/explore/speakers/red-3/votes?against_party=true")
         debate = client.get(f"/api/explore/debates/{_DAY_ONE.isoformat()}_hor_main_1")
-        proceedings = client.get("/api/explore/bills/bill-1/proceedings?divisions=false")
+        proceedings = client.get("/api/explore/proceedings?bill_id=bill-1&divisions=false")
+        unscoped = client.get("/api/explore/proceedings")
         missing_debate = client.get("/api/explore/debates/2020-01-01_hor_main_0")
 
     assert page.status_code == 200
@@ -323,6 +352,7 @@ def test_division_http_routes(tmp_path: Path) -> None:
     assert [item["kind"] for item in debate.json()["items"]] == ["speech", "division", "speech"]
     assert missing_debate.status_code == 404
     assert [item["kind"] for item in proceedings.json()["items"]] == ["speech", "speech"]
+    assert unscoped.status_code == 422
 
 
 def test_divisions_are_empty_before_any_are_saved(tmp_path: Path) -> None:

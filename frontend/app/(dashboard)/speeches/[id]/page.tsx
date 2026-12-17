@@ -89,7 +89,7 @@ export default async function SpeechDetailPage({
             <span className="label-caps">In the debate</span>
             <Link
               className="mt-1 block font-sans text-[13px] font-semibold text-kicker hover:underline"
-              href={debateHref(speech.debate_id, { speech: speech.speech_id })}
+              href={debateHref(speech.debate_id, { speech: speech.speech_id, billIds: speech.bill_ids })}
             >
               Read it in order, with the speeches and divisions around it →
             </Link>

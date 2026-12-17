@@ -162,7 +162,7 @@ function DebateRow({
         )}
         <Link
           className="block font-display text-[1rem] leading-snug font-semibold text-pretty hover:text-kicker hover:underline"
-          href={debateHref(debate.debate_id)}
+          href={debateHref(debate.debate_id, { billIds: debate.bill_ids })}
         >
           {headline}
         </Link>
@@ -196,7 +196,7 @@ function DebateRow({
           {debate.division_count > 0 && (
             <Link
               className="font-semibold text-kicker hover:underline"
-              href={debateHref(debate.debate_id)}
+              href={debateHref(debate.debate_id, { billIds: debate.bill_ids })}
             >
               {plural(debate.division_count, "division")}
             </Link>

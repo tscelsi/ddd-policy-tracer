@@ -561,17 +561,20 @@ class DebateResponse(BaseModel):
 
 
 class ProceedingItemResponse(BaseModel):
-    """Expose one step of a bill's proceedings: a speech or a division."""
+    """Expose one step of the proceedings: a speech, or a division with its votes."""
 
     model_config = ConfigDict(from_attributes=True)
 
     kind: str
+    debate_id: str
+    topic: str | None
+    stage: str | None
     speech: SpeechSummaryResponse | None
-    division: DivisionSummaryResponse | None
+    division: DivisionResponse | None
 
 
 class ProceedingsPageResponse(BaseModel):
-    """Expose one page of a bill's speeches and divisions in the order they were taken."""
+    """Expose one page of speeches and divisions in the order they were taken."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -877,28 +880,32 @@ def read_debate(debate_id: str, explorer: Explorer) -> DebateRecord:
     return debate
 
 
-@router.get("/explore/bills/{bill_id}/proceedings", response_model=ProceedingsPageResponse)
-def read_bill_proceedings(
-    bill_id: str,
+@router.get("/explore/proceedings", response_model=ProceedingsPageResponse)
+def read_proceedings(
     explorer: Explorer,
+    bill_id: Annotated[str | None, Query(max_length=100)] = None,
+    debate: Annotated[str | None, Query(max_length=100)] = None,
     date_from: date | None = None,
     date_to: date | None = None,
     query: Annotated[str | None, Query(max_length=200)] = None,
     divisions: bool = True,
     page: Annotated[int, Query(ge=1)] = 1,
-    page_size: Annotated[int, Query(ge=1, le=100)] = 20,
+    page_size: Annotated[int, Query(ge=1, le=200)] = 20,
     direction: SortDirection = SortDirection.ASC,
 ) -> ProceedingsPage:
-    """Return a bill's speeches and, unless hidden, its divisions in the order they were taken."""
+    """Return the speeches and, unless hidden, the divisions of a bill or one debate, in order."""
+    if bill_id is None and debate is None:
+        raise HTTPException(status_code=422, detail="Name a bill_id, a debate, or both.")
     filters = SpeechFilters(
         date_from=date_from.isoformat() if date_from else None,
         date_to=date_to.isoformat() if date_to else None,
         query=query,
     )
     return _browse(
-        lambda: explorer.list_bill_proceedings(
-            bill_id,
+        lambda: explorer.list_proceedings(
             filters,
+            bill_id=bill_id,
+            debate=debate,
             include_divisions=divisions,
             page=page,
             page_size=page_size,

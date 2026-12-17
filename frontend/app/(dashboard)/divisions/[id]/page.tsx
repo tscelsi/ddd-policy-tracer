@@ -11,5 +11,5 @@ export default async function DivisionPage({
 }) {
   const { id } = await params;
   const { division } = await fetchExplore(`divisions/${encodeURIComponent(id)}`, parseDivision);
-  redirect(debateHref(division.debate_id, { division: division.division_id }));
+  redirect(debateHref(division.debate_id, { division: division.division_id, billIds: division.bill_ids }));
 }
