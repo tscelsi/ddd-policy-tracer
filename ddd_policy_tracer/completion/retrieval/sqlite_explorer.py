@@ -13,6 +13,12 @@ from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 
+from ddd_policy_tracer.completion.page_context import (
+    PageContextKind,
+    PageSubject,
+    PassageSource,
+)
+
 PARTS_TABLE = "hansard_speech_parts"
 TALKERS_TABLE = "hansard_talkers"
 # Hansard records the Speaker, Deputy Speaker and other chair occupants under this id.
@@ -675,3 +681,63 @@ def _optional_text(value: object) -> str | None:
 def _escape_like(value: str) -> str:
     """Escape SQL LIKE wildcards so searches treat user text literally."""
     return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+class SQLitePageContextCatalog:
+    """Resolve page context identities and speech parts from the saved Hansard parts."""
+
+    def __init__(self, database_path: Path) -> None:
+        """Read pages through the speech explorer bound to the same database."""
+        self._explorer = SQLiteSpeechExplorer(database_path)
+
+    def page_subject(self, kind: PageContextKind, page_id: str) -> PageSubject | None:
+        """Return the page's canonical label, or None when it is not saved."""
+        if kind == "speech":
+            speech = self._explorer.get_speech(page_id)
+            if speech is None:
+                return None
+            title = speech.debate_titles[-1] if speech.debate_titles else speech.debate_category
+            label = " · ".join(
+                value for value in (title, speech.speaker_name, speech.date) if value
+            )
+            return PageSubject(
+                kind=kind,
+                id=page_id,
+                label=label,
+                main_talker_id=speech.talker_id,
+            )
+        if kind == "member":
+            speaker = self._explorer.get_speaker(page_id)
+            if speaker is None:
+                return None
+            return PageSubject(kind=kind, id=page_id, label=speaker.speaker_name)
+        bill = self._explorer.get_bill(page_id)
+        if bill is None:
+            return None
+        return PageSubject(kind=kind, id=page_id, label=bill.associated_debate_title or page_id)
+
+    def passage_source(self, part_id: str) -> PassageSource | None:
+        """Return one stored speech part with its talker and sitting details."""
+        with closing(self._explorer._connect()) as connection:
+            row = connection.execute(
+                f"""
+                SELECT p.id, p.speech_id, p.talker_id, p.speech_content, p.date,
+                       p.house, p.chamber, {_SPEAKER_NAME_SQL} AS speaker_name
+                FROM {PARTS_TABLE} AS p
+                LEFT JOIN {TALKERS_TABLE} AS t ON t.id = p.talker_id
+                WHERE p.id = ?
+                """,  # noqa: S608
+                (part_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        return PassageSource(
+            part_id=str(row["id"]),
+            speech_id=str(row["speech_id"]),
+            talker_id=str(row["talker_id"]),
+            speaker_name=_part_speaker_name(row),
+            date=str(row["date"]),
+            house=_optional_text(row["house"]),
+            chamber=_optional_text(row["chamber"]),
+            content=str(row["speech_content"]),
+        )

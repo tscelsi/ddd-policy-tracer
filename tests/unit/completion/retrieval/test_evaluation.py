@@ -19,6 +19,7 @@ from ddd_policy_tracer.completion.filtering.metadata_filters import (
 )
 from ddd_policy_tracer.completion.filtering.resolvers.base_resolver import ResolutionResult
 from ddd_policy_tracer.completion.filtering.resolvers.resolver_manager import ResolverManager
+from ddd_policy_tracer.completion.page_context import PageContextPrompt
 from ddd_policy_tracer.completion.service_layer import (
     RagCompletionService,
     UnsupportedFilterError,
@@ -89,6 +90,8 @@ class FakeRetriever:
         candidate_limit: int | None = None,
         filters: MetadataFilter | None = None,
         exclude_source_document_ids: Sequence[str] = (),
+        exclude_speech_ids: Sequence[str] = (),
+        exclude_talker_ids: Sequence[str] = (),
     ) -> list[FakeChunk]:
         """Return the configured top-k chunk results."""
         return [FakeChunk(chunk_id) for chunk_id in self.ranked_ids[:limit]]
@@ -112,6 +115,7 @@ class FakeMetadataFilterExtractor:
         *,
         reference_date: date,
         context: MetadataFilterContext | None = None,
+        page_context: PageContextPrompt | None = None,
     ) -> MetadataFilterExtraction:
         """Return an empty filter result for deterministic evaluation tests."""
         self.call_count += 1

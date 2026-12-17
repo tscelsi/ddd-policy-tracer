@@ -145,6 +145,8 @@ def _citation(number: int, chunk: EvidenceChunk) -> AnswerCitation:
             if re.fullmatch(r"\d{4}-\d{2}-\d{2}", published_date)
             else None
         )
+    if house is None:
+        house, chamber = _metadata_sitting(chunk.metadata)
     return AnswerCitation(
         number=number,
         chunk_id=chunk.chunk_id,
@@ -182,6 +184,25 @@ def _speaker_name(metadata: str | None) -> str | None:
         full_name = f"{first_name.strip()} {last_name.strip()}".strip()
         return full_name or None
     return None
+
+
+_HOUSE_LABELS = {"hor": "House of Representatives", "senate": "Senate"}
+_CHAMBER_LABELS = {"main": "Main chamber", "federation": "Federation Chamber"}
+
+
+def _metadata_sitting(metadata: str | None) -> tuple[str | None, str | None]:
+    """Read house and chamber stored with a passage when its document ID lacks them."""
+    if metadata is None:
+        return None, None
+    document_metadata = json.loads(metadata).get("doc_metadata")
+    if not isinstance(document_metadata, dict):
+        return None, None
+    house = document_metadata.get("house")
+    chamber = document_metadata.get("chamber")
+    return (
+        _HOUSE_LABELS.get(house) if isinstance(house, str) else None,
+        _CHAMBER_LABELS.get(chamber) if isinstance(chamber, str) else None,
+    )
 
 
 def _document_context(source_document_id: str) -> tuple[str | None, str | None, str | None]:

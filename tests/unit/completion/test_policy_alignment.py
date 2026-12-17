@@ -24,6 +24,7 @@ from ddd_policy_tracer.completion.filtering.resolvers.base_resolver import (
     AbstractBaseResolver,
     ResolutionResult,
 )
+from ddd_policy_tracer.completion.page_context import PageContextPrompt
 from ddd_policy_tracer.completion.retrieval.sqlite_retrieval import SQLiteHybridRetriever
 from ddd_policy_tracer.completion.service_layer import RagCompletionService
 from ddd_policy_tracer.completion.synthesis.answer_synthesizer import AnswerSynthesizer
@@ -67,6 +68,7 @@ class ControlledPlanInterpreter(AbstractMetadataFilterExtractor):
         *,
         reference_date: date,
         context: MetadataFilterContext | None = None,
+        page_context: PageContextPrompt | None = None,
     ) -> MetadataFilterExtraction:
         """Return the deterministic two-sided evidence plan."""
         return MetadataFilterExtraction(

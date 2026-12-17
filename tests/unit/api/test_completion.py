@@ -23,6 +23,7 @@ from ddd_policy_tracer.completion.filtering.metadata_filters import (
 )
 from ddd_policy_tracer.completion.filtering.resolvers.base_resolver import ResolutionResult
 from ddd_policy_tracer.completion.filtering.resolvers.resolver_manager import ResolverManager
+from ddd_policy_tracer.completion.page_context import PageContextPrompt, PageSubject, PassageSource
 from ddd_policy_tracer.completion.retrieval.sqlite_retrieval import SQLiteChunkResult
 from ddd_policy_tracer.completion.service_layer import (
     CompletionRun,
@@ -99,6 +100,8 @@ class StubRetriever:
         candidate_limit: int | None = None,
         filters: MetadataFilter | None = None,
         exclude_source_document_ids: Sequence[str] = (),
+        exclude_speech_ids: Sequence[str] = (),
+        exclude_talker_ids: Sequence[str] = (),
     ) -> Sequence[SQLiteChunkResult]:
         """Return the known evidence and record the requested question."""
         self.query = query
@@ -120,6 +123,7 @@ class StubMetadataFilterExtractor:
         *,
         reference_date: date,
         context: MetadataFilterContext | None = None,
+        page_context: PageContextPrompt | None = None,
     ) -> MetadataFilterExtraction:
         """Return the configured filter extraction."""
         self.context = context
@@ -226,6 +230,7 @@ def test_completion_runs_retrieval_and_returns_cited_answer() -> None:
             "speakers": [{"id": "talker-haines", "name": "Helen Haines"}],
             "bills": [],
         },
+        "page_context_usage": None,
         "citations": [
             {
                 "number": 1,
@@ -265,6 +270,7 @@ def test_completion_maps_openai_connection_errors_to_service_unavailable() -> No
             *,
             limit: int = 10,
             context: MetadataFilterContext | None = None,
+            page_context: PageContextPrompt | None = None,
         ) -> CompletionRun:
             """Raise a connection error without making a network request."""
             raise APIConnectionError(
@@ -336,6 +342,7 @@ def test_completion_returns_clarification_without_retrieval() -> None:
             "evidence. Could you rephrase your request?"
         ),
         "applied_filters": None,
+        "page_context_usage": None,
     }
     assert retriever.query is None
 
@@ -537,3 +544,185 @@ def test_contextual_correction_preserves_original_query_and_returns_filter_state
     assert response.json()["applied_filters"]["speakers"] == [
         {"id": "talker-haines", "name": "Helen Haines"},
     ]
+
+
+class StubPageContextCatalog:
+    """Resolve one known speech and its single stored speech part."""
+
+    def page_subject(self, kind: str, page_id: str) -> PageSubject | None:
+        """Return the prepared speech page, or None for anything else."""
+        if kind == "speech" and page_id == "speech-haines":
+            return PageSubject(
+                kind="speech",
+                id=page_id,
+                label="Childcare Bill · Helen Haines · 2025-02-12",
+                main_talker_id="talker-haines",
+            )
+        return None
+
+    def passage_source(self, part_id: str) -> PassageSource | None:
+        """Return the prepared speech part, or None for anything else."""
+        if part_id != "part-haines":
+            return None
+        return PassageSource(
+            part_id=part_id,
+            speech_id="speech-haines",
+            talker_id="talker-haines",
+            speaker_name="Helen Haines",
+            date="2025-02-12",
+            house="hor",
+            chamber="main",
+            content="I support the bill because it helps children.",
+        )
+
+
+def _page_context_client(extraction: MetadataFilterExtraction) -> tuple[TestClient, StubRetriever]:
+    """Serve the completion route over a service that knows one speech page."""
+    retriever = StubRetriever()
+    completion_service = RagCompletionService(
+        retriever=retriever,
+        embedding_service=StubEmbeddingService(),
+        synthesizer=AnswerSynthesizer(OllamaAnswerGenerator(client=StubOllamaClient())),
+        metadata_filter_extractor=StubMetadataFilterExtractor(extraction),
+        resolver_manager=ResolverManager(
+            {
+                "MongoTalkerNameResolver": StubResolver(),
+                "MongoBillNameResolver": StubResolver(),
+            },
+        ),
+        page_context_catalog=StubPageContextCatalog(),
+    )
+    app = FastAPI()
+    app.include_router(router, prefix="/api")
+    app.dependency_overrides[get_completion_service] = lambda: completion_service
+    return TestClient(app), retriever
+
+
+def test_page_context_scopes_retrieval_and_reports_its_usage() -> None:
+    """Accept a speech page and report how the answer used it."""
+    client, retriever = _page_context_client(
+        MetadataFilterExtraction(page_context_role="scope"),
+    )
+
+    with client:
+        response = client.post(
+            "/api/completion",
+            json={
+                "question": "What did she say in this speech?",
+                "page_context": {"kind": "speech", "id": "speech-haines"},
+            },
+        )
+
+    assert response.status_code == 200
+    assert response.json()["page_context_usage"] == {
+        "label": "Childcare Bill · Helen Haines · 2025-02-12",
+        "role": "scope",
+        "role_source": "inferred",
+        "seed_passage_count": None,
+        "passage_role": None,
+    }
+    assert retriever.filters is not None
+    assert retriever.filters.speech_ids == ("speech-haines",)
+
+
+def test_stated_role_and_selected_passage_are_accepted() -> None:
+    """Rerun with a stated role and a verified selected passage."""
+    client, _ = _page_context_client(MetadataFilterExtraction(passage_role="subject"))
+    text = "I support the bill"
+
+    with client:
+        response = client.post(
+            "/api/completion",
+            json={
+                "question": "Is this accurate?",
+                "page_context": {
+                    "kind": "speech",
+                    "id": "speech-haines",
+                    "role": "seed",
+                    "passage": {
+                        "part_id": "part-haines",
+                        "start": 0,
+                        "end": len(text),
+                        "text": text,
+                    },
+                },
+            },
+        )
+
+    assert response.status_code == 200
+    usage = response.json()["page_context_usage"]
+    assert usage["role"] == "seed"
+    assert usage["role_source"] == "stated"
+    assert usage["seed_passage_count"] == 1
+    assert usage["passage_role"] == "subject"
+
+
+def test_unknown_page_is_rejected_as_an_input_error() -> None:
+    """A stale page must not broaden the search."""
+    client, retriever = _page_context_client(MetadataFilterExtraction(page_context_role="scope"))
+
+    with client:
+        response = client.post(
+            "/api/completion",
+            json={"question": "What was said?", "page_context": {"kind": "speech", "id": "gone"}},
+        )
+
+    assert response.status_code == 400
+    assert retriever.query is None
+
+
+def test_forged_passage_is_rejected_as_an_input_error() -> None:
+    """Never cite passage text the corpus does not hold."""
+    client, _ = _page_context_client(MetadataFilterExtraction())
+
+    with client:
+        response = client.post(
+            "/api/completion",
+            json={
+                "question": "Is this accurate?",
+                "page_context": {
+                    "kind": "speech",
+                    "id": "speech-haines",
+                    "passage": {"part_id": "part-haines", "start": 0, "end": 6, "text": "Forged"},
+                },
+            },
+        )
+
+    assert response.status_code == 400
+
+
+def test_page_context_request_validation() -> None:
+    """Reject unknown kinds, unsupported roles, and oversized passages."""
+    client, _ = _page_context_client(MetadataFilterExtraction())
+    long_text = "x" * 2001
+    invalid_contexts = [
+        {"kind": "debate", "id": "d-1"},
+        {"kind": "speech", "id": "speech-haines", "role": "unused"},
+        {
+            "kind": "speech",
+            "id": "speech-haines",
+            "passage": {"part_id": "p", "start": 0, "end": 2001, "text": long_text},
+        },
+    ]
+
+    with client:
+        statuses = [
+            client.post(
+                "/api/completion",
+                json={"question": "What was said?", "page_context": page_context},
+            ).status_code
+            for page_context in invalid_contexts
+        ]
+
+    assert statuses == [422, 422, 422]
+
+
+def test_completion_without_page_context_reports_no_usage() -> None:
+    """Existing clients see a null page context usage."""
+    client, _ = _page_context_client(MetadataFilterExtraction())
+
+    with client:
+        response = client.post("/api/completion", json={"question": "What was discussed?"})
+
+    assert response.status_code == 200
+    assert response.json()["page_context_usage"] is None

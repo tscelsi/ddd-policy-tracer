@@ -252,6 +252,8 @@ class SQLiteHybridRetriever(HybridChunkRetriever):
         limit: int = 10,
         filters: MetadataFilter | None = None,
         exclude_source_document_ids: Sequence[str] = (),
+        exclude_speech_ids: Sequence[str] = (),
+        exclude_talker_ids: Sequence[str] = (),
     ) -> list[SQLiteChunkResult]:
         """Return nearest eligible chunks using the database's sqlite-vec index."""
         _validate_limit(limit)
@@ -260,7 +262,12 @@ class SQLiteHybridRetriever(HybridChunkRetriever):
         query_vector = serialize_float32([float(value) for value in query_embedding])
         connection = self._open_database(load_vector_extension=True)
         try:
-            if (filters is not None and not filters.is_empty) or exclude_source_document_ids:
+            if (
+                (filters is not None and not filters.is_empty)
+                or exclude_source_document_ids
+                or exclude_speech_ids
+                or exclude_talker_ids
+            ):
                 filter_parameters = _metadata_filter_parameters(filters)
                 rows = connection.execute(
                     """
@@ -313,6 +320,15 @@ class SQLiteHybridRetriever(HybridChunkRetriever):
                       AND (? = 1 OR chunks.source_document_id NOT IN (
                         SELECT value FROM json_each(?)
                     ))
+                      AND (? = 1 OR chunks.speech_id IN (
+                        SELECT value FROM json_each(?)
+                    ))
+                      AND (? = 1 OR COALESCE(chunks.speech_id, '') NOT IN (
+                        SELECT value FROM json_each(?)
+                    ))
+                      AND (? = 1 OR COALESCE(chunks.talker_id, '') NOT IN (
+                        SELECT value FROM json_each(?)
+                    ))
                     ORDER BY distance
                     LIMIT ?
                     """,
@@ -321,6 +337,11 @@ class SQLiteHybridRetriever(HybridChunkRetriever):
                         *filter_parameters[1:14],
                         int(not exclude_source_document_ids),
                         json.dumps(list(exclude_source_document_ids)),
+                        *_candidate_identity_parameters(
+                            filters,
+                            exclude_speech_ids=exclude_speech_ids,
+                            exclude_talker_ids=exclude_talker_ids,
+                        ),
                         limit,
                     ),
                 ).fetchall()
@@ -373,6 +394,8 @@ class SQLiteHybridRetriever(HybridChunkRetriever):
         limit: int = 10,
         filters: MetadataFilter | None = None,
         exclude_source_document_ids: Sequence[str] = (),
+        exclude_speech_ids: Sequence[str] = (),
+        exclude_talker_ids: Sequence[str] = (),
     ) -> list[SQLiteChunkResult]:
         """Return eligible chunks ranked by SQLite FTS5 BM25 over their text."""
         _validate_limit(limit)
@@ -410,6 +433,15 @@ class SQLiteHybridRetriever(HybridChunkRetriever):
                 FROM chunks_fts
                 WHERE chunks_fts MATCH ?
                   AND (? = 1 OR source_document_id NOT IN (
+                    SELECT value FROM json_each(?)
+                  ))
+                  AND (? = 1 OR speech_id IN (
+                    SELECT value FROM json_each(?)
+                  ))
+                  AND (? = 1 OR COALESCE(speech_id, '') NOT IN (
+                    SELECT value FROM json_each(?)
+                  ))
+                  AND (? = 1 OR COALESCE(talker_id, '') NOT IN (
                     SELECT value FROM json_each(?)
                   ))
                   AND (
@@ -455,6 +487,11 @@ class SQLiteHybridRetriever(HybridChunkRetriever):
                     fts_query,
                     int(not exclude_source_document_ids),
                     json.dumps(list(exclude_source_document_ids)),
+                    *_candidate_identity_parameters(
+                        filters,
+                        exclude_speech_ids=exclude_speech_ids,
+                        exclude_talker_ids=exclude_talker_ids,
+                    ),
                     *filter_parameters,
                     limit,
                 ),
@@ -470,6 +507,8 @@ class SQLiteHybridRetriever(HybridChunkRetriever):
         candidate_limit: int | None = None,
         filters: MetadataFilter | None = None,
         exclude_source_document_ids: Sequence[str] = (),
+        exclude_speech_ids: Sequence[str] = (),
+        exclude_talker_ids: Sequence[str] = (),
     ) -> list[SQLiteChunkResult]:
         """Filter vector and BM25 candidates before reciprocal-rank fusion."""
         _validate_limit(limit)
@@ -481,12 +520,16 @@ class SQLiteHybridRetriever(HybridChunkRetriever):
             limit=candidates,
             filters=filters,
             exclude_source_document_ids=exclude_source_document_ids,
+            exclude_speech_ids=exclude_speech_ids,
+            exclude_talker_ids=exclude_talker_ids,
         )
         lexical_results = self.search_bm25(
             query=query,
             limit=candidates,
             filters=filters,
             exclude_source_document_ids=exclude_source_document_ids,
+            exclude_speech_ids=exclude_speech_ids,
+            exclude_talker_ids=exclude_talker_ids,
         )
         merged: dict[str, SQLiteChunkResult] = {}
         scores: dict[str, float] = {}
@@ -706,6 +749,24 @@ def _metadata_filter_parameters(
         end,
         int(not has_bills),
         bill_ids,
+    )
+
+
+def _candidate_identity_parameters(
+    filters: MetadataFilter | None,
+    *,
+    exclude_speech_ids: Sequence[str],
+    exclude_talker_ids: Sequence[str],
+) -> tuple[object, ...]:
+    """Return speech scope and speech/talker exclusion parameters for candidate SQL."""
+    speech_ids = filters.speech_ids if filters is not None else ()
+    return (
+        int(not speech_ids),
+        json.dumps(list(speech_ids)),
+        int(not exclude_speech_ids),
+        json.dumps(list(exclude_speech_ids)),
+        int(not exclude_talker_ids),
+        json.dumps(list(exclude_talker_ids)),
     )
 
 
