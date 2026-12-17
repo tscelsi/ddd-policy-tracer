@@ -2,8 +2,10 @@ import Link from "next/link";
 import {
   PageHeading,
   Pagination,
+  formatDate,
   formatHouse,
   pageNumber,
+  pluralize,
   searchValue,
   type SearchParams,
 } from "@/components/ExplorerComponents";
@@ -16,7 +18,7 @@ import {
 
 export const dynamic = "force-dynamic";
 
-/** Find speakers using their stored party, electorate, house, and date metadata. */
+/** Find members who gave speeches, by party, electorate, house, and date. */
 export default async function MembersPage({
   searchParams,
 }: {
@@ -52,7 +54,7 @@ export default async function MembersPage({
       <PageHeading
         eyebrow="People"
         title="Members"
-        description="Browse speakers present in the current chunk corpus. Counts describe stored chunks and speech IDs, not complete debate coverage."
+        description="Browse members who gave speeches in the stored Hansard proceedings. Counts cover speeches they gave and interjections they made in others' speeches."
       />
       <form className="filter-form" method="get">
         <div className="filter-field">
@@ -144,8 +146,9 @@ export default async function MembersPage({
               </div>
               <h2>{member.speaker_name}</h2>
               <div className="metadata-row">
-                <span>{member.chunk_count.toLocaleString("en-AU")} chunks</span>
-                <span>{member.speech_count.toLocaleString("en-AU")} speech IDs</span>
+                <span>{pluralize(member.speech_count, "speech", "speeches")}</span>
+                <span>{pluralize(member.interjection_count, "interjection")}</span>
+                <span>Latest: {formatDate(member.latest_date)}</span>
               </div>
             </Link>
           ))}

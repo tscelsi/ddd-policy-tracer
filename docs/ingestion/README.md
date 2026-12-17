@@ -32,7 +32,19 @@ uv run python -m ddd_policy_tracer hansard recover-chunks
 ```
 
 This recovery command is separate from routine discovery; it does not fetch
-proceedings again. Enrichment remains a separate, deferred workflow.
+proceedings again. Recovery also saves the parsed speech parts.
+
+Each run also saves every parsed speech part (`hansard_speech_parts`) and talker
+(`hansard_talkers`) to the same SQLite database; the explore views rebuild whole
+speeches, with interjections, from those parts. Re-parsing a sitting day replaces
+its saved parts. To save parts for proceedings that were chunked before parts were
+saved, re-parse every latest persisted version with:
+
+```bash
+uv run python -m ddd_policy_tracer hansard save-parts
+```
+
+This does not fetch proceedings again or change chunks. Enrichment remains a separate, deferred workflow.
 
 See [Hansard Source Strategy](./hansard-source-strategy.md) for the agreed APH
 Hansard scope, versioning, speech parsing, chunking, and recovery decisions.

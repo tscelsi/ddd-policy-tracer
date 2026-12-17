@@ -1,23 +1,23 @@
 import Link from "next/link";
 import {
-  ChunkCard,
   PageHeading,
   Pagination,
   formatDate,
   pageNumber,
   searchValue,
+  SpeechCard,
   type SearchParams,
 } from "@/components/ExplorerComponents";
 import {
   fetchExplore,
   parseBill,
-  parseChunkPage,
+  parseSpeechPage,
   queryString,
 } from "@/lib/explore";
 
 export const dynamic = "force-dynamic";
 
-/** Show one bill reference and the chunks tagged with that identifier. */
+/** Show one bill reference and the speeches given in its debates. */
 export default async function BillDetailPage({
   params,
   searchParams,
@@ -37,16 +37,16 @@ export default async function BillDetailPage({
     date_to: dateTo,
   };
   const billId = encodeURIComponent(id);
-  const [bill, chunks] = await Promise.all([
+  const [bill, speeches] = await Promise.all([
     fetchExplore(`bills/${billId}`, parseBill),
     fetchExplore(
-      `chunks${queryString({
+      `speeches${queryString({
         ...filters,
         bill_id: id,
         page,
         page_size: pageSize,
       })}`,
-      parseChunkPage,
+      parseSpeechPage,
     ),
   ]);
 
@@ -68,48 +68,48 @@ export default async function BillDetailPage({
       <section className="dashboard-section">
         <div className="dashboard-grid">
           <article className="stat-card">
-            <span className="metadata-label">Tagged chunks</span>
-            <strong>{bill.chunk_count.toLocaleString("en-AU")}</strong>
+            <span className="metadata-label">Speeches</span>
+            <strong>{bill.speech_count.toLocaleString("en-AU")}</strong>
           </article>
           <article className="stat-card">
-            <span className="metadata-label">Source records</span>
-            <strong>{bill.source_document_count.toLocaleString("en-AU")}</strong>
+            <span className="metadata-label">Sitting days</span>
+            <strong>{bill.sitting_day_count.toLocaleString("en-AU")}</strong>
           </article>
           <article className="stat-card">
             <span className="metadata-label">Speakers</span>
             <strong>{bill.speaker_count.toLocaleString("en-AU")}</strong>
           </article>
           <article className="stat-card">
-            <span className="metadata-label">Latest recorded chunk</span>
+            <span className="metadata-label">Latest debate</span>
             <strong>{formatDate(bill.latest_date)}</strong>
           </article>
         </div>
       </section>
       <section className="dashboard-section">
-        <h2>Related speech chunks</h2>
+        <h2>Speeches</h2>
         <form className="filter-form" method="get">
           <div className="filter-field">
-            <label htmlFor="bill-chunk-query">Text search</label>
+            <label htmlFor="bill-speech-query">Text search</label>
             <input
-              id="bill-chunk-query"
+              id="bill-speech-query"
               name="query"
-              placeholder="Search passages..."
+              placeholder="Search speeches..."
               defaultValue={query}
             />
           </div>
           <div className="filter-field">
-            <label htmlFor="bill-chunk-from">Earliest</label>
+            <label htmlFor="bill-speech-from">Earliest</label>
             <input
-              id="bill-chunk-from"
+              id="bill-speech-from"
               name="date_from"
               type="date"
               defaultValue={dateFrom}
             />
           </div>
           <div className="filter-field">
-            <label htmlFor="bill-chunk-to">Latest</label>
+            <label htmlFor="bill-speech-to">Latest</label>
             <input
-              id="bill-chunk-to"
+              id="bill-speech-to"
               name="date_to"
               type="date"
               defaultValue={dateTo}
@@ -130,19 +130,19 @@ export default async function BillDetailPage({
             </Link>
           </div>
         </form>
-        {chunks.items.length > 0 ? (
+        {speeches.items.length > 0 ? (
           <div className="dashboard-list">
-            {chunks.items.map((chunk) => (
-              <ChunkCard chunk={chunk} key={chunk.chunk_id} />
+            {speeches.items.map((speech) => (
+              <SpeechCard key={speech.speech_id} speech={speech} />
             ))}
           </div>
         ) : (
-          <p className="empty-state">No chunks match the selected filters.</p>
+          <p className="empty-state">No speeches match the selected filters.</p>
         )}
         <Pagination
           filters={filters}
           pathname={`/bills/details/${billId}`}
-          result={chunks}
+          result={speeches}
         />
       </section>
     </>

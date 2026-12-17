@@ -1,9 +1,10 @@
-"""HTTP adapter for browsing persisted chunk and parliamentary metadata."""
+"""HTTP adapter for browsing Hansard speeches rebuilt from their stored parts."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import date
-from typing import Annotated
+from typing import Annotated, TypeVar
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict
@@ -11,53 +12,87 @@ from pydantic import BaseModel, ConfigDict
 from ddd_policy_tracer.completion.retrieval.sqlite_explorer import (
     BillPage,
     BillRecord,
-    ChunkFilters,
-    ChunkPage,
-    ChunkRecord,
     CorpusOverview,
     SpeakerPage,
     SpeakerRecord,
-    SQLiteChunkExplorer,
+    SpeechCorpusUnavailableError,
+    SpeechFilters,
+    SpeechPage,
+    SpeechRecord,
+    SQLiteSpeechExplorer,
 )
 
+T = TypeVar("T")
 
-class ChunkResponse(BaseModel):
-    """Expose one stored chunk and its source metadata to the dashboard."""
+
+class SpeechSummaryResponse(BaseModel):
+    """Expose one speech in a result list with its speaker and opening words."""
 
     model_config = ConfigDict(from_attributes=True)
 
-    chunk_id: str
-    source_id: str
-    source_document_id: str
-    chunk_index: int
-    chunk_text: str
-    published_at: str | None
+    speech_id: str
+    date: str
+    house: str
+    chamber: str
+    debate_category: str
+    debate_titles: list[str]
+    bill_ids: list[str]
+    talker_id: str
     speaker_name: str | None
-    talker_id: str | None
     party: str | None
     electorate: str | None
-    house: str | None
-    chamber: str | None
-    bill_ids: list[str]
-    debate_category: str | None
-    debate_titles: list[str]
-    speech_part_type: str | None
-    speech_id: str | None
+    opening_text: str
+    part_count: int
+    interjection_count: int
 
 
-class ChunkPageResponse(BaseModel):
-    """Expose a paginated set of chunk records."""
+class SpeechPageResponse(BaseModel):
+    """Expose a paginated set of speeches."""
 
     model_config = ConfigDict(from_attributes=True)
 
-    items: list[ChunkResponse]
+    items: list[SpeechSummaryResponse]
     page: int
     page_size: int
     total: int
 
 
+class SpeechPartResponse(BaseModel):
+    """Expose one ordered part of a speech and who said it."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    part_id: str
+    part_seq: int
+    speech_part_type: str
+    talker_id: str | None
+    speaker_name: str | None
+    party: str | None
+    electorate: str | None
+    content: str
+
+
+class SpeechResponse(BaseModel):
+    """Expose a whole speech with its interjections and continuations in order."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    speech_id: str
+    date: str
+    house: str
+    chamber: str
+    debate_category: str
+    debate_titles: list[str]
+    bill_ids: list[str]
+    talker_id: str
+    speaker_name: str | None
+    party: str | None
+    electorate: str | None
+    parts: list[SpeechPartResponse]
+
+
 class SpeakerResponse(BaseModel):
-    """Expose a speaker profile and the size of their chunk evidence."""
+    """Expose a member and how often they spoke or interjected."""
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -66,8 +101,9 @@ class SpeakerResponse(BaseModel):
     party: str | None
     electorate: str | None
     house: str | None
-    chunk_count: int
     speech_count: int
+    interjection_count: int
+    latest_date: str | None
 
 
 class SpeakerPageResponse(BaseModel):
@@ -82,15 +118,15 @@ class SpeakerPageResponse(BaseModel):
 
 
 class BillResponse(BaseModel):
-    """Expose one bill identifier and the current chunk records tagged with it."""
+    """Expose one bill reference and the speeches given in its debates."""
 
     model_config = ConfigDict(from_attributes=True)
 
     bill_id: str
     associated_debate_title: str | None
-    chunk_count: int
-    source_document_count: int
+    speech_count: int
     speaker_count: int
+    sitting_day_count: int
     latest_date: str | None
 
 
@@ -106,62 +142,67 @@ class BillPageResponse(BaseModel):
 
 
 class PartyCountResponse(BaseModel):
-    """Expose the current chunk count for one party."""
+    """Expose the number of speeches given by one party's members."""
 
     model_config = ConfigDict(from_attributes=True)
 
     party: str
-    chunk_count: int
+    speech_count: int
 
 
 class CorpusOverviewResponse(BaseModel):
-    """Expose counts and date coverage for the current chunk corpus."""
+    """Expose counts and date coverage for the stored speeches."""
 
     model_config = ConfigDict(from_attributes=True)
 
-    chunk_count: int
+    speech_count: int
     speaker_count: int
-    source_document_count: int
+    sitting_day_count: int
     bill_count: int
     first_date: str | None
     latest_date: str | None
     party_counts: list[PartyCountResponse]
 
 
-def get_chunk_explorer(request: Request) -> SQLiteChunkExplorer:
-    """Resolve the SQLite browse adapter from the application's lifespan state."""
-    explorer = getattr(request.state, "chunk_explorer", None)
-    if not isinstance(explorer, SQLiteChunkExplorer):
+def get_speech_explorer(request: Request) -> SQLiteSpeechExplorer:
+    """Resolve the SQLite speech browse adapter from the application's lifespan state."""
+    explorer = getattr(request.state, "speech_explorer", None)
+    if not isinstance(explorer, SQLiteSpeechExplorer):
         raise HTTPException(
             status_code=503,
-            detail="Chunk browsing is not configured for this application.",
+            detail="Speech browsing is not configured for this application.",
         )
     return explorer
 
+
+def _browse[T](query: Callable[[], T]) -> T:
+    """Run a browse query, reporting a database without saved speech parts as unavailable."""
+    try:
+        return query()
+    except SpeechCorpusUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+Explorer = Annotated[SQLiteSpeechExplorer, Depends(get_speech_explorer)]
 
 router = APIRouter(tags=["explore"])
 
 
 @router.get("/explore/filters")
-def read_filter_options(
-    explorer: Annotated[SQLiteChunkExplorer, Depends(get_chunk_explorer)],
-) -> dict[str, list[str]]:
-    """Return available source and parliamentary metadata filter values."""
-    return explorer.list_filter_options()
+def read_filter_options(explorer: Explorer) -> dict[str, list[str]]:
+    """Return available speaker and debate metadata filter values."""
+    return _browse(explorer.list_filter_options)
 
 
 @router.get("/explore/overview", response_model=CorpusOverviewResponse)
-def read_corpus_overview(
-    explorer: Annotated[SQLiteChunkExplorer, Depends(get_chunk_explorer)],
-) -> CorpusOverview:
-    """Summarize current chunk and metadata counts for the dashboard landing page."""
-    return explorer.overview()
+def read_corpus_overview(explorer: Explorer) -> CorpusOverview:
+    """Summarize stored speeches for the dashboard landing page."""
+    return _browse(explorer.overview)
 
 
-@router.get("/explore/chunks", response_model=ChunkPageResponse)
-def read_chunks(
-    explorer: Annotated[SQLiteChunkExplorer, Depends(get_chunk_explorer)],
-    source_id: str | None = None,
+@router.get("/explore/speeches", response_model=SpeechPageResponse)
+def read_speeches(
+    explorer: Explorer,
     party: str | None = None,
     electorate: str | None = None,
     house: str | None = None,
@@ -173,41 +214,34 @@ def read_chunks(
     query: Annotated[str | None, Query(max_length=200)] = None,
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
-) -> ChunkPage:
-    """Return current chunks that match the requested browse filters."""
-    return explorer.list_chunks(
-        ChunkFilters(
-            source_id=source_id,
-            party=party,
-            electorate=electorate,
-            house=house,
-            category=category,
-            speaker_id=speaker_id,
-            bill_id=bill_id,
-            date_from=date_from.isoformat() if date_from else None,
-            date_to=date_to.isoformat() if date_to else None,
-            query=query,
-        ),
-        page=page,
-        page_size=page_size,
+) -> SpeechPage:
+    """Return speeches that match the requested browse filters."""
+    filters = SpeechFilters(
+        party=party,
+        electorate=electorate,
+        house=house,
+        category=category,
+        speaker_id=speaker_id,
+        bill_id=bill_id,
+        date_from=date_from.isoformat() if date_from else None,
+        date_to=date_to.isoformat() if date_to else None,
+        query=query,
     )
+    return _browse(lambda: explorer.list_speeches(filters, page=page, page_size=page_size))
 
 
-@router.get("/explore/chunks/{chunk_id}", response_model=ChunkResponse)
-def read_chunk(
-    chunk_id: str,
-    explorer: Annotated[SQLiteChunkExplorer, Depends(get_chunk_explorer)],
-) -> ChunkRecord:
-    """Return one current stored chunk or an explicit not-found response."""
-    chunk = explorer.get_chunk(chunk_id)
-    if chunk is None:
-        raise HTTPException(status_code=404, detail="Chunk not found.")
-    return chunk
+@router.get("/explore/speeches/{speech_id}", response_model=SpeechResponse)
+def read_speech(speech_id: str, explorer: Explorer) -> SpeechRecord:
+    """Return one whole speech with its interjections, or an explicit not-found response."""
+    speech = _browse(lambda: explorer.get_speech(speech_id))
+    if speech is None:
+        raise HTTPException(status_code=404, detail="Speech not found.")
+    return speech
 
 
 @router.get("/explore/speakers", response_model=SpeakerPageResponse)
 def read_speakers(
-    explorer: Annotated[SQLiteChunkExplorer, Depends(get_chunk_explorer)],
+    explorer: Explorer,
     query: Annotated[str | None, Query(max_length=200)] = None,
     party: str | None = None,
     electorate: str | None = None,
@@ -217,26 +251,25 @@ def read_speakers(
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> SpeakerPage:
-    """Return speakers ranked by chunks in the selected current corpus."""
-    return explorer.list_speakers(
-        query=query,
-        party=party,
-        electorate=electorate,
-        house=house,
-        date_from=date_from.isoformat() if date_from else None,
-        date_to=date_to.isoformat() if date_to else None,
-        page=page,
-        page_size=page_size,
+    """Return members who gave speeches matching the selected filters."""
+    return _browse(
+        lambda: explorer.list_speakers(
+            query=query,
+            party=party,
+            electorate=electorate,
+            house=house,
+            date_from=date_from.isoformat() if date_from else None,
+            date_to=date_to.isoformat() if date_to else None,
+            page=page,
+            page_size=page_size,
+        ),
     )
 
 
 @router.get("/explore/speakers/{talker_id}", response_model=SpeakerResponse)
-def read_speaker(
-    talker_id: str,
-    explorer: Annotated[SQLiteChunkExplorer, Depends(get_chunk_explorer)],
-) -> SpeakerRecord:
-    """Return one speaker's latest stored profile or an explicit not-found response."""
-    speaker = explorer.get_speaker(talker_id)
+def read_speaker(talker_id: str, explorer: Explorer) -> SpeakerRecord:
+    """Return one member's stored profile or an explicit not-found response."""
+    speaker = _browse(lambda: explorer.get_speaker(talker_id))
     if speaker is None:
         raise HTTPException(status_code=404, detail="Speaker not found.")
     return speaker
@@ -244,7 +277,7 @@ def read_speaker(
 
 @router.get("/explore/bills", response_model=BillPageResponse)
 def read_bills(
-    explorer: Annotated[SQLiteChunkExplorer, Depends(get_chunk_explorer)],
+    explorer: Explorer,
     house: str | None = None,
     date_from: date | None = None,
     date_to: date | None = None,
@@ -252,26 +285,20 @@ def read_bills(
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> BillPage:
-    """Return bill references aggregated from filtered current chunk metadata."""
-    return explorer.list_bills(
-        ChunkFilters(
-            house=house,
-            date_from=date_from.isoformat() if date_from else None,
-            date_to=date_to.isoformat() if date_to else None,
-            query=query,
-        ),
-        page=page,
-        page_size=page_size,
+    """Return bill references aggregated from the speeches in their debates."""
+    filters = SpeechFilters(
+        house=house,
+        date_from=date_from.isoformat() if date_from else None,
+        date_to=date_to.isoformat() if date_to else None,
+        query=query,
     )
+    return _browse(lambda: explorer.list_bills(filters, page=page, page_size=page_size))
 
 
 @router.get("/explore/bills/{bill_id}", response_model=BillResponse)
-def read_bill(
-    bill_id: str,
-    explorer: Annotated[SQLiteChunkExplorer, Depends(get_chunk_explorer)],
-) -> BillRecord:
+def read_bill(bill_id: str, explorer: Explorer) -> BillRecord:
     """Return a bill reference summary or an explicit not-found response."""
-    bill = explorer.get_bill(bill_id)
+    bill = _browse(lambda: explorer.get_bill(bill_id))
     if bill is None:
         raise HTTPException(status_code=404, detail="Bill reference not found.")
     return bill

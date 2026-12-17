@@ -14,6 +14,10 @@ from .models import Talker
 class AbstractTalkerRepository(Protocol):
     """Protocol for a repository of talkers in the Hansard dataset."""
 
+    async def save_talkers(self, talkers: list[Talker]) -> None:
+        """Upsert talkers by stable Hansard ID."""
+        ...
+
     async def list_talkers(self) -> list[Talker]:
         """List all talkers in the repository."""
         ...

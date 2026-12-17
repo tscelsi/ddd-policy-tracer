@@ -15,7 +15,7 @@ export default function DashboardLayout({
             HANSARD INSIGHTS
           </Link>
           <nav aria-label="Main navigation" className="dashboard-nav">
-            <Link href="/speeches">Speech chunks</Link>
+            <Link href="/speeches">Speeches</Link>
             <Link href="/members">Members</Link>
             <Link href="/bills/summary">Bills</Link>
             <Link href="/ask">Ask</Link>
@@ -24,7 +24,7 @@ export default function DashboardLayout({
       </header>
       <main className="dashboard-main">{children}</main>
       <footer className="dashboard-footer">
-        Local views of the current SQLite chunk corpus
+        Local views of the Hansard speeches saved in SQLite
       </footer>
     </div>
   );

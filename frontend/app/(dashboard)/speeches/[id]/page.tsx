@@ -1,71 +1,81 @@
 import Link from "next/link";
 import {
   PageHeading,
+  formatChamber,
   formatDate,
   formatHouse,
-  formatLabel,
+  pluralize,
+  speechTitle,
 } from "@/components/ExplorerComponents";
-import { fetchExplore, parseChunk } from "@/lib/explore";
+import { fetchExplore, parseSpeech, type SpeechPart } from "@/lib/explore";
 
 export const dynamic = "force-dynamic";
 
-/** Present one chunk excerpt with the provenance stored alongside it. */
-export default async function SpeechChunkDetailPage({
+/** Present a whole speech, with interjections and continuations, in spoken order. */
+export default async function SpeechDetailPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const chunk = await fetchExplore(
-    `chunks/${encodeURIComponent(id)}`,
-    parseChunk,
+  const speech = await fetchExplore(
+    `speeches/${encodeURIComponent(id)}`,
+    parseSpeech,
   );
-  const heading =
-    chunk.debate_titles[0] ??
-    chunk.debate_category ??
-    `Speech passage ${chunk.chunk_index + 1}`;
+  const title = speechTitle(speech);
+  const interjections = speech.parts.filter(
+    (part) => part.speech_part_type === "interjection",
+  ).length;
+  const speakerDetails = [speech.party, speech.electorate]
+    .filter((value): value is string => Boolean(value))
+    .join(" · ");
 
   return (
     <>
       <p className="metadata-row" style={{ padding: "12px 0" }}>
-        <Link href="/speeches">Speech chunks</Link>
+        <Link href="/speeches">Speeches</Link>
         <span aria-hidden="true"> / </span>
-        {chunk.chunk_id}
+        {title}
       </p>
       <PageHeading
-        eyebrow={`Chunk ${chunk.chunk_index + 1} · ${chunk.source_id}`}
-        title={heading}
-        description="This page shows the stored text chunk and its available provenance. It does not represent the complete speech."
+        eyebrow={[
+          speech.debate_category,
+          ...speech.debate_titles.slice(1),
+        ].join(" · ")}
+        title={title}
+        description={`${speech.speaker_name ?? "Speaker not recorded"}${
+          speakerDetails ? ` (${speakerDetails})` : ""
+        } · ${formatDate(speech.date)} · ${pluralize(interjections, "interjection")}`}
       />
-      <div className="detail-note">
-        Source excerpt only — the original full speech is not stored in this
-        chunk browse view.
-      </div>
-      <section className="detail-panel">
-        <p className="detail-text">{chunk.chunk_text}</p>
+      <section aria-label="Speech transcript" className="transcript">
+        {speech.parts.map((part) => (
+          <TranscriptPart
+            key={part.part_id}
+            mainTalkerId={speech.talker_id}
+            part={part}
+          />
+        ))}
       </section>
-      <section aria-label="Chunk metadata" className="detail-panel">
-        <p className="eyebrow">PROVENANCE</p>
+      <section aria-label="Speech details" className="detail-panel">
+        <p className="eyebrow">DETAILS</p>
         <dl className="metadata-grid">
-          <Metadata label="Speaker" value={chunk.speaker_name} href={
-            chunk.talker_id
-              ? `/members/${encodeURIComponent(chunk.talker_id)}`
-              : undefined
-          } />
-          <Metadata label="Date" value={formatDate(chunk.published_at)} />
-          <Metadata label="Party" value={chunk.party} />
-          <Metadata label="Electorate" value={chunk.electorate} />
-          <Metadata label="House" value={formatHouse(chunk.house)} />
-          <Metadata label="Chamber" value={formatLabel(chunk.chamber)} />
-          <Metadata label="Category" value={chunk.debate_category} />
-          <Metadata label="Source record" value={chunk.source_document_id} />
-          <Metadata label="Chunk ID" value={chunk.chunk_id} />
-          <Metadata label="Speech ID" value={chunk.speech_id} />
+          <Metadata
+            label="Speaker"
+            value={speech.speaker_name}
+            href={`/members/${encodeURIComponent(speech.talker_id)}`}
+          />
+          <Metadata label="Date" value={formatDate(speech.date)} />
+          <Metadata label="Party" value={speech.party} />
+          <Metadata label="Electorate" value={speech.electorate} />
+          <Metadata label="House" value={formatHouse(speech.house)} />
+          <Metadata label="Chamber" value={formatChamber(speech.chamber)} />
+          <Metadata label="Category" value={speech.debate_category} />
+          <Metadata label="Speech ID" value={speech.speech_id} />
         </dl>
-        {chunk.bill_ids.length > 0 && (
+        {speech.bill_ids.length > 0 && (
           <div className="chip-row" style={{ marginTop: 14 }}>
             <span className="metadata-label">Bill references</span>
-            {chunk.bill_ids.map((billId) => (
+            {speech.bill_ids.map((billId) => (
               <Link
                 className="chip chip-link"
                 href={`/bills/details/${encodeURIComponent(billId)}`}
@@ -81,7 +91,52 @@ export default async function SpeechChunkDetailPage({
   );
 }
 
-/** Display one non-empty metadata value with an optional internal link. */
+/** Show one part of the transcript, setting other members' interjections apart. */
+function TranscriptPart({
+  part,
+  mainTalkerId,
+}: {
+  part: SpeechPart;
+  mainTalkerId: string;
+}) {
+  const isInterjection =
+    part.speech_part_type === "interjection" ||
+    (part.talker_id !== null && part.talker_id !== mainTalkerId);
+  const speaker =
+    part.speaker_name ??
+    (part.talker_id ? `Member ${part.talker_id}` : "Members interjecting");
+  const detail = [part.party, part.electorate]
+    .filter((value): value is string => Boolean(value))
+    .join(" · ");
+  const label =
+    part.speech_part_type === "continuation"
+      ? "continues"
+      : isInterjection
+        ? "interjects"
+        : null;
+
+  return (
+    <article
+      className={`transcript-part${
+        isInterjection ? " transcript-part-interjection" : ""
+      }`}
+    >
+      <p className="transcript-speaker">
+        {part.talker_id && part.speaker_name ? (
+          <Link href={`/members/${encodeURIComponent(part.talker_id)}`}>
+            {speaker}
+          </Link>
+        ) : (
+          <span>{speaker}</span>
+        )}
+        {detail && <span className="metadata-label">{detail}</span>}
+        {label && <span className="metadata-label">{label}</span>}
+      </p>
+      {part.content && <p className="transcript-text">{part.content}</p>}
+    </article>
+  );
+}
+
 /** Display one non-empty metadata value with an optional internal link. */
 function Metadata({
   label,

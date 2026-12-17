@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Hansard Insights",
-  description: "Explore Australian parliamentary speech chunks, speakers, and bill references.",
+  description: "Explore Australian parliamentary speeches, speakers, and bill references.",
 };
 
 export default function RootLayout({

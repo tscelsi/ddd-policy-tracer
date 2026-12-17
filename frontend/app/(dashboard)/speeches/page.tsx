@@ -1,23 +1,23 @@
 import Link from "next/link";
 import {
-  ChunkCard,
   PageHeading,
   Pagination,
   pageNumber,
   searchValue,
+  SpeechCard,
   type SearchParams,
 } from "@/components/ExplorerComponents";
 import {
   fetchExplore,
-  parseChunkPage,
   parseFilterOptions,
+  parseSpeechPage,
   queryString,
 } from "@/lib/explore";
 
 export const dynamic = "force-dynamic";
 
-/** Browse and filter stored speech chunks without implying full-speech access. */
-export default async function SpeechChunksPage({
+/** Browse and filter whole speeches rebuilt from their parsed Hansard parts. */
+export default async function SpeechesPage({
   searchParams,
 }: {
   searchParams: Promise<SearchParams>;
@@ -28,7 +28,6 @@ export default async function SpeechChunksPage({
   const electorate = searchValue(params, "electorate");
   const house = searchValue(params, "house");
   const category = searchValue(params, "category");
-  const sourceId = searchValue(params, "source_id");
   const dateFrom = searchValue(params, "date_from");
   const dateTo = searchValue(params, "date_to");
   const page = pageNumber(searchValue(params, "page"));
@@ -39,22 +38,21 @@ export default async function SpeechChunksPage({
     electorate,
     house,
     category,
-    source_id: sourceId,
     date_from: dateFrom,
     date_to: dateTo,
   };
   const apiQuery = queryString({ ...filters, page, page_size: pageSize });
   const [results, options] = await Promise.all([
-    fetchExplore(`chunks${apiQuery}`, parseChunkPage),
+    fetchExplore(`speeches${apiQuery}`, parseSpeechPage),
     fetchExplore("filters", parseFilterOptions),
   ]);
 
   return (
     <>
       <PageHeading
-        eyebrow="Evidence browser"
-        title="Speech chunks"
-        description="Search the indexed passages from parliamentary speech records. Each result is a stored chunk, not a complete speech."
+        eyebrow="Hansard"
+        title="Speeches"
+        description="Search whole parliamentary speeches. Text search matches anything said in a speech, including interjections."
       />
       <form className="filter-form" method="get">
         <div className="filter-field">
@@ -62,7 +60,7 @@ export default async function SpeechChunksPage({
           <input
             id="speech-query"
             name="query"
-            placeholder="Search passages..."
+            placeholder="Search speeches..."
             defaultValue={query}
           />
         </div>
@@ -115,17 +113,6 @@ export default async function SpeechChunksPage({
           </select>
         </div>
         <div className="filter-field">
-          <label htmlFor="speech-source">Source</label>
-          <select defaultValue={sourceId} id="speech-source" name="source_id">
-            <option value="">All sources</option>
-            {options.sources.map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="filter-field">
           <label htmlFor="speech-from">Earliest</label>
           <input
             id="speech-from"
@@ -154,16 +141,16 @@ export default async function SpeechChunksPage({
       </form>
 
       <p className="metadata-row" style={{ padding: "12px 0" }}>
-        {results.total.toLocaleString("en-AU")} matching chunks
+        {results.total.toLocaleString("en-AU")} matching speeches
       </p>
       {results.items.length > 0 ? (
         <div className="dashboard-list">
-          {results.items.map((chunk) => (
-            <ChunkCard chunk={chunk} key={chunk.chunk_id} />
+          {results.items.map((speech) => (
+            <SpeechCard key={speech.speech_id} speech={speech} />
           ))}
         </div>
       ) : (
-        <p className="empty-state">No chunks match the selected filters.</p>
+        <p className="empty-state">No speeches match the selected filters.</p>
       )}
       <Pagination
         filters={filters}

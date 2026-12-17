@@ -5,6 +5,7 @@ import {
   formatDate,
   formatHouse,
   pageNumber,
+  pluralize,
   searchValue,
   type SearchParams,
 } from "@/components/ExplorerComponents";
@@ -17,7 +18,7 @@ import {
 
 export const dynamic = "force-dynamic";
 
-/** Browse bill identifiers aggregated from current chunk metadata. */
+/** Browse bill identifiers referenced by the debates speeches were given in. */
 export default async function BillsSummaryPage({
   searchParams,
 }: {
@@ -49,7 +50,7 @@ export default async function BillsSummaryPage({
       <PageHeading
         eyebrow="Legislation"
         title="Bills"
-        description="Bill identifiers are collected from chunk metadata. Counts show tagged chunks and source records; debate headings are related labels, not canonical bill titles."
+        description="Bill identifiers are collected from the debates speeches were given in. Debate headings are related labels, not canonical bill titles."
       />
       <form className="filter-form" method="get">
         <div className="filter-field">
@@ -112,18 +113,13 @@ export default async function BillsSummaryPage({
               key={bill.bill_id}
             >
               <div className="metadata-row">
-                <span>{bill.chunk_count.toLocaleString("en-AU")} chunks</span>
-                <span>
-                  {bill.source_document_count.toLocaleString("en-AU")} source
-                  records
-                </span>
-                <span>
-                  {bill.speaker_count.toLocaleString("en-AU")} speakers
-                </span>
+                <span>{pluralize(bill.speech_count, "speech", "speeches")}</span>
+                <span>{pluralize(bill.speaker_count, "speaker")}</span>
+                <span>{pluralize(bill.sitting_day_count, "sitting day")}</span>
                 <span>Latest: {formatDate(bill.latest_date)}</span>
               </div>
               <h2>{bill.bill_id}</h2>
-              <p className="chunk-excerpt">
+              <p className="speech-excerpt">
                 {bill.associated_debate_title ??
                   "No related debate heading is stored."}
               </p>

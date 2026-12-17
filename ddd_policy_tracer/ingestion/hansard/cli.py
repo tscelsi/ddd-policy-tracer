@@ -1,4 +1,4 @@
-"""One-shot operator commands for acquiring and chunking Hansard proceedings."""
+"""One-shot operator commands for acquiring, parsing, and chunking Hansard proceedings."""
 
 from __future__ import annotations
 
@@ -10,10 +10,13 @@ from pathlib import Path
 from typing import Literal, TextIO
 
 from ddd_policy_tracer.enrichment.chunking.adapters import SQLiteDocumentChunkRepository
+from ddd_policy_tracer.ingestion.hansard.part_repository import SQLitePartRepository
 from ddd_policy_tracer.ingestion.hansard.service_layer import (
     acquire_and_chunk_hansard_documents,
     recover_unchunked_hansard_documents,
+    save_hansard_speech_parts,
 )
+from ddd_policy_tracer.ingestion.hansard.talker_repository import SQLiteTalkerRepository
 from ddd_policy_tracer.paths import DATA_DIR
 from ddd_policy_tracer.utils.db_manager import DB_PATH, DbManager
 from ddd_policy_tracer.utils.logger import configure_logging
@@ -28,15 +31,18 @@ def run_hansard_cli(
     stdout: TextIO,
     fetch: Callable[[str, str], str],
 ) -> int:
-    """Run one Hansard acquisition, chunking, or explicit recovery command."""
+    """Run one Hansard acquisition, chunking, part backfill, or explicit recovery command."""
     parser = argparse.ArgumentParser(
         prog="ddd-policy-tracer hansard",
-        description="Acquire APH Hansard proceedings and persist speech chunks.",
+        description="Acquire APH Hansard proceedings and persist speech parts and chunks.",
     )
     commands = parser.add_subparsers(dest="action", required=True)
     run_parser = commands.add_parser(
         "run",
-        help="Discover recent proceedings, acquire changed versions, and save their chunks",
+        help=(
+            "Discover recent proceedings, acquire changed versions, "
+            "and save their speech parts and chunks"
+        ),
     )
     _add_state_and_database_options(run_parser)
     run_parser.add_argument(
@@ -76,11 +82,25 @@ def run_hansard_cli(
         help="Logging verbosity",
     )
 
+    parts_parser = commands.add_parser(
+        "save-parts",
+        help="Re-parse every latest persisted Hansard version and save its speech parts",
+    )
+    _add_state_and_database_options(parts_parser)
+    parts_parser.add_argument(
+        "--log-level",
+        choices=["debug", "info", "warning", "error"],
+        default="info",
+        help="Logging verbosity",
+    )
+
     args = parser.parse_args(list(argv))
     configure_logging(args.log_level)
     args.chunk_db.parent.mkdir(parents=True, exist_ok=True)
     db_manager = DbManager(str(args.chunk_db))
     chunk_repository = SQLiteDocumentChunkRepository(db_manager)
+    part_repository = SQLitePartRepository(db_manager)
+    talker_repository = SQLiteTalkerRepository(db_manager)
 
     async def execute() -> int:
         """Run the selected Hansard use case and close its database connection."""
@@ -92,6 +112,8 @@ def run_hansard_cli(
                     artifact_dir=args.artifact_dir,
                     state_path=args.state_path,
                     chunk_repository=chunk_repository,
+                    part_repository=part_repository,
+                    talker_repository=talker_repository,
                     published_since=args.published_since,
                     limit=args.limit,
                 )
@@ -115,9 +137,27 @@ def run_hansard_cli(
                 )
                 return int(bool(report.acquisition.failed_documents or report.chunk_failures))
 
+            if args.action == "save-parts":
+                parts_report = await save_hansard_speech_parts(
+                    state_path=args.state_path,
+                    part_repository=part_repository,
+                    talker_repository=talker_repository,
+                )
+                stdout.write(
+                    "action=save-parts "
+                    f"parsed_documents={parts_report.parsed_documents} "
+                    f"saved_parts={parts_report.saved_parts} "
+                    f"failures={len(parts_report.failures)} "
+                    "run_status="
+                    f"{'completed_with_failures' if parts_report.failures else 'completed'}\n",
+                )
+                return int(bool(parts_report.failures))
+
             recovery_report = await recover_unchunked_hansard_documents(
                 state_path=args.state_path,
                 chunk_repository=chunk_repository,
+                part_repository=part_repository,
+                talker_repository=talker_repository,
             )
             stdout.write(
                 "action=recover-chunks "
@@ -135,7 +175,7 @@ def run_hansard_cli(
 
 
 def _add_state_and_database_options(parser: argparse.ArgumentParser) -> None:
-    """Add the source-version and chunk-database locations to a command."""
+    """Add the source-version and SQLite database locations to a command."""
     parser.add_argument(
         "--state-path",
         type=Path,
@@ -146,7 +186,7 @@ def _add_state_and_database_options(parser: argparse.ArgumentParser) -> None:
         "--chunk-db",
         type=Path,
         default=DB_PATH,
-        help=f"SQLite database for speech chunks (default: {DB_PATH})",
+        help=f"SQLite database for speech parts and chunks (default: {DB_PATH})",
     )
 
 

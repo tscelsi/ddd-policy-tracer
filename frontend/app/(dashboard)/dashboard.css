@@ -213,7 +213,7 @@
   border-top: 1px solid var(--dash-border);
 }
 
-.chunk-card,
+.speech-card,
 .member-row,
 .bill-row {
   display: block;
@@ -222,14 +222,14 @@
   background: transparent;
 }
 
-.chunk-card:hover,
+.speech-card:hover,
 .member-row:hover,
 .bill-row:hover {
   background: #f0eedf;
   text-decoration: none !important;
 }
 
-.chunk-card h2,
+.speech-card h2,
 .member-row h2,
 .bill-row h2 {
   margin: 5px 0 8px;
@@ -237,7 +237,7 @@
   font-weight: 500;
 }
 
-.chunk-excerpt {
+.speech-excerpt {
   display: -webkit-box;
   overflow: hidden;
   margin: 8px 0 4px;
@@ -396,4 +396,53 @@
     align-items: flex-start;
     flex-direction: column;
   }
+}
+
+.transcript {
+  padding: 6px 12px 18px;
+  border-bottom: 1px solid var(--dash-border);
+}
+
+.transcript-part {
+  margin: 0;
+  padding: 14px 0 14px 14px;
+  border-left: 2px solid #8e74a4;
+}
+
+.transcript-part + .transcript-part {
+  border-top: 1px dashed #b9b5aa;
+}
+
+.transcript-speaker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin-bottom: 6px;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.transcript-speaker .metadata-label {
+  font-weight: 400;
+}
+
+.transcript-text {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+}
+
+.transcript-part-interjection {
+  margin-left: 28px;
+  border-left-color: #9a7d54;
+  background: #ece7d6;
+}
+
+.transcript-part-interjection .transcript-text {
+  font-size: 14px;
+  font-style: italic;
 }

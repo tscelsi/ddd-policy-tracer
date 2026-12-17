@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ChunkRecord, Page } from "@/lib/explore";
+import type { Page, SpeechSummary } from "@/lib/explore";
 import { queryString } from "@/lib/explore";
 
 export type SearchParams = Record<string, string | string[] | undefined>;
@@ -42,52 +42,64 @@ export function StatCard({
   );
 }
 
-/** Link a stored passage to its chunk detail and show only its indexed excerpt. */
-export function ChunkCard({ chunk }: { chunk: ChunkRecord }) {
-  const title =
-    chunk.debate_titles[0] ??
-    chunk.debate_category ??
-    `Speech passage ${chunk.chunk_index + 1}`;
+/** Link one speech to its full transcript, showing who spoke and how it opens. */
+export function SpeechCard({ speech }: { speech: SpeechSummary }) {
+  const title = speechTitle(speech);
   const metadata = [
-    chunk.speaker_name,
-    formatDate(chunk.published_at),
-    formatHouse(chunk.house),
-    formatLabel(chunk.chamber),
+    speech.speaker_name ?? "Speaker not recorded",
+    formatDate(speech.date),
+    formatHouse(speech.house),
+    formatChamber(speech.chamber),
   ].filter((value): value is string => Boolean(value));
 
   return (
     <Link
-      className="chunk-card"
-      href={`/speeches/${encodeURIComponent(chunk.chunk_id)}`}
+      className="speech-card"
+      href={`/speeches/${encodeURIComponent(speech.speech_id)}`}
     >
       <div className="metadata-row">
-        <span>CHUNK {chunk.chunk_index + 1}</span>
         {metadata.map((value) => (
           <span key={value}>{value}</span>
         ))}
       </div>
       <h2>{title}</h2>
       <div className="chip-row">
-        {chunk.party && <span className="chip">{chunk.party}</span>}
-        {chunk.debate_category && (
-          <span className="chip">{chunk.debate_category}</span>
+        {speech.party && <span className="chip">{speech.party}</span>}
+        <span className="chip">{speech.debate_category}</span>
+        {speech.debate_titles[1] && (
+          <span className="chip">{speech.debate_titles[1]}</span>
         )}
-        {chunk.speech_part_type && (
-          <span className="chip">{formatLabel(chunk.speech_part_type)}</span>
-        )}
-        {chunk.bill_ids.map((billId) => (
+        {speech.bill_ids.map((billId) => (
           <span className="chip chip-link" key={billId}>
             Bill {billId}
           </span>
         ))}
       </div>
-      <p className="chunk-excerpt">{chunk.chunk_text}</p>
+      <p className="speech-excerpt">{speech.opening_text}</p>
       <div className="metadata-row">
-        <span>Source: {chunk.source_document_id}</span>
-        <span>Read chunk</span>
+        <span>{pluralize(speech.part_count, "part")}</span>
+        <span>{pluralize(speech.interjection_count, "interjection")}</span>
+        <span>Read speech</span>
       </div>
     </Link>
   );
+}
+
+/** Name a speech by its debate heading, falling back to its debate category. */
+export function speechTitle(speech: {
+  debate_titles: string[];
+  debate_category: string;
+}): string {
+  return speech.debate_titles[0] ?? speech.debate_category;
+}
+
+/** Show a count with its singular or plural noun. */
+export function pluralize(
+  count: number,
+  noun: string,
+  plural = `${noun}s`,
+): string {
+  return `${count.toLocaleString("en-AU")} ${count === 1 ? noun : plural}`;
 }
 
 /** Keep the current filters while moving between result pages. */
@@ -163,6 +175,20 @@ export function formatHouse(value: string | null): string | null {
     return "Senate";
   }
   return value;
+}
+
+/** Translate stored chamber identifiers for display. */
+export function formatChamber(value: string | null): string | null {
+  if (value === "main") {
+    return "Main chamber";
+  }
+  if (value === "federation") {
+    return "Federation Chamber";
+  }
+  if (value === "unknown") {
+    return null;
+  }
+  return formatLabel(value);
 }
 
 /** Capitalize a stored metadata label for display. */

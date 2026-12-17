@@ -1,4 +1,9 @@
-"""Read-side queries for browsing persisted document chunks."""
+"""Read-side queries for browsing Hansard speeches rebuilt from their stored parts.
+
+A speech is every stored part that shares a ``speech_id``. Its opening part
+(``part_seq = 0``) carries the speech's main speaker and debate context; later
+parts are interjections by other talkers and the main speaker's continuations.
+"""
 
 from __future__ import annotations
 
@@ -8,12 +13,20 @@ from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 
+PARTS_TABLE = "hansard_speech_parts"
+TALKERS_TABLE = "hansard_talkers"
+# Hansard records the Speaker, Deputy Speaker and other chair occupants under this id.
+PRESIDING_OFFICER_ID = "10000"
+
+
+class SpeechCorpusUnavailableError(RuntimeError):
+    """Raised when the database holds no saved speech parts to browse yet."""
+
 
 @dataclass(frozen=True)
-class ChunkFilters:
-    """Constrain chunk browsing to matching source and parliamentary metadata."""
+class SpeechFilters:
+    """Constrain speech browsing to matching speaker and parliamentary metadata."""
 
-    source_id: str | None = None
     party: str | None = None
     electorate: str | None = None
     house: str | None = None
@@ -26,33 +39,62 @@ class ChunkFilters:
 
 
 @dataclass(frozen=True)
-class ChunkRecord:
-    """Represent one stored text passage with its source and parliamentary provenance."""
+class SpeechSummary:
+    """Represent one speech in a result list: who gave it, where, and how it opens."""
 
-    chunk_id: str
-    source_id: str
-    source_document_id: str
-    chunk_index: int
-    chunk_text: str
-    published_at: str | None
+    speech_id: str
+    date: str
+    house: str
+    chamber: str
+    debate_category: str
+    debate_titles: list[str]
+    bill_ids: list[str]
+    talker_id: str
     speaker_name: str | None
-    talker_id: str | None
     party: str | None
     electorate: str | None
-    house: str | None
-    chamber: str | None
-    bill_ids: list[str]
-    debate_category: str | None
-    debate_titles: list[str]
-    speech_part_type: str | None
-    speech_id: str | None
+    opening_text: str
+    part_count: int
+    interjection_count: int
 
 
 @dataclass(frozen=True)
-class ChunkPage:
-    """Represent one page of chunk results and its matching result count."""
+class SpeechPartRecord:
+    """Represent one ordered part of a speech and the talker who said it."""
 
-    items: list[ChunkRecord]
+    part_id: str
+    part_seq: int
+    speech_part_type: str
+    talker_id: str | None
+    speaker_name: str | None
+    party: str | None
+    electorate: str | None
+    content: str
+
+
+@dataclass(frozen=True)
+class SpeechRecord:
+    """Represent a whole speech with its interjections and continuations in order."""
+
+    speech_id: str
+    date: str
+    house: str
+    chamber: str
+    debate_category: str
+    debate_titles: list[str]
+    bill_ids: list[str]
+    talker_id: str
+    speaker_name: str | None
+    party: str | None
+    electorate: str | None
+    parts: list[SpeechPartRecord]
+
+
+@dataclass(frozen=True)
+class SpeechPage:
+    """Represent one page of speeches and its matching result count."""
+
+    items: list[SpeechSummary]
     page: int
     page_size: int
     total: int
@@ -60,15 +102,16 @@ class ChunkPage:
 
 @dataclass(frozen=True)
 class SpeakerRecord:
-    """Represent a speaker and current-corpus counts for their stored chunks."""
+    """Represent a member and how often they spoke or interjected."""
 
     talker_id: str
     speaker_name: str
     party: str | None
     electorate: str | None
     house: str | None
-    chunk_count: int
     speech_count: int
+    interjection_count: int
+    latest_date: str | None
 
 
 @dataclass(frozen=True)
@@ -83,13 +126,13 @@ class SpeakerPage:
 
 @dataclass(frozen=True)
 class BillRecord:
-    """Represent a bill reference and the chunks that are tagged with it."""
+    """Represent a bill reference and the speeches given in its debates."""
 
     bill_id: str
     associated_debate_title: str | None
-    chunk_count: int
-    source_document_count: int
+    speech_count: int
     speaker_count: int
+    sitting_day_count: int
     latest_date: str | None
 
 
@@ -105,144 +148,194 @@ class BillPage:
 
 @dataclass(frozen=True)
 class PartyCount:
-    """Represent a party's share of the current chunk corpus."""
+    """Represent the number of speeches given by members of one party."""
 
     party: str
-    chunk_count: int
+    speech_count: int
 
 
 @dataclass(frozen=True)
 class CorpusOverview:
-    """Summarize current chunks and their available source metadata."""
+    """Summarize the stored speeches and their coverage."""
 
-    chunk_count: int
+    speech_count: int
     speaker_count: int
-    source_document_count: int
+    sitting_day_count: int
     bill_count: int
     first_date: str | None
     latest_date: str | None
     party_counts: list[PartyCount]
 
 
-class SQLiteChunkExplorer:
-    """Query current chunks; generated predicates use fixed columns and bound values."""
+# One row per speech: its opening part joined with the main speaker's details.
+_SPEECHES_SQL = f"""
+    SELECT sp.speech_id, sp.date, sp.house, sp.chamber, sp.debate_category,
+           sp.subdebate_1_title, sp.subdebate_2_title, sp.bill_ids,
+           sp.talker_id, sp.speech_content,
+           t.name AS talker_name, t.first_name, t.last_name,
+           t.party, t.electorate
+    FROM {PARTS_TABLE} AS sp
+    LEFT JOIN {TALKERS_TABLE} AS t ON t.id = sp.talker_id
+    WHERE sp.type = 'speech' AND sp.part_seq = 0
+"""  # noqa: S608
+
+_SPEAKER_NAME_SQL = """
+    COALESCE(
+        NULLIF(TRIM(COALESCE(t.first_name, '') || ' ' || COALESCE(t.last_name, '')), ''),
+        NULLIF(t.name, '')
+    )
+"""
+
+
+class SQLiteSpeechExplorer:
+    """Query speeches from saved parts; generated predicates use fixed columns and bound values."""
 
     def __init__(self, database_path: Path) -> None:
-        """Bind the read-side adapter to an existing SQLite chunk database."""
+        """Bind the read-side adapter to an existing SQLite database."""
         resolved_path = database_path.resolve(strict=True)
         if not resolved_path.is_file():
-            raise FileNotFoundError(f"Chunk database is not a file: {resolved_path}")
+            raise FileNotFoundError(f"Speech database is not a file: {resolved_path}")
         self._database_uri = f"{resolved_path.as_uri()}?mode=ro"
 
     def list_filter_options(self) -> dict[str, list[str]]:
-        """Return distinct current metadata values that can filter browse results."""
+        """Return distinct speaker and debate values that can filter speeches."""
         with closing(self._connect()) as connection:
             return {
-                "sources": self._distinct_values(connection, "source_id"),
-                "parties": self._distinct_values(connection, "party"),
-                "electorates": self._distinct_values(connection, "electorate"),
-                "houses": self._distinct_values(connection, "house"),
-                "categories": self._distinct_values(connection, "debate_category"),
+                "parties": self._distinct(connection, "party"),
+                "electorates": self._distinct(connection, "electorate"),
+                "houses": self._distinct(connection, "house"),
+                "categories": self._distinct(connection, "debate_category"),
             }
 
     def overview(self) -> CorpusOverview:
-        """Summarize current chunks, speakers, source records, bills, and parties."""
+        """Summarize stored speeches, speakers, sitting days, bills, and parties."""
         with closing(self._connect()) as connection:
             totals = connection.execute(
-                """
-                SELECT COUNT(*) AS chunk_count,
+                f"""
+                SELECT COUNT(*) AS speech_count,
                        COUNT(DISTINCT talker_id) AS speaker_count,
-                       COUNT(DISTINCT source_document_id) AS source_document_count,
-                       MIN(published_at) AS first_date,
-                       MAX(published_at) AS latest_date
-                FROM document_chunks
-                WHERE is_current = 1
-                """,
+                       COUNT(DISTINCT date || ':' || house) AS sitting_day_count,
+                       MIN(date) AS first_date,
+                       MAX(date) AS latest_date
+                FROM ({_SPEECHES_SQL})
+                """,  # noqa: S608
             ).fetchone()
             bill_count = connection.execute(
-                """
+                f"""
                 SELECT COUNT(DISTINCT bills.value)
-                FROM document_chunks AS chunks
-                JOIN json_each(COALESCE(chunks.bill_ids, '[]')) AS bills
-                WHERE chunks.is_current = 1
-                """,
+                FROM ({_SPEECHES_SQL}) AS s
+                JOIN json_each(COALESCE(s.bill_ids, '[]')) AS bills
+                """,  # noqa: S608
             ).fetchone()[0]
             party_rows = connection.execute(
-                """
-                SELECT party, COUNT(*) AS chunk_count
-                FROM document_chunks
-                WHERE is_current = 1
-                  AND party IS NOT NULL AND party != ''
+                f"""
+                SELECT party, COUNT(*) AS speech_count
+                FROM ({_SPEECHES_SQL})
+                WHERE party IS NOT NULL AND party != ''
                 GROUP BY party
-                ORDER BY chunk_count DESC, party
-                """,
+                ORDER BY speech_count DESC, party
+                """,  # noqa: S608
             ).fetchall()
         return CorpusOverview(
-            chunk_count=int(totals["chunk_count"]),
+            speech_count=int(totals["speech_count"]),
             speaker_count=int(totals["speaker_count"]),
-            source_document_count=int(totals["source_document_count"]),
+            sitting_day_count=int(totals["sitting_day_count"]),
             bill_count=int(bill_count),
             first_date=_optional_text(totals["first_date"]),
             latest_date=_optional_text(totals["latest_date"]),
             party_counts=[
-                PartyCount(party=str(row["party"]), chunk_count=int(row["chunk_count"]))
+                PartyCount(party=str(row["party"]), speech_count=int(row["speech_count"]))
                 for row in party_rows
             ],
         )
 
-    def list_chunks(
+    def list_speeches(
         self,
-        filters: ChunkFilters,
+        filters: SpeechFilters,
         *,
         page: int,
         page_size: int,
-    ) -> ChunkPage:
-        """Return a filtered page of current chunks, newest source dates first."""
+    ) -> SpeechPage:
+        """Return a filtered page of speeches, newest sitting days first."""
         where_sql, values = _where_clause(filters)
         offset = (page - 1) * page_size
         with closing(self._connect()) as connection:
             total = int(
                 connection.execute(
-                    f"SELECT COUNT(*) FROM document_chunks AS dc WHERE {where_sql}",  # noqa: S608
+                    f"SELECT COUNT(*) FROM ({_SPEECHES_SQL}) AS s WHERE {where_sql}",  # noqa: S608
                     values,
                 ).fetchone()[0],
             )
             rows = connection.execute(
                 f"""
-                SELECT dc.chunk_id, dc.source_id, dc.source_document_id,
-                       dc.chunk_index, dc.chunk_text, dc.published_at,
-                       dc.speaker_name, dc.talker_id, dc.party, dc.electorate,
-                       dc.house, dc.chamber, dc.bill_ids, dc.debate_category,
-                       dc.debate_titles, dc.speech_part_type, dc.speech_id
-                FROM document_chunks AS dc
+                SELECT s.*,
+                       (SELECT COUNT(*) FROM {PARTS_TABLE} AS p
+                        WHERE p.speech_id = s.speech_id) AS part_count,
+                       (SELECT COUNT(*) FROM {PARTS_TABLE} AS p
+                        WHERE p.speech_id = s.speech_id
+                          AND p.speech_part_type = 'interjection') AS interjection_count
+                FROM ({_SPEECHES_SQL}) AS s
                 WHERE {where_sql}
-                ORDER BY dc.published_at DESC, dc.chunk_id
+                ORDER BY s.date DESC, s.speech_id
                 LIMIT ? OFFSET ?
                 """,  # noqa: S608
                 (*values, page_size, offset),
             ).fetchall()
-        return ChunkPage(
-            items=[_chunk_record(row) for row in rows],
+        return SpeechPage(
+            items=[_speech_summary(row) for row in rows],
             page=page,
             page_size=page_size,
             total=total,
         )
 
-    def get_chunk(self, chunk_id: str) -> ChunkRecord | None:
-        """Return one current chunk by its stable identifier when it exists."""
+    def get_speech(self, speech_id: str) -> SpeechRecord | None:
+        """Rebuild one whole speech from its parts, in the order they were spoken."""
         with closing(self._connect()) as connection:
-            row = connection.execute(
-                """
-                SELECT chunk_id, source_id, source_document_id, chunk_index,
-                       chunk_text, published_at, speaker_name, talker_id,
-                       party, electorate, house, chamber, bill_ids,
-                       debate_category, debate_titles, speech_part_type, speech_id
-                FROM document_chunks
-                WHERE chunk_id = ? AND is_current = 1
-                """,
-                (chunk_id,),
+            opening = connection.execute(
+                f"SELECT s.* FROM ({_SPEECHES_SQL}) AS s WHERE s.speech_id = ?",  # noqa: S608
+                (speech_id,),
             ).fetchone()
-        return _chunk_record(row) if row is not None else None
+            if opening is None:
+                return None
+            part_rows = connection.execute(
+                f"""
+                SELECT p.id, p.part_seq, p.speech_part_type, p.talker_id,
+                       p.speech_content, t.party, t.electorate,
+                       {_SPEAKER_NAME_SQL} AS speaker_name
+                FROM {PARTS_TABLE} AS p
+                LEFT JOIN {TALKERS_TABLE} AS t ON t.id = p.talker_id
+                WHERE p.speech_id = ?
+                ORDER BY p.part_seq
+                """,  # noqa: S608
+                (speech_id,),
+            ).fetchall()
+        summary = _speech_summary(opening)
+        return SpeechRecord(
+            speech_id=summary.speech_id,
+            date=summary.date,
+            house=summary.house,
+            chamber=summary.chamber,
+            debate_category=summary.debate_category,
+            debate_titles=summary.debate_titles,
+            bill_ids=summary.bill_ids,
+            talker_id=summary.talker_id,
+            speaker_name=summary.speaker_name,
+            party=summary.party,
+            electorate=summary.electorate,
+            parts=[
+                SpeechPartRecord(
+                    part_id=str(row["id"]),
+                    part_seq=int(row["part_seq"]),
+                    speech_part_type=str(row["speech_part_type"]),
+                    talker_id=_optional_text(row["talker_id"]),
+                    speaker_name=_part_speaker_name(row),
+                    party=_optional_text(row["party"]),
+                    electorate=_optional_text(row["electorate"]),
+                    content=str(row["speech_content"]),
+                )
+                for row in part_rows
+            ],
+        )
 
     def list_speakers(
         self,
@@ -256,8 +349,8 @@ class SQLiteChunkExplorer:
         page: int,
         page_size: int,
     ) -> SpeakerPage:
-        """Return speakers ranked by matching chunk count with latest metadata."""
-        filters = ChunkFilters(
+        """Return members who gave matching speeches, ordered by name."""
+        filters = SpeechFilters(
             party=party,
             electorate=electorate,
             house=house,
@@ -267,268 +360,197 @@ class SQLiteChunkExplorer:
         where_sql, values = _where_clause(filters)
         if query:
             where_sql += (
-                " AND (dc.speaker_name LIKE ? ESCAPE '\\' OR dc.talker_id LIKE ? ESCAPE '\\')"
+                " AND (s.talker_name LIKE ? ESCAPE '\\' "
+                "OR s.first_name LIKE ? ESCAPE '\\' "
+                "OR s.talker_id LIKE ? ESCAPE '\\')"
             )
             pattern = f"%{_escape_like(query)}%"
-            values = (*values, pattern, pattern)
+            values = (*values, pattern, pattern, pattern)
         offset = (page - 1) * page_size
         with closing(self._connect()) as connection:
             total = int(
                 connection.execute(
                     f"""
-                    SELECT COUNT(DISTINCT dc.talker_id)
-                    FROM document_chunks AS dc
-                    WHERE {where_sql} AND dc.talker_id IS NOT NULL
+                    SELECT COUNT(DISTINCT s.talker_id)
+                    FROM ({_SPEECHES_SQL}) AS s
+                    WHERE {where_sql}
                     """,  # noqa: S608
                     values,
                 ).fetchone()[0],
             )
             rows = connection.execute(
                 f"""
-                WITH filtered AS (
-                    SELECT dc.*
-                    FROM document_chunks AS dc
-                    WHERE {where_sql} AND dc.talker_id IS NOT NULL
-                ),
-                stats AS (
-                    SELECT talker_id, COUNT(*) AS chunk_count,
-                           COUNT(DISTINCT speech_id) AS speech_count
-                    FROM filtered
-                    GROUP BY talker_id
-                ),
-                ranked AS (
-                    SELECT filtered.*,
-                           ROW_NUMBER() OVER (
-                               PARTITION BY talker_id
-                               ORDER BY published_at DESC, chunk_id DESC
-                           ) AS row_number
-                    FROM filtered
+                WITH speakers AS (
+                    SELECT s.talker_id, COUNT(*) AS speech_count,
+                           MAX(s.date) AS latest_date,
+                           MAX(s.house) AS house
+                    FROM ({_SPEECHES_SQL}) AS s
+                    WHERE {where_sql}
+                    GROUP BY s.talker_id
                 )
-                SELECT ranked.talker_id, ranked.speaker_name, ranked.party,
-                       ranked.electorate, ranked.house, stats.chunk_count,
-                       stats.speech_count
-                FROM ranked
-                JOIN stats ON stats.talker_id = ranked.talker_id
-                WHERE ranked.row_number = 1
-                ORDER BY ranked.speaker_name COLLATE NOCASE, ranked.talker_id
+                SELECT speakers.*, t.name AS talker_name, t.first_name,
+                       t.last_name, t.party, t.electorate,
+                       {_SPEAKER_NAME_SQL} AS speaker_name,
+                       (SELECT COUNT(*) FROM {PARTS_TABLE} AS p
+                        WHERE p.talker_id = speakers.talker_id
+                          AND p.speech_part_type = 'interjection') AS interjection_count
+                FROM speakers
+                LEFT JOIN {TALKERS_TABLE} AS t ON t.id = speakers.talker_id
+                ORDER BY COALESCE(t.last_name, t.name, speakers.talker_id) COLLATE NOCASE,
+                         t.first_name COLLATE NOCASE, speakers.talker_id
                 LIMIT ? OFFSET ?
                 """,  # noqa: S608
                 (*values, page_size, offset),
             ).fetchall()
         return SpeakerPage(
-            items=[
-                SpeakerRecord(
-                    talker_id=str(row["talker_id"]),
-                    speaker_name=str(row["speaker_name"] or "Unknown speaker"),
-                    party=_optional_text(row["party"]),
-                    electorate=_optional_text(row["electorate"]),
-                    house=_optional_text(row["house"]),
-                    chunk_count=int(row["chunk_count"]),
-                    speech_count=int(row["speech_count"]),
-                )
-                for row in rows
-            ],
+            items=[_speaker_record(row) for row in rows],
             page=page,
             page_size=page_size,
             total=total,
         )
 
     def get_speaker(self, talker_id: str) -> SpeakerRecord | None:
-        """Return the latest stored identity and corpus counts for one speaker."""
+        """Return one member's stored details and how often they spoke or interjected."""
         with closing(self._connect()) as connection:
             row = connection.execute(
-                """
-                WITH filtered AS (
-                    SELECT *
-                    FROM document_chunks
-                    WHERE is_current = 1 AND talker_id = ?
-                ),
-                stats AS (
-                    SELECT COUNT(*) AS chunk_count,
-                           COUNT(DISTINCT speech_id) AS speech_count
-                    FROM filtered
-                )
-                SELECT filtered.talker_id, filtered.speaker_name, filtered.party,
-                       filtered.electorate, filtered.house, stats.chunk_count,
-                       stats.speech_count
-                FROM filtered, stats
-                ORDER BY filtered.published_at DESC, filtered.chunk_id DESC
-                LIMIT 1
-                """,
+                f"""
+                SELECT t.id AS talker_id, t.name AS talker_name, t.first_name,
+                       t.last_name, t.party, t.electorate,
+                       {_SPEAKER_NAME_SQL} AS speaker_name,
+                       (SELECT COUNT(*) FROM ({_SPEECHES_SQL}) AS s
+                        WHERE s.talker_id = t.id) AS speech_count,
+                       (SELECT MAX(p.house) FROM {PARTS_TABLE} AS p
+                        WHERE p.talker_id = t.id) AS house,
+                       (SELECT MAX(p.date) FROM {PARTS_TABLE} AS p
+                        WHERE p.talker_id = t.id) AS latest_date,
+                       (SELECT COUNT(*) FROM {PARTS_TABLE} AS p
+                        WHERE p.talker_id = t.id
+                          AND p.speech_part_type = 'interjection') AS interjection_count
+                FROM {TALKERS_TABLE} AS t
+                WHERE t.id = ?
+                """,  # noqa: S608
                 (talker_id,),
             ).fetchone()
-        if row is None:
-            return None
-        return SpeakerRecord(
-            talker_id=str(row["talker_id"]),
-            speaker_name=str(row["speaker_name"] or "Unknown speaker"),
-            party=_optional_text(row["party"]),
-            electorate=_optional_text(row["electorate"]),
-            house=_optional_text(row["house"]),
-            chunk_count=int(row["chunk_count"]),
-            speech_count=int(row["speech_count"]),
-        )
+        return _speaker_record(row) if row is not None else None
 
     def list_bills(
         self,
-        filters: ChunkFilters,
+        filters: SpeechFilters,
         *,
         page: int,
         page_size: int,
     ) -> BillPage:
-        """Return bill references aggregated from the current chunks' bill IDs."""
+        """Return bill references aggregated from the speeches given in their debates."""
         where_sql, values = _where_clause(filters, include_query=False)
         if filters.query:
             where_sql += (
                 " AND (bills.value LIKE ? ESCAPE '\\' "
-                "OR dc.chunk_text LIKE ? ESCAPE '\\' "
-                "OR dc.speaker_name LIKE ? ESCAPE '\\' "
-                "OR dc.debate_titles LIKE ? ESCAPE '\\')"
+                "OR s.subdebate_1_title LIKE ? ESCAPE '\\' "
+                "OR s.subdebate_2_title LIKE ? ESCAPE '\\')"
             )
             pattern = f"%{_escape_like(filters.query)}%"
-            values = (*values, pattern, pattern, pattern, pattern)
+            values = (*values, pattern, pattern, pattern)
         offset = (page - 1) * page_size
+        join_sql = f"""
+            FROM ({_SPEECHES_SQL}) AS s
+            JOIN json_each(COALESCE(s.bill_ids, '[]')) AS bills
+        """
         with closing(self._connect()) as connection:
-            join_sql = """
-                FROM document_chunks AS dc
-                JOIN json_each(COALESCE(dc.bill_ids, '[]')) AS bills
-            """
             total = int(
                 connection.execute(
-                    f"""
-                    SELECT COUNT(DISTINCT bills.value)
-                    {join_sql}
-                    WHERE {where_sql}
-                    """,
+                    f"SELECT COUNT(DISTINCT bills.value) {join_sql} WHERE {where_sql}",
                     values,
                 ).fetchone()[0],
             )
             rows = connection.execute(
                 f"""
-                SELECT bills.value AS bill_id,
-                       MAX(json_extract(dc.debate_titles, '$[0]'))
-                           AS associated_debate_title,
-                       COUNT(*) AS chunk_count,
-                       COUNT(DISTINCT dc.source_document_id) AS source_document_count,
-                       COUNT(DISTINCT dc.talker_id) AS speaker_count,
-                       MAX(dc.published_at) AS latest_date
+                {_BILL_SELECT_SQL}
                 {join_sql}
                 WHERE {where_sql}
                 GROUP BY bills.value
-                ORDER BY chunk_count DESC, latest_date DESC, bills.value
+                ORDER BY speech_count DESC, latest_date DESC, bills.value
                 LIMIT ? OFFSET ?
                 """,
                 (*values, page_size, offset),
             ).fetchall()
         return BillPage(
-            items=[
-                BillRecord(
-                    bill_id=str(row["bill_id"]),
-                    associated_debate_title=_optional_text(
-                        row["associated_debate_title"],
-                    ),
-                    chunk_count=int(row["chunk_count"]),
-                    source_document_count=int(row["source_document_count"]),
-                    speaker_count=int(row["speaker_count"]),
-                    latest_date=_optional_text(row["latest_date"]),
-                )
-                for row in rows
-            ],
+            items=[_bill_record(row) for row in rows],
             page=page,
             page_size=page_size,
             total=total,
         )
 
     def get_bill(self, bill_id: str) -> BillRecord | None:
-        """Summarize chunks tagged with one bill reference."""
+        """Summarize the speeches given in debates on one bill."""
         with closing(self._connect()) as connection:
             row = connection.execute(
-                """
-                SELECT bills.value AS bill_id,
-                       MAX(json_extract(dc.debate_titles, '$[0]'))
-                           AS associated_debate_title,
-                       COUNT(*) AS chunk_count,
-                       COUNT(DISTINCT dc.source_document_id) AS source_document_count,
-                       COUNT(DISTINCT dc.talker_id) AS speaker_count,
-                       MAX(dc.published_at) AS latest_date
-                FROM document_chunks AS dc
-                JOIN json_each(COALESCE(dc.bill_ids, '[]')) AS bills
-                WHERE dc.is_current = 1 AND bills.value = ?
+                f"""
+                {_BILL_SELECT_SQL}
+                FROM ({_SPEECHES_SQL}) AS s
+                JOIN json_each(COALESCE(s.bill_ids, '[]')) AS bills
+                WHERE bills.value = ?
                 GROUP BY bills.value
                 """,
                 (bill_id,),
             ).fetchone()
-        if row is None:
-            return None
-        return BillRecord(
-            bill_id=str(row["bill_id"]),
-            associated_debate_title=_optional_text(row["associated_debate_title"]),
-            chunk_count=int(row["chunk_count"]),
-            source_document_count=int(row["source_document_count"]),
-            speaker_count=int(row["speaker_count"]),
-            latest_date=_optional_text(row["latest_date"]),
-        )
+        return _bill_record(row) if row is not None else None
 
     def _connect(self) -> sqlite3.Connection:
-        """Open an independent read-only connection to the chunk database."""
+        """Open a read-only connection and check that speech parts have been saved."""
         connection = sqlite3.connect(self._database_uri, uri=True)
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA query_only = ON")
+        tables = {
+            str(row[0])
+            for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (?, ?)",
+                (PARTS_TABLE, TALKERS_TABLE),
+            )
+        }
+        if tables != {PARTS_TABLE, TALKERS_TABLE}:
+            connection.close()
+            raise SpeechCorpusUnavailableError(
+                "No Hansard speech parts are saved yet. "
+                "Run `ddd-policy-tracer hansard save-parts` to save them.",
+            )
         return connection
 
     @staticmethod
-    def _distinct_values(connection: sqlite3.Connection, column: str) -> list[str]:
-        """Return ordered non-empty current values from one known metadata column."""
-        queries = {
-            "source_id": """
-                SELECT DISTINCT source_id
-                FROM document_chunks
-                WHERE is_current = 1 AND source_id IS NOT NULL AND source_id != ''
-                ORDER BY source_id COLLATE NOCASE
-            """,
-            "party": """
-                SELECT DISTINCT party
-                FROM document_chunks
-                WHERE is_current = 1 AND party IS NOT NULL AND party != ''
-                ORDER BY party COLLATE NOCASE
-            """,
-            "electorate": """
-                SELECT DISTINCT electorate
-                FROM document_chunks
-                WHERE is_current = 1 AND electorate IS NOT NULL AND electorate != ''
-                ORDER BY electorate COLLATE NOCASE
-            """,
-            "house": """
-                SELECT DISTINCT house
-                FROM document_chunks
-                WHERE is_current = 1 AND house IS NOT NULL AND house != ''
-                ORDER BY house COLLATE NOCASE
-            """,
-            "debate_category": """
-                SELECT DISTINCT debate_category
-                FROM document_chunks
-                WHERE is_current = 1
-                  AND debate_category IS NOT NULL AND debate_category != ''
-                ORDER BY debate_category COLLATE NOCASE
-            """,
-        }
-        query = queries.get(column)
-        if query is None:
-            raise ValueError(f"Unsupported chunk metadata column: {column}")
-        rows = connection.execute(query).fetchall()
+    def _distinct(connection: sqlite3.Connection, column: str) -> list[str]:
+        """Return ordered non-empty values of one known speech column."""
+        allowed = {"party", "electorate", "house", "debate_category"}
+        if column not in allowed:
+            raise ValueError(f"Unsupported speech metadata column: {column}")
+        rows = connection.execute(
+            f"""
+            SELECT DISTINCT {column}
+            FROM ({_SPEECHES_SQL})
+            WHERE {column} IS NOT NULL AND {column} != ''
+            ORDER BY {column} COLLATE NOCASE
+            """,  # noqa: S608
+        ).fetchall()
         return [str(row[0]) for row in rows]
 
 
+_BILL_SELECT_SQL = """
+    SELECT bills.value AS bill_id,
+           MAX(s.subdebate_1_title) AS associated_debate_title,
+           COUNT(*) AS speech_count,
+           COUNT(DISTINCT s.talker_id) AS speaker_count,
+           COUNT(DISTINCT s.date || ':' || s.house) AS sitting_day_count,
+           MAX(s.date) AS latest_date
+"""
+
+
 def _where_clause(
-    filters: ChunkFilters,
+    filters: SpeechFilters,
     *,
     include_query: bool = True,
 ) -> tuple[str, tuple[str, ...]]:
-    """Build a parameterized current-chunk predicate from browse filters."""
-    clauses = ["dc.is_current = 1"]
+    """Build a parameterized predicate over speech rows from browse filters."""
+    clauses = ["1 = 1"]
     values: list[str] = []
     for column, value in (
-        ("source_id", filters.source_id),
         ("party", filters.party),
         ("electorate", filters.electorate),
         ("house", filters.house),
@@ -536,69 +558,118 @@ def _where_clause(
         ("talker_id", filters.speaker_id),
     ):
         if value:
-            clauses.append(f"dc.{column} = ?")
+            clauses.append(f"s.{column} = ?")
             values.append(value)
     if filters.bill_id:
         clauses.append(
-            "EXISTS (SELECT 1 FROM json_each(COALESCE(dc.bill_ids, '[]')) "
+            "EXISTS (SELECT 1 FROM json_each(COALESCE(s.bill_ids, '[]')) "
             "WHERE json_each.value = ?)",
         )
         values.append(filters.bill_id)
     if filters.date_from:
-        clauses.append("dc.published_at >= ?")
+        clauses.append("s.date >= ?")
         values.append(filters.date_from)
     if filters.date_to:
-        clauses.append("dc.published_at < date(?, '+1 day')")
+        clauses.append("s.date <= ?")
         values.append(filters.date_to)
     if filters.query and include_query:
         clauses.append(
-            "(dc.chunk_text LIKE ? ESCAPE '\\' "
-            "OR dc.speaker_name LIKE ? ESCAPE '\\' "
-            "OR dc.debate_titles LIKE ? ESCAPE '\\')",
+            "(s.subdebate_1_title LIKE ? ESCAPE '\\' "
+            "OR s.subdebate_2_title LIKE ? ESCAPE '\\' "
+            "OR s.talker_name LIKE ? ESCAPE '\\' "
+            "OR EXISTS (SELECT 1 FROM hansard_speech_parts AS qp "
+            "WHERE qp.speech_id = s.speech_id "
+            "AND qp.speech_content LIKE ? ESCAPE '\\'))",
         )
         pattern = f"%{_escape_like(filters.query)}%"
-        values.extend((pattern, pattern, pattern))
+        values.extend((pattern, pattern, pattern, pattern))
     return " AND ".join(clauses), tuple(values)
 
 
-def _chunk_record(row: sqlite3.Row) -> ChunkRecord:
-    """Convert one database row into a chunk record with decoded JSON metadata."""
-    return ChunkRecord(
-        chunk_id=str(row["chunk_id"]),
-        source_id=str(row["source_id"]),
-        source_document_id=str(row["source_document_id"]),
-        chunk_index=int(row["chunk_index"]),
-        chunk_text=str(row["chunk_text"]),
-        published_at=_optional_text(row["published_at"]),
-        speaker_name=_optional_text(row["speaker_name"]),
-        talker_id=_optional_text(row["talker_id"]),
+def _speech_summary(row: sqlite3.Row) -> SpeechSummary:
+    """Convert a speech row into a summary with decoded titles and bill references."""
+    keys = row.keys()
+    return SpeechSummary(
+        speech_id=str(row["speech_id"]),
+        date=str(row["date"]),
+        house=str(row["house"]),
+        chamber=str(row["chamber"]),
+        debate_category=str(row["debate_category"]),
+        debate_titles=[
+            str(title)
+            for title in (row["subdebate_1_title"], row["subdebate_2_title"])
+            if title
+        ],
+        bill_ids=_json_string_list(row["bill_ids"]),
+        talker_id=str(row["talker_id"]),
+        speaker_name=_display_name(row),
         party=_optional_text(row["party"]),
         electorate=_optional_text(row["electorate"]),
-        house=_optional_text(row["house"]),
-        chamber=_optional_text(row["chamber"]),
-        bill_ids=_json_string_list(row["bill_ids"], "bill_ids"),
-        debate_category=_optional_text(row["debate_category"]),
-        debate_titles=_json_string_list(row["debate_titles"], "debate_titles"),
-        speech_part_type=_optional_text(row["speech_part_type"]),
-        speech_id=_optional_text(row["speech_id"]),
+        opening_text=str(row["speech_content"]),
+        part_count=int(row["part_count"]) if "part_count" in keys else 1,
+        interjection_count=(
+            int(row["interjection_count"]) if "interjection_count" in keys else 0
+        ),
     )
 
 
-def _json_string_list(value: object, column: str) -> list[str]:
-    """Decode a stored JSON string array and report malformed chunk metadata."""
+def _speaker_record(row: sqlite3.Row) -> SpeakerRecord:
+    """Convert a speaker row into a member record."""
+    return SpeakerRecord(
+        talker_id=str(row["talker_id"]),
+        speaker_name=_part_speaker_name(row) or str(row["talker_id"]),
+        party=_optional_text(row["party"]),
+        electorate=_optional_text(row["electorate"]),
+        house=_optional_text(row["house"]),
+        speech_count=int(row["speech_count"]),
+        interjection_count=int(row["interjection_count"]),
+        latest_date=_optional_text(row["latest_date"]),
+    )
+
+
+def _bill_record(row: sqlite3.Row) -> BillRecord:
+    """Convert an aggregated bill row into a bill record."""
+    return BillRecord(
+        bill_id=str(row["bill_id"]),
+        associated_debate_title=_optional_text(row["associated_debate_title"]),
+        speech_count=int(row["speech_count"]),
+        speaker_count=int(row["speaker_count"]),
+        sitting_day_count=int(row["sitting_day_count"]),
+        latest_date=_optional_text(row["latest_date"]),
+    )
+
+
+def _display_name(row: sqlite3.Row) -> str | None:
+    """Present a talker as "First Last", falling back to the stored Hansard name."""
+    full_name = " ".join(
+        part for part in (row["first_name"], row["last_name"]) if part
+    ).strip()
+    return full_name or _optional_text(row["talker_name"])
+
+
+def _part_speaker_name(row: sqlite3.Row) -> str | None:
+    """Name who said a part, labelling the chair when Hansard gives it no personal name."""
+    name = _optional_text(row["speaker_name"])
+    if name is None and row["talker_id"] == PRESIDING_OFFICER_ID:
+        return "Presiding officer"
+    return name
+
+
+def _json_string_list(value: object) -> list[str]:
+    """Decode a stored JSON string array of bill identifiers."""
     if value is None:
         return []
     if not isinstance(value, str):
-        raise TypeError(f"Chunk metadata {column} must be stored as JSON text.")
+        raise TypeError("Speech part bill_ids must be stored as JSON text.")
     decoded = json.loads(value)
     if not isinstance(decoded, list) or not all(isinstance(item, str) for item in decoded):
-        raise ValueError(f"Chunk metadata {column} must contain a JSON string array.")
+        raise ValueError("Speech part bill_ids must contain a JSON string array.")
     return decoded
 
 
 def _optional_text(value: object) -> str | None:
-    """Represent a nullable SQLite text value as an optional string."""
-    return str(value) if value is not None else None
+    """Represent a nullable or blank SQLite text value as an optional string."""
+    return str(value) if value is not None and value != "" else None
 
 
 def _escape_like(value: str) -> str:
