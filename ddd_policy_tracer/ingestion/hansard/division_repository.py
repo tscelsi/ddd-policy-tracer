@@ -104,10 +104,16 @@ class SQLiteDivisionRepository(AbstractDivisionRepository):
                 noe_count INTEGER NOT NULL,
                 pair_count INTEGER NOT NULL,
                 result TEXT NOT NULL,
-                outcome TEXT NOT NULL
+                outcome TEXT NOT NULL,
+                question TEXT
             )
             """,
         )
+        cursor = await connection.execute(f"PRAGMA table_info({DIVISIONS_TABLE})")
+        columns = {str(row[1]) for row in await cursor.fetchall()}
+        if "question" not in columns:
+            # Databases saved before questions were captured gain the column empty.
+            await connection.execute(f"ALTER TABLE {DIVISIONS_TABLE} ADD COLUMN question TEXT")
         await connection.execute(
             f"""
             CREATE TABLE IF NOT EXISTS {DIVISION_VOTES_TABLE} (
@@ -168,8 +174,9 @@ class SQLiteDivisionRepository(AbstractDivisionRepository):
                     id, date, bill_ids, house, chamber, debate_category, debate_seq,
                     subdebate_1_title, subdebate_1_info, subdebate_1_seq,
                     subdebate_2_title, subdebate_2_info, subdebate_2_seq,
-                    speech_seq, time, aye_count, noe_count, pair_count, result, outcome
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    speech_seq, time, aye_count, noe_count, pair_count, result, outcome,
+                    question
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,  # noqa: S608
                 [_division_parameters(division) for division in divisions],
             )
@@ -259,6 +266,7 @@ def _division_parameters(division: DivisionPart) -> tuple[object, ...]:
         division.pair_count,
         division.result,
         division.outcome.value,
+        division.question,
     )
 
 
@@ -310,4 +318,5 @@ def _division_from_row(row: aiosqlite.Row, votes: dict[str, list[str]]) -> Divis
         unknown_noes=votes.get("unknown_no", []),
         unknown_pairs=votes.get("unknown_pair", []),
         result=row["result"],
+        question=row["question"],
     )

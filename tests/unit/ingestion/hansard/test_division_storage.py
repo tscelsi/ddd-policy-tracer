@@ -47,6 +47,7 @@ def _division(**overrides: object) -> DivisionPart:
         "unknown_noes": ["Nobody, X. Y."],
         "result": "Question agreed to.",
         "time": "09:11",
+        "question": "That the bill be now read a second time.",
     }
     values.update(overrides)
     return DivisionPart.model_validate(values)
@@ -159,3 +160,64 @@ async def test_replacing_a_sitting_day_drops_its_old_divisions_only(
     ]
     await repository.replace_sitting_day_divisions([(fresh.date, fresh.house)], [])
     assert [d.division_id for d in await repository.list_divisions()] == [kept.division_id]
+
+
+@pytest.mark.asyncio
+async def test_sqlite_division_repository_adds_the_question_to_an_older_table(
+    tmp_path: Path,
+) -> None:
+    """Upgrade a divisions table saved before questions were captured, keeping its rows."""
+    import aiosqlite
+
+    path = tmp_path / "hansard.db"
+    division = _division(question=None)
+    await SQLiteDivisionRepository(path).replace_sitting_day_divisions([], [division])
+    async with aiosqlite.connect(path) as connection:
+        await connection.execute("ALTER TABLE hansard_divisions DROP COLUMN question")
+        await connection.commit()
+
+    divisions = await SQLiteDivisionRepository(path).list_divisions()
+
+    assert divisions == [division]
+
+
+@pytest.mark.parametrize(
+    ("before", "expected"),
+    [
+        (
+            "<speech><p>The SPEAKER (12:06): The question is that the amendment be agreed to.</p>"
+            "</speech>",
+            "That the amendment be agreed to.",
+        ),
+        (
+            "<p>Question put:</p><p>That the words proposed to be omitted (Mr Fletcher's "
+            "amendment) stand part of the question.</p>",
+            "That the words proposed to be omitted (Mr Fletcher's amendment) stand part of the "
+            "question.",
+        ),
+        (
+            "<p>The question now is that the bill be now read a third time.</p>"
+            "<p>Question put.</p>",
+            "That the bill be now read a third time.",
+        ),
+        ("<p>Original question put: that this bill be now read a second time</p>",
+         "That this bill be now read a second time."),
+        ("<p>I rise to speak.</p>", None),
+        (
+            "<p>The question is that the motion be agreed to.</p><division/><p>Debate resumed.</p>",
+            None,
+        ),
+    ],
+)
+def test_division_question_is_read_from_the_text_just_before_it(
+    before: str,
+    expected: str | None,
+) -> None:
+    """Read the question the chair put, but never from before an earlier division."""
+    from bs4 import BeautifulSoup
+
+    from ddd_policy_tracer.ingestion.hansard.parser import extract_division_question
+
+    soup = BeautifulSoup(f"<subdebate.2>{before}<division id='this'/></subdebate.2>", "xml")
+
+    assert extract_division_question(soup.find("division", id="this")) == expected

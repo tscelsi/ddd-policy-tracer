@@ -20,6 +20,7 @@ const part = {
 
 const header = {
   speech_id: "speech-1",
+  debate_id: "2025-02-01_hor_main_1",
   date: "2025-02-12",
   house: "hor",
   chamber: "main",

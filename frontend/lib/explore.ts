@@ -2,6 +2,7 @@ const DEFAULT_API_BASE_URL = "http://127.0.0.1:5000";
 
 export interface SpeechSummary {
   speech_id: string;
+  debate_id: string;
   date: string;
   house: string;
   chamber: string;
@@ -30,6 +31,7 @@ export interface SpeechPart {
 
 export interface SpeechRecord {
   speech_id: string;
+  debate_id: string;
   date: string;
   house: string;
   chamber: string;
@@ -178,6 +180,7 @@ export function parseSpeechPart(value: unknown): SpeechPart {
 function parseSpeechHeader(item: Record<string, unknown>) {
   return {
     speech_id: asString(item.speech_id, "speech_id"),
+    debate_id: asString(item.debate_id, "debate_id"),
     date: asString(item.date, "date"),
     house: asString(item.house, "house"),
     chamber: asString(item.chamber, "chamber"),
@@ -471,6 +474,7 @@ export interface SittingSpeech {
 }
 
 export interface SittingDebate {
+  debate_id: string;
   house: string;
   chamber: string;
   debate_category: string;
@@ -482,6 +486,7 @@ export interface SittingDebate {
   word_count: number;
   interjection_count: number;
   parties: PartyWords[];
+  division_count: number;
 }
 
 export interface SittingChamber {
@@ -538,6 +543,7 @@ export function parseSittingDaySummary(value: unknown): SittingDaySummary {
     debates: asArray(item.debates, "debates").map((entry) => {
       const debate = asRecord(entry, "debate");
       return {
+        debate_id: asString(debate.debate_id, "debate_id"),
         house: asString(debate.house, "house"),
         chamber: asString(debate.chamber, "chamber"),
         debate_category: asString(debate.debate_category, "debate_category"),
@@ -548,6 +554,7 @@ export function parseSittingDaySummary(value: unknown): SittingDaySummary {
         speaker_count: asNumber(debate.speaker_count, "speaker_count"),
         word_count: asNumber(debate.word_count, "word_count"),
         interjection_count: asNumber(debate.interjection_count, "interjection_count"),
+        division_count: asNumber(debate.division_count, "division_count"),
         parties: asArray(debate.parties, "debate parties").map((partyEntry) => {
           const party = asRecord(partyEntry, "debate party");
           return {
@@ -620,6 +627,7 @@ export type DivisionVote = "aye" | "no" | "pair";
 
 export interface DivisionSummary {
   division_id: string;
+  debate_id: string;
   date: string;
   time: string | null;
   house: string;
@@ -633,6 +641,7 @@ export interface DivisionSummary {
   pair_count: number;
   result: string;
   outcome: DivisionOutcome;
+  question: string | null;
 }
 
 export interface PartyVote {
@@ -683,6 +692,7 @@ export function parseDivisionSummary(value: unknown): DivisionSummary {
   const item = asRecord(value, "division");
   return {
     division_id: asString(item.division_id, "division_id"),
+    debate_id: asString(item.debate_id, "debate_id"),
     date: asString(item.date, "date"),
     time: asNullableString(item.time, "time"),
     house: asString(item.house, "house"),
@@ -696,6 +706,7 @@ export function parseDivisionSummary(value: unknown): DivisionSummary {
     pair_count: asNumber(item.pair_count, "pair_count"),
     result: asString(item.result, "result"),
     outcome: asOneOf(item.outcome, ["agreed", "negatived", "unknown"], "outcome"),
+    question: asNullableString(item.question, "question"),
   };
 }
 
@@ -887,4 +898,60 @@ function parseMemberActivityRecord(value: unknown): MemberActivityRecord {
       };
     }),
   };
+}
+
+export type DebateItem =
+  | { kind: "speech"; topic: string | null; stage: string | null; speech: SpeechSummary }
+  | { kind: "division"; topic: string | null; stage: string | null; division: DivisionRecord };
+
+export interface DebateRecord {
+  debate_id: string;
+  date: string;
+  house: string;
+  chamber: string;
+  debate_category: string;
+  title: string;
+  topics: string[];
+  bill_ids: string[];
+  speech_count: number;
+  division_count: number;
+  items: DebateItem[];
+}
+
+/** Validate one item of business with its speeches and divisions in running order. */
+export function parseDebate(value: unknown): DebateRecord {
+  const item = asRecord(value, "debate");
+  return {
+    debate_id: asString(item.debate_id, "debate_id"),
+    date: asString(item.date, "date"),
+    house: asString(item.house, "house"),
+    chamber: asString(item.chamber, "chamber"),
+    debate_category: asString(item.debate_category, "debate_category"),
+    title: asString(item.title, "title"),
+    topics: asStringArray(item.topics, "topics"),
+    bill_ids: asStringArray(item.bill_ids, "bill_ids"),
+    speech_count: asNumber(item.speech_count, "speech_count"),
+    division_count: asNumber(item.division_count, "division_count"),
+    items: asArray(item.items, "debate items").map((entry): DebateItem => {
+      const step = asRecord(entry, "debate item");
+      const topic = asNullableString(step.topic, "topic");
+      const stage = asNullableString(step.stage, "stage");
+      const kind = asOneOf(step.kind, ["speech", "division"] as const, "kind");
+      return kind === "speech"
+        ? { kind, topic, stage, speech: parseSpeechSummary(step.speech) }
+        : { kind, topic, stage, division: parseDivision(step.division) };
+    }),
+  };
+}
+
+/** The address of one speech or division in its debate's running order. */
+export function debateHref(debateId: string, anchor?: { speech?: string; division?: string }): string {
+  const base = `/debates/${encodeURIComponent(debateId)}`;
+  if (anchor?.division) {
+    return `${base}#division-${anchor.division}`;
+  }
+  if (anchor?.speech) {
+    return `${base}#speech-${anchor.speech}`;
+  }
+  return base;
 }

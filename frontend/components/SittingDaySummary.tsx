@@ -14,7 +14,7 @@ import {
   partyLabel,
   plural,
 } from "@/lib/billSummary";
-import type { SittingDaySummary, SittingDebate, SittingSpeech } from "@/lib/explore";
+import { debateHref, type SittingDaySummary, type SittingDebate, type SittingSpeech } from "@/lib/explore";
 import {
   categoryLabel,
   chamberBusiness,
@@ -160,18 +160,12 @@ function DebateRow({
         {!isMultiTopic(debate) && (
           <span className="label-caps block truncate">{categoryLabel(debate.debate_category)}</span>
         )}
-        {billId ? (
-          <Link
-            className="block font-display text-[1rem] leading-snug font-semibold text-pretty hover:text-kicker hover:underline"
-            href={`/bills/details/${encodeURIComponent(billId)}`}
-          >
-            {headline}
-          </Link>
-        ) : (
-          <span className="block font-display text-[1rem] leading-snug font-semibold text-pretty">
-            {headline}
-          </span>
-        )}
+        <Link
+          className="block font-display text-[1rem] leading-snug font-semibold text-pretty hover:text-kicker hover:underline"
+          href={debateHref(debate.debate_id)}
+        >
+          {headline}
+        </Link>
         <div
           aria-label={`${plural(debate.word_count, "word")}, ${partyWordsPhrase(parties)}`}
           className="mt-1.5 flex h-2 gap-px overflow-hidden rounded-r-[3px]"
@@ -198,6 +192,19 @@ function DebateRow({
           <span>{debate.word_count.toLocaleString("en-AU")} words</span>
           {debate.interjection_count > 0 && (
             <span>{plural(debate.interjection_count, "interjection")}</span>
+          )}
+          {debate.division_count > 0 && (
+            <Link
+              className="font-semibold text-kicker hover:underline"
+              href={debateHref(debate.debate_id)}
+            >
+              {plural(debate.division_count, "division")}
+            </Link>
+          )}
+          {billId && (
+            <Link className="hover:text-kicker hover:underline" href={`/bills/details/${encodeURIComponent(billId)}`}>
+              Bill {billId}
+            </Link>
           )}
         </p>
         {isMultiTopic(debate) && (

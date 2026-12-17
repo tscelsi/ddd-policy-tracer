@@ -11,6 +11,8 @@ import {
 } from "../lib/sittingDay";
 
 const debate = {
+  debate_id: "2025-11-27_hor_main_0",
+  division_count: 0,
   debate_category: "BILLS",
   topics: ["Housing Bill 2025"],
   title: "Housing Bill 2025",
