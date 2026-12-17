@@ -14,6 +14,7 @@ from ddd_policy_tracer.enrichment.chunking.models import DocumentChunk
 from ddd_policy_tracer.ingestion.domain import SourceDocument
 from ddd_policy_tracer.ingestion.hansard import hansard_source_strategy
 from ddd_policy_tracer.ingestion.hansard import service_layer as hansard_service_layer
+from ddd_policy_tracer.ingestion.hansard.bill_repository import SQLiteBillRepository
 from ddd_policy_tracer.ingestion.hansard.models import SpeechPart, SpeechPartType, Talker
 from ddd_policy_tracer.ingestion.hansard.part_repository import SQLitePartRepository
 from ddd_policy_tracer.ingestion.hansard.service_layer import (
@@ -268,6 +269,11 @@ def test_hansard_cli_saves_parsed_speeches_in_sqlite(
     assert any(part.speech_part_type == SpeechPartType.INTERJECTION for part in parts)
     talker_ids = {talker.id for talker in talkers}
     assert {part.talker_id for part in parts if part.talker_id} <= talker_ids
+    bills = asyncio.run(SQLiteBillRepository(database_path).list_bills())
+    debated_bill_ids = {bill_id for part in parts for bill_id in part.bill_ids or ()}
+    assert debated_bill_ids
+    assert debated_bill_ids <= {bill.id for bill in bills}
+    assert all(bill.name for bill in bills)
 
     backfill_output = StringIO()
     backfill_exit_code = run_cli(
