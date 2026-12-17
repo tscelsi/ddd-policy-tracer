@@ -16,6 +16,7 @@ import {
   pageNumber,
   pluralize,
   searchValue,
+  SortFields,
   type SearchParams,
 } from "@/components/ExplorerComponents";
 import {
@@ -24,6 +25,7 @@ import {
   parseSpeakerPage,
   queryString,
 } from "@/lib/explore";
+import { MEMBER_SORT, chooseSortOrder } from "@/lib/sorting";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +42,11 @@ export default async function MembersPage({
   const house = searchValue(params, "house");
   const dateFrom = searchValue(params, "date_from");
   const dateTo = searchValue(params, "date_to");
+  const order = chooseSortOrder(
+    MEMBER_SORT,
+    searchValue(params, "sort"),
+    searchValue(params, "direction"),
+  );
   const page = pageNumber(searchValue(params, "page"));
   const pageSize = 20;
   const filters = {
@@ -49,6 +56,7 @@ export default async function MembersPage({
     house,
     date_from: dateFrom,
     date_to: dateTo,
+    ...order,
   };
   const [results, options] = await Promise.all([
     fetchExplore(
@@ -119,6 +127,7 @@ export default async function MembersPage({
             type="date"
           />
         </FilterField>
+        <SortFields choices={MEMBER_SORT} idPrefix="member" order={order} />
       </FilterForm>
 
       {results.items.length > 0 ? (

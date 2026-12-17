@@ -18,10 +18,12 @@ from ddd_policy_tracer.completion.retrieval.sqlite_explorer import (
     SortDirection,
     SpeakerPage,
     SpeakerRecord,
+    SpeakerSort,
     SpeechCorpusUnavailableError,
     SpeechFilters,
     SpeechPage,
     SpeechRecord,
+    SpeechSort,
     SQLiteSpeechExplorer,
 )
 
@@ -292,8 +294,10 @@ def read_speeches(
     query: Annotated[str | None, Query(max_length=200)] = None,
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
+    sort: SpeechSort = SpeechSort.DATE,
+    direction: SortDirection = SortDirection.DESC,
 ) -> SpeechPage:
-    """Return speeches that match the requested browse filters."""
+    """Return speeches that match the requested browse filters, in the chosen order."""
     filters = SpeechFilters(
         party=party,
         electorate=electorate,
@@ -305,7 +309,15 @@ def read_speeches(
         date_to=date_to.isoformat() if date_to else None,
         query=query,
     )
-    return _browse(lambda: explorer.list_speeches(filters, page=page, page_size=page_size))
+    return _browse(
+        lambda: explorer.list_speeches(
+            filters,
+            page=page,
+            page_size=page_size,
+            sort=sort,
+            direction=direction,
+        ),
+    )
 
 
 @router.get("/explore/speeches/{speech_id}", response_model=SpeechResponse)
@@ -328,8 +340,10 @@ def read_speakers(
     date_to: date | None = None,
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
+    sort: SpeakerSort = SpeakerSort.NAME,
+    direction: SortDirection = SortDirection.ASC,
 ) -> SpeakerPage:
-    """Return members who gave speeches matching the selected filters."""
+    """Return members who gave speeches matching the selected filters, in the chosen order."""
     return _browse(
         lambda: explorer.list_speakers(
             query=query,
@@ -340,6 +354,8 @@ def read_speakers(
             date_to=date_to.isoformat() if date_to else None,
             page=page,
             page_size=page_size,
+            sort=sort,
+            direction=direction,
         ),
     )
 

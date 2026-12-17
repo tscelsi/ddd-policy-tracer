@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import type { Page, SpeechSummary } from "@/lib/explore";
 import { queryString } from "@/lib/explore";
+import type { SortChoices, SortOrder } from "@/lib/sorting";
 import { cn } from "@/lib/utils";
 
 export type SearchParams = Record<string, string | string[] | undefined>;
@@ -230,6 +231,38 @@ export function FilterSelect({
         </NativeSelectOption>
       ))}
     </NativeSelect>
+  );
+}
+
+/** The "Sort by" and "Order" dropdowns for a browse list, submitted with its filters. */
+export function SortFields({
+  idPrefix,
+  choices,
+  order,
+}: {
+  idPrefix: string;
+  choices: SortChoices;
+  order: SortOrder;
+}) {
+  return (
+    <>
+      <FilterField id={`${idPrefix}-sort`} label="Sort by">
+        <FilterSelect
+          defaultValue={order.sort}
+          id={`${idPrefix}-sort`}
+          name="sort"
+          options={choices.sorts}
+        />
+      </FilterField>
+      <FilterField id={`${idPrefix}-direction`} label="Order">
+        <FilterSelect
+          defaultValue={order.direction}
+          id={`${idPrefix}-direction`}
+          name="direction"
+          options={choices.directions}
+        />
+      </FilterField>
+    </>
   );
 }
 
