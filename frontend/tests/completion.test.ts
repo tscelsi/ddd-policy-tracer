@@ -51,7 +51,54 @@ describe("completion response", () => {
         abstained: false,
         abstention_reason: null,
         applied_filters: appliedFilters,
+        page_context_usage: null,
       },
+    );
+  });
+
+  it("parses how an answer used its page context", () => {
+    const usage = {
+      label: "Climate Bill · Alex Example · 2025-02-12",
+      role: "seed",
+      role_source: "stated",
+      seed_passage_count: 3,
+      passage_role: "subject",
+    };
+    const result = parseCompletionResponse({
+      answer: "An answer. [1]",
+      citations: [citation],
+      abstained: false,
+      abstention_reason: null,
+      clarification_required: false,
+      clarification_question: null,
+      applied_filters: appliedFilters,
+      page_context_usage: usage,
+    });
+
+    assert.equal(result.kind, "answer");
+    assert.deepEqual(result.kind === "answer" && result.page_context_usage, usage);
+  });
+
+  it("rejects an unknown page context role", () => {
+    assert.throws(
+      () =>
+        parseCompletionResponse({
+          answer: "An answer",
+          citations: [],
+          abstained: false,
+          abstention_reason: null,
+          clarification_required: false,
+          clarification_question: null,
+          applied_filters: appliedFilters,
+          page_context_usage: {
+            label: "Page",
+            role: "filter",
+            role_source: "inferred",
+            seed_passage_count: null,
+            passage_role: null,
+          },
+        }),
+      /invalid response/,
     );
   });
 

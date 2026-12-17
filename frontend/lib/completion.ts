@@ -34,6 +34,39 @@ export interface CompletionRequestContext {
 
 export const MAX_CLARIFICATION_RESPONSES = 2;
 
+export type PageContextKind = "speech" | "member" | "bill";
+export type PageContextRole = "scope" | "seed" | "unused";
+export type StatedPageContextRole = "scope" | "seed";
+export type PassageRole = "subject" | "seed";
+
+export interface SelectedPassageRequest {
+  part_id: string;
+  start: number;
+  end: number;
+  text: string;
+}
+
+export interface PageContextRequest {
+  kind: PageContextKind;
+  id: string;
+  passage?: SelectedPassageRequest;
+  role?: StatedPageContextRole;
+}
+
+export interface PageContextUsage {
+  label: string;
+  role: PageContextRole;
+  role_source: "inferred" | "stated";
+  seed_passage_count: number | null;
+  passage_role: PassageRole | null;
+}
+
+export interface CompletionRequestBody {
+  question: string;
+  context?: CompletionRequestContext;
+  page_context?: PageContextRequest;
+}
+
 export interface CompletionAnswer {
   kind: "answer";
   answer: string;
@@ -41,6 +74,7 @@ export interface CompletionAnswer {
   abstained: boolean;
   abstention_reason: string | null;
   applied_filters: AppliedFilters;
+  page_context_usage: PageContextUsage | null;
 }
 
 export interface CompletionClarification {
@@ -99,6 +133,22 @@ function isAppliedFilters(value: unknown): value is AppliedFilters {
   );
 }
 
+/** Validate how a completed answer reports its use of the page context. */
+function isPageContextUsage(value: unknown): value is PageContextUsage {
+  return (
+    isRecord(value) &&
+    typeof value.label === "string" &&
+    (value.role === "scope" || value.role === "seed" || value.role === "unused") &&
+    (value.role_source === "inferred" || value.role_source === "stated") &&
+    (value.seed_passage_count === null ||
+      (typeof value.seed_passage_count === "number" &&
+        Number.isInteger(value.seed_passage_count))) &&
+    (value.passage_role === null ||
+      value.passage_role === "subject" ||
+      value.passage_role === "seed")
+  );
+}
+
 /** Convert the HTTP answer/clarification union into a frontend-safe result. */
 export function parseCompletionResponse(value: unknown): CompletionResponse {
   if (
@@ -134,7 +184,12 @@ export function parseCompletionResponse(value: unknown): CompletionResponse {
   if (
     typeof value.answer !== "string" ||
     value.clarification_question !== null ||
-    !isAppliedFilters(value.applied_filters)
+    !isAppliedFilters(value.applied_filters) ||
+    !(
+      value.page_context_usage === undefined ||
+      value.page_context_usage === null ||
+      isPageContextUsage(value.page_context_usage)
+    )
   ) {
     throw new Error("The completion service returned an invalid response.");
   }
@@ -146,6 +201,9 @@ export function parseCompletionResponse(value: unknown): CompletionResponse {
     abstained: value.abstained,
     abstention_reason: value.abstention_reason,
     applied_filters: value.applied_filters,
+    page_context_usage: isPageContextUsage(value.page_context_usage)
+      ? value.page_context_usage
+      : null,
   };
 }
 
@@ -153,11 +211,13 @@ export function parseCompletionResponse(value: unknown): CompletionResponse {
 export function completionRequestBody(
   question: string,
   context?: CompletionRequestContext,
-): { question: string; context?: CompletionRequestContext } {
-  if (!context) {
-    return { question };
-  }
-  return { question, context };
+  pageContext?: PageContextRequest,
+): CompletionRequestBody {
+  return {
+    question,
+    ...(context ? { context } : {}),
+    ...(pageContext ? { page_context: pageContext } : {}),
+  };
 }
 
 /** Allow two clarification prompts before requiring a fresh question. */

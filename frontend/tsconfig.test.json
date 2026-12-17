@@ -11,6 +11,7 @@
   "include": [
     "tests/**/*.ts",
     "lib/completion.ts",
+    "lib/conversation.ts",
     "app/api/completion/route.ts"
   ],
   "exclude": ["node_modules", ".next", ".test-build"]
