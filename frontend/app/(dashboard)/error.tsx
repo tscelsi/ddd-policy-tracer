@@ -10,11 +10,12 @@ export default function DashboardError({
 }) {
   return (
     <section className="dashboard-error" role="alert">
-      <strong>The chunk browser could not load this view.</strong>
+      <strong>The speech browser could not load this view.</strong>
       <p>{error.message}</p>
       <p>
         Confirm the Python API is running and `RAG_DATABASE_PATH` points to a
-        SQLite database containing `document_chunks`.
+        SQLite database with saved Hansard speech parts (run
+        `ddd-policy-tracer hansard save-parts` to save them).
       </p>
       <button className="dashboard-button" onClick={reset} type="button">
         Try again

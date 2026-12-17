@@ -295,7 +295,7 @@ export default function Home() {
         </div>
         <nav className="top-nav" aria-label="Main navigation">
           <a className="nav-item nav-item-active" href="/ask">Ask</a>
-          <a className="nav-item" href="/speeches">Speech chunks</a>
+          <a className="nav-item" href="/speeches">Speeches</a>
         </nav>
       </header>
 

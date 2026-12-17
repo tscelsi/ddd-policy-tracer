@@ -1,4 +1,4 @@
-"""Verify the Hansard acquisition and speech-chunking application flow."""
+"""Verify the Hansard acquisition, speech-part, and speech-chunking application flow."""
 
 import asyncio
 from datetime import UTC, datetime
@@ -14,10 +14,13 @@ from ddd_policy_tracer.enrichment.chunking.models import DocumentChunk
 from ddd_policy_tracer.ingestion.domain import SourceDocument
 from ddd_policy_tracer.ingestion.hansard import hansard_source_strategy
 from ddd_policy_tracer.ingestion.hansard import service_layer as hansard_service_layer
+from ddd_policy_tracer.ingestion.hansard.models import SpeechPart, SpeechPartType, Talker
+from ddd_policy_tracer.ingestion.hansard.part_repository import SQLitePartRepository
 from ddd_policy_tracer.ingestion.hansard.service_layer import (
     acquire_and_chunk_hansard_documents,
     recover_unchunked_hansard_documents,
 )
+from ddd_policy_tracer.ingestion.hansard.talker_repository import SQLiteTalkerRepository
 from ddd_policy_tracer.ingestion.service_layer import get_source_document_versions
 from ddd_policy_tracer.utils.db_manager import DbManager
 
@@ -178,7 +181,7 @@ def test_hansard_cli_saves_parsed_speeches_in_sqlite(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Run the operator command through Parser and verify chunks in SQLite."""
+    """Run the operator command through Parser and verify parts and chunks in SQLite."""
     record_url = (
         "https://www.aph.gov.au/Parliamentary_Business/Hansard/Hansard_Display"
         "?bid=chamber%2Fhansardr%2F29171%2F&sid=0000"
@@ -254,6 +257,39 @@ def test_hansard_cli_saves_parsed_speeches_in_sqlite(
     assert all(chunk.source_id == "hansard" for chunk in chunks)
     assert all(chunk.speech_id for chunk in chunks)
 
+    async def read_parts_and_talkers() -> tuple[list[SpeechPart], list[Talker]]:
+        """Load the speech parts and talkers persisted by the operator command."""
+        parts = await SQLitePartRepository(database_path).list_all_speech_parts()
+        talkers = await SQLiteTalkerRepository(database_path).list_talkers()
+        return parts, talkers
+
+    parts, talkers = asyncio.run(read_parts_and_talkers())
+    assert {part.speech_id for part in parts} >= {chunk.speech_id for chunk in chunks}
+    assert any(part.speech_part_type == SpeechPartType.INTERJECTION for part in parts)
+    talker_ids = {talker.id for talker in talkers}
+    assert {part.talker_id for part in parts if part.talker_id} <= talker_ids
+
+    backfill_output = StringIO()
+    backfill_exit_code = run_cli(
+        [
+            "hansard",
+            "save-parts",
+            "--state-path",
+            str(state_path),
+            "--chunk-db",
+            str(database_path),
+        ],
+        stdout=backfill_output,
+        fetch=lambda _url, _user_agent: "",
+    )
+    reparsed_parts, _ = asyncio.run(read_parts_and_talkers())
+    assert backfill_exit_code == 0
+    assert "action=save-parts parsed_documents=1" in backfill_output.getvalue()
+    assert f"saved_parts={len(parts)}" in backfill_output.getvalue()
+    assert sorted(part.part_id for part in reparsed_parts) == sorted(
+        part.part_id for part in parts
+    )
+
 
 @pytest.mark.parametrize("failure_stage", ["acquisition", "chunking"])
 def test_hansard_cli_returns_nonzero_when_a_stage_fails(
@@ -305,13 +341,13 @@ def test_hansard_cli_returns_nonzero_when_a_stage_fails(
             lambda *, headless: driver,
         )
 
-        async def fail_parse(_document: SourceDocument) -> list[DocumentChunk]:
+        async def fail_parse(_document: SourceDocument) -> None:
             """Represent a parser failure after source acquisition."""
             raise ValueError("invalid test XML")
 
         monkeypatch.setattr(
             hansard_service_layer,
-            "parse_document_to_chunks",
+            "parse_proceedings",
             fail_parse,
         )
 

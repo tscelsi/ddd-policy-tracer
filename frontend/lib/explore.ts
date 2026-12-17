@@ -1,23 +1,46 @@
 const DEFAULT_API_BASE_URL = "http://127.0.0.1:5000";
 
-export interface ChunkRecord {
-  chunk_id: string;
-  source_id: string;
-  source_document_id: string;
-  chunk_index: number;
-  chunk_text: string;
-  published_at: string | null;
+export interface SpeechSummary {
+  speech_id: string;
+  date: string;
+  house: string;
+  chamber: string;
+  debate_category: string;
+  debate_titles: string[];
+  bill_ids: string[];
+  talker_id: string;
   speaker_name: string | null;
-  talker_id: string | null;
   party: string | null;
   electorate: string | null;
-  house: string | null;
-  chamber: string | null;
-  bill_ids: string[];
-  debate_category: string | null;
+  opening_text: string;
+  part_count: number;
+  interjection_count: number;
+}
+
+export interface SpeechPart {
+  part_id: string;
+  part_seq: number;
+  speech_part_type: string;
+  talker_id: string | null;
+  speaker_name: string | null;
+  party: string | null;
+  electorate: string | null;
+  content: string;
+}
+
+export interface SpeechRecord {
+  speech_id: string;
+  date: string;
+  house: string;
+  chamber: string;
+  debate_category: string;
   debate_titles: string[];
-  speech_part_type: string | null;
-  speech_id: string | null;
+  bill_ids: string[];
+  talker_id: string;
+  speaker_name: string | null;
+  party: string | null;
+  electorate: string | null;
+  parts: SpeechPart[];
 }
 
 export interface Page<T> {
@@ -33,28 +56,29 @@ export interface SpeakerRecord {
   party: string | null;
   electorate: string | null;
   house: string | null;
-  chunk_count: number;
   speech_count: number;
+  interjection_count: number;
+  latest_date: string | null;
 }
 
 export interface BillRecord {
   bill_id: string;
   associated_debate_title: string | null;
-  chunk_count: number;
-  source_document_count: number;
+  speech_count: number;
   speaker_count: number;
+  sitting_day_count: number;
   latest_date: string | null;
 }
 
 export interface PartyCount {
   party: string;
-  chunk_count: number;
+  speech_count: number;
 }
 
 export interface CorpusOverview {
-  chunk_count: number;
+  speech_count: number;
   speaker_count: number;
-  source_document_count: number;
+  sitting_day_count: number;
   bill_count: number;
   first_date: string | null;
   latest_date: string | null;
@@ -62,7 +86,6 @@ export interface CorpusOverview {
 }
 
 export interface FilterOptions {
-  sources: string[];
   parties: string[];
   electorates: string[];
   houses: string[];
@@ -84,7 +107,7 @@ export async function fetchExplore<T>(
   try {
     payload = await response.json();
   } catch {
-    throw new Error("The chunk browser returned an unreadable response.");
+    throw new Error("The speech browser returned an unreadable response.");
   }
 
   if (!response.ok) {
@@ -108,32 +131,63 @@ export function queryString(
   return query ? `?${query}` : "";
 }
 
-/** Validate a page of chunk records returned by the browse API. */
-export function parseChunkPage(value: unknown): Page<ChunkRecord> {
-  return parsePage(value, parseChunk);
+/** Validate a page of speech summaries returned by the browse API. */
+export function parseSpeechPage(value: unknown): Page<SpeechSummary> {
+  return parsePage(value, parseSpeechSummary);
 }
 
-/** Validate one chunk record returned by the browse API. */
-export function parseChunk(value: unknown): ChunkRecord {
-  const item = asRecord(value, "chunk");
+/** Validate one speech summary returned by the browse API. */
+export function parseSpeechSummary(value: unknown): SpeechSummary {
+  const item = asRecord(value, "speech");
   return {
-    chunk_id: asString(item.chunk_id, "chunk_id"),
-    source_id: asString(item.source_id, "source_id"),
-    source_document_id: asString(item.source_document_id, "source_document_id"),
-    chunk_index: asNumber(item.chunk_index, "chunk_index"),
-    chunk_text: asString(item.chunk_text, "chunk_text"),
-    published_at: asNullableString(item.published_at, "published_at"),
-    speaker_name: asNullableString(item.speaker_name, "speaker_name"),
+    ...parseSpeechHeader(item),
+    opening_text: asString(item.opening_text, "opening_text"),
+    part_count: asNumber(item.part_count, "part_count"),
+    interjection_count: asNumber(item.interjection_count, "interjection_count"),
+  };
+}
+
+/** Validate one whole speech, with its ordered parts, returned by the browse API. */
+export function parseSpeech(value: unknown): SpeechRecord {
+  const item = asRecord(value, "speech");
+  if (!Array.isArray(item.parts)) {
+    throw new Error("The speech browser returned invalid parts.");
+  }
+  return {
+    ...parseSpeechHeader(item),
+    parts: item.parts.map(parseSpeechPart),
+  };
+}
+
+/** Validate one ordered speech part and the talker who said it. */
+export function parseSpeechPart(value: unknown): SpeechPart {
+  const item = asRecord(value, "speech part");
+  return {
+    part_id: asString(item.part_id, "part_id"),
+    part_seq: asNumber(item.part_seq, "part_seq"),
+    speech_part_type: asString(item.speech_part_type, "speech_part_type"),
     talker_id: asNullableString(item.talker_id, "talker_id"),
+    speaker_name: asNullableString(item.speaker_name, "speaker_name"),
     party: asNullableString(item.party, "party"),
     electorate: asNullableString(item.electorate, "electorate"),
-    house: asNullableString(item.house, "house"),
-    chamber: asNullableString(item.chamber, "chamber"),
-    bill_ids: asStringArray(item.bill_ids, "bill_ids"),
-    debate_category: asNullableString(item.debate_category, "debate_category"),
+    content: asString(item.content, "content"),
+  };
+}
+
+/** Read the speaker and debate context shared by speech summaries and whole speeches. */
+function parseSpeechHeader(item: Record<string, unknown>) {
+  return {
+    speech_id: asString(item.speech_id, "speech_id"),
+    date: asString(item.date, "date"),
+    house: asString(item.house, "house"),
+    chamber: asString(item.chamber, "chamber"),
+    debate_category: asString(item.debate_category, "debate_category"),
     debate_titles: asStringArray(item.debate_titles, "debate_titles"),
-    speech_part_type: asNullableString(item.speech_part_type, "speech_part_type"),
-    speech_id: asNullableString(item.speech_id, "speech_id"),
+    bill_ids: asStringArray(item.bill_ids, "bill_ids"),
+    talker_id: asString(item.talker_id, "talker_id"),
+    speaker_name: asNullableString(item.speaker_name, "speaker_name"),
+    party: asNullableString(item.party, "party"),
+    electorate: asNullableString(item.electorate, "electorate"),
   };
 }
 
@@ -151,8 +205,9 @@ export function parseSpeaker(value: unknown): SpeakerRecord {
     party: asNullableString(item.party, "party"),
     electorate: asNullableString(item.electorate, "electorate"),
     house: asNullableString(item.house, "house"),
-    chunk_count: asNumber(item.chunk_count, "chunk_count"),
     speech_count: asNumber(item.speech_count, "speech_count"),
+    interjection_count: asNumber(item.interjection_count, "interjection_count"),
+    latest_date: asNullableString(item.latest_date, "latest_date"),
   };
 }
 
@@ -170,12 +225,9 @@ export function parseBill(value: unknown): BillRecord {
       item.associated_debate_title,
       "associated_debate_title",
     ),
-    chunk_count: asNumber(item.chunk_count, "chunk_count"),
-    source_document_count: asNumber(
-      item.source_document_count,
-      "source_document_count",
-    ),
+    speech_count: asNumber(item.speech_count, "speech_count"),
     speaker_count: asNumber(item.speaker_count, "speaker_count"),
+    sitting_day_count: asNumber(item.sitting_day_count, "sitting_day_count"),
     latest_date: asNullableString(item.latest_date, "latest_date"),
   };
 }
@@ -184,15 +236,12 @@ export function parseBill(value: unknown): BillRecord {
 export function parseOverview(value: unknown): CorpusOverview {
   const item = asRecord(value, "overview");
   if (!Array.isArray(item.party_counts)) {
-    throw new Error("The chunk browser returned invalid party counts.");
+    throw new Error("The speech browser returned invalid party counts.");
   }
   return {
-    chunk_count: asNumber(item.chunk_count, "chunk_count"),
+    speech_count: asNumber(item.speech_count, "speech_count"),
     speaker_count: asNumber(item.speaker_count, "speaker_count"),
-    source_document_count: asNumber(
-      item.source_document_count,
-      "source_document_count",
-    ),
+    sitting_day_count: asNumber(item.sitting_day_count, "sitting_day_count"),
     bill_count: asNumber(item.bill_count, "bill_count"),
     first_date: asNullableString(item.first_date, "first_date"),
     latest_date: asNullableString(item.latest_date, "latest_date"),
@@ -200,7 +249,7 @@ export function parseOverview(value: unknown): CorpusOverview {
       const record = asRecord(party, "party count");
       return {
         party: asString(record.party, "party"),
-        chunk_count: asNumber(record.chunk_count, "chunk_count"),
+        speech_count: asNumber(record.speech_count, "speech_count"),
       };
     }),
   };
@@ -210,7 +259,6 @@ export function parseOverview(value: unknown): CorpusOverview {
 export function parseFilterOptions(value: unknown): FilterOptions {
   const item = asRecord(value, "filter options");
   return {
-    sources: asStringArray(item.sources, "sources"),
     parties: asStringArray(item.parties, "parties"),
     electorates: asStringArray(item.electorates, "electorates"),
     houses: asStringArray(item.houses, "houses"),
@@ -225,7 +273,7 @@ function parsePage<T>(
 ): Page<T> {
   const page = asRecord(value, "page");
   if (!Array.isArray(page.items)) {
-    throw new Error("The chunk browser returned an invalid result page.");
+    throw new Error("The speech browser returned an invalid result page.");
   }
   return {
     items: page.items.map(parseItem),
@@ -238,7 +286,7 @@ function parsePage<T>(
 /** Require a JSON object before reading a response's named fields. */
 function asRecord(value: unknown, label: string): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw new Error(`The chunk browser returned an invalid ${label}.`);
+    throw new Error(`The speech browser returned an invalid ${label}.`);
   }
   return value as Record<string, unknown>;
 }
@@ -246,7 +294,7 @@ function asRecord(value: unknown, label: string): Record<string, unknown> {
 /** Read one required string field from a validated API object. */
 function asString(value: unknown, field: string): string {
   if (typeof value !== "string") {
-    throw new Error(`The chunk browser returned an invalid ${field}.`);
+    throw new Error(`The speech browser returned an invalid ${field}.`);
   }
   return value;
 }
@@ -254,7 +302,7 @@ function asString(value: unknown, field: string): string {
 /** Read a nullable string field from a validated API object. */
 function asNullableString(value: unknown, field: string): string | null {
   if (value !== null && typeof value !== "string") {
-    throw new Error(`The chunk browser returned an invalid ${field}.`);
+    throw new Error(`The speech browser returned an invalid ${field}.`);
   }
   return value;
 }
@@ -262,7 +310,7 @@ function asNullableString(value: unknown, field: string): string | null {
 /** Read one finite numeric field from a validated API object. */
 function asNumber(value: unknown, field: string): number {
   if (typeof value !== "number" || !Number.isFinite(value)) {
-    throw new Error(`The chunk browser returned an invalid ${field}.`);
+    throw new Error(`The speech browser returned an invalid ${field}.`);
   }
   return value;
 }
@@ -270,7 +318,7 @@ function asNumber(value: unknown, field: string): number {
 /** Read a string array field from a validated API object. */
 function asStringArray(value: unknown, field: string): string[] {
   if (!Array.isArray(value) || !value.every((item) => typeof item === "string")) {
-    throw new Error(`The chunk browser returned invalid ${field}.`);
+    throw new Error(`The speech browser returned invalid ${field}.`);
   }
   return value;
 }
@@ -281,5 +329,5 @@ function exploreErrorMessage(value: unknown, status: number): string {
   if (typeof payload.detail === "string") {
     return payload.detail;
   }
-  return `The chunk browser request failed (HTTP ${status}).`;
+  return `The speech browser request failed (HTTP ${status}).`;
 }

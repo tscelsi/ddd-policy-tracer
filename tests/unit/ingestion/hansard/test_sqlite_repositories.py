@@ -88,3 +88,46 @@ async def test_sqlite_part_repository_round_trip(tmp_path: Path) -> None:
     assert saved[0].part_id == part.part_id
     assert saved[0].bill_ids == ["bill-1"]
     assert saved[0].speech_content == "A parliamentary speech."
+
+
+@pytest.mark.asyncio
+async def test_sqlite_part_repository_replaces_a_re_parsed_sitting_day(tmp_path: Path) -> None:
+    """Drop a sitting day's stale parts when its proceedings are parsed again."""
+    repository = SQLitePartRepository(tmp_path / "hansard.db")
+
+    def part(*, day: int, speech_seq: int, content: str) -> SpeechPart:
+        """Build one opening speech part on a February 2025 sitting day."""
+        return SpeechPart(
+            date=datetime(2025, 2, day, tzinfo=UTC),
+            bill_ids=None,
+            house=HouseType.HOR,
+            chamber=ChamberType.HOR_MAIN,
+            type=PartType.SPEECH,
+            debate_category="BILLS",
+            debate_seq=1,
+            subdebate_1_title="Example bill",
+            speech_seq=speech_seq,
+            part_seq=0,
+            talker_id="talker-1",
+            speech_content=content,
+            speech_part_type=SpeechPartType.SPEECH,
+        )
+
+    other_day = part(day=1, speech_seq=0, content="Another sitting day.")
+    await repository.save_speech_parts(
+        [
+            other_day,
+            part(day=2, speech_seq=0, content="First draft."),
+            part(day=2, speech_seq=1, content="Dropped on re-parse."),
+        ],
+    )
+
+    await repository.replace_sitting_day_parts(
+        [part(day=2, speech_seq=0, content="Corrected.")],
+    )
+
+    saved = await repository.list_all_speech_parts()
+    assert [(item.date.day, item.speech_content) for item in saved] == [
+        (1, "Another sitting day."),
+        (2, "Corrected."),
+    ]

@@ -34,6 +34,18 @@ __all__ = [
 class AbstractPartRepository(Protocol):
     """Protocol for a repository of speech parts from the Hansard dataset."""
 
+    async def save_speech_parts(self, parts: list[SpeechPart]) -> None:
+        """Upsert speech parts by stable Hansard part ID."""
+        ...
+
+    async def replace_sitting_day_parts(self, parts: list[SpeechPart]) -> None:
+        """Replace every stored part for the sitting days (date and house) the parts cover.
+
+        Re-parsing a proceedings record can drop or renumber parts, so the sitting
+        day's previous parts are removed before the new ones are saved.
+        """
+        ...
+
     async def list_all_speech_parts(self) -> list[SpeechPart]:
         """List all speech parts in the repository."""
         ...
@@ -61,6 +73,14 @@ class MongoPartRepository(AbstractPartRepository):
         ]
         if operations:
             await self.collection.bulk_write(operations)
+
+    async def replace_sitting_day_parts(self, parts: list[SpeechPart]) -> None:
+        """Remove the covered sitting days' parts, then save the new parts."""
+        for sitting_date, house in _sitting_days(parts):
+            await self.collection.delete_many(
+                {"date": sitting_date.isoformat(), "house": house.value},
+            )
+        await self.save_speech_parts(parts)
 
     async def list_all_speech_parts(self) -> list[SpeechPart]:
         """List all speech parts in the repository."""
@@ -116,48 +136,95 @@ class SQLitePartRepository(AbstractPartRepository):
             )
             """,
         )
+        await connection.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_hansard_speech_parts_speech
+            ON hansard_speech_parts (speech_id, part_seq)
+            """,
+        )
+        await connection.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_hansard_speech_parts_sitting_day
+            ON hansard_speech_parts (date, house)
+            """,
+        )
+        await connection.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_hansard_speech_parts_talker
+            ON hansard_speech_parts (talker_id)
+            """,
+        )
         return connection
 
     async def save_speech_parts(self, parts: list[SpeechPart]) -> None:
         """Upsert speech parts by stable Hansard part ID."""
         connection = await self._connection()
         try:
-            await connection.executemany(
-                """
-                INSERT INTO hansard_speech_parts (
-                    id, date, bill_ids, house, chamber, type,
-                    debate_category, debate_seq, subdebate_1_title,
-                    subdebate_1_info, subdebate_1_seq, subdebate_2_title,
-                    subdebate_2_info, subdebate_2_seq, speech_id, speech_seq,
-                    part_seq, talker_id, speech_content, speech_part_type
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT(id) DO UPDATE SET
-                    date = excluded.date,
-                    bill_ids = excluded.bill_ids,
-                    house = excluded.house,
-                    chamber = excluded.chamber,
-                    type = excluded.type,
-                    debate_category = excluded.debate_category,
-                    debate_seq = excluded.debate_seq,
-                    subdebate_1_title = excluded.subdebate_1_title,
-                    subdebate_1_info = excluded.subdebate_1_info,
-                    subdebate_1_seq = excluded.subdebate_1_seq,
-                    subdebate_2_title = excluded.subdebate_2_title,
-                    subdebate_2_info = excluded.subdebate_2_info,
-                    subdebate_2_seq = excluded.subdebate_2_seq,
-                    speech_id = excluded.speech_id,
-                    speech_seq = excluded.speech_seq,
-                    part_seq = excluded.part_seq,
-                    talker_id = excluded.talker_id,
-                    speech_content = excluded.speech_content,
-                    speech_part_type = excluded.speech_part_type
-                """,
-                [self._part_parameters(part) for part in parts],
-            )
+            await self._upsert(connection, parts)
             await connection.commit()
+        except BaseException:
+            await connection.rollback()
+            raise
         finally:
             if not isinstance(self._database, (DbManager, aiosqlite.Connection)):
                 await connection.close()
+
+    async def replace_sitting_day_parts(self, parts: list[SpeechPart]) -> None:
+        """Atomically swap the covered sitting days' stored parts for the new parts."""
+        connection = await self._connection()
+        try:
+            for sitting_date, house in _sitting_days(parts):
+                await connection.execute(
+                    "DELETE FROM hansard_speech_parts WHERE date = ? AND house = ?",
+                    (sitting_date.isoformat(), house.value),
+                )
+            await self._upsert(connection, parts)
+            await connection.commit()
+        except BaseException:
+            await connection.rollback()
+            raise
+        finally:
+            if not isinstance(self._database, (DbManager, aiosqlite.Connection)):
+                await connection.close()
+
+    async def _upsert(
+        self,
+        connection: aiosqlite.Connection,
+        parts: list[SpeechPart],
+    ) -> None:
+        """Insert or update parts on an open connection without committing."""
+        await connection.executemany(
+            """
+            INSERT INTO hansard_speech_parts (
+                id, date, bill_ids, house, chamber, type,
+                debate_category, debate_seq, subdebate_1_title,
+                subdebate_1_info, subdebate_1_seq, subdebate_2_title,
+                subdebate_2_info, subdebate_2_seq, speech_id, speech_seq,
+                part_seq, talker_id, speech_content, speech_part_type
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                date = excluded.date,
+                bill_ids = excluded.bill_ids,
+                house = excluded.house,
+                chamber = excluded.chamber,
+                type = excluded.type,
+                debate_category = excluded.debate_category,
+                debate_seq = excluded.debate_seq,
+                subdebate_1_title = excluded.subdebate_1_title,
+                subdebate_1_info = excluded.subdebate_1_info,
+                subdebate_1_seq = excluded.subdebate_1_seq,
+                subdebate_2_title = excluded.subdebate_2_title,
+                subdebate_2_info = excluded.subdebate_2_info,
+                subdebate_2_seq = excluded.subdebate_2_seq,
+                speech_id = excluded.speech_id,
+                speech_seq = excluded.speech_seq,
+                part_seq = excluded.part_seq,
+                talker_id = excluded.talker_id,
+                speech_content = excluded.speech_content,
+                speech_part_type = excluded.speech_part_type
+            """,
+            [self._part_parameters(part) for part in parts],
+        )
 
     async def list_all_speech_parts(self) -> list[SpeechPart]:
         """List persisted speech parts ordered by date and sequence."""
@@ -236,6 +303,11 @@ class SQLitePartRepository(AbstractPartRepository):
             speech_content=row["speech_content"],
             speech_part_type=SpeechPartType(row["speech_part_type"]),
         )
+
+
+def _sitting_days(parts: list[SpeechPart]) -> list[tuple[date_type, HouseType]]:
+    """Return the distinct sitting days (date and house) covered by the parts."""
+    return sorted({(part.date, part.house) for part in parts})
 
 
 SQLPartRepository = SQLitePartRepository

@@ -1,229 +1,207 @@
-"""Tests for the SQLite chunk browse adapter and its HTTP boundary."""
+"""Tests for the SQLite speech browse adapter and its HTTP boundary."""
 
-import json
+import asyncio
 import sqlite3
+from datetime import date
 from pathlib import Path
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from ddd_policy_tracer.api.explore import get_chunk_explorer, router
+from ddd_policy_tracer.api.explore import get_speech_explorer, router
 from ddd_policy_tracer.completion.retrieval.sqlite_explorer import (
-    ChunkFilters,
-    SQLiteChunkExplorer,
+    SpeechCorpusUnavailableError,
+    SpeechFilters,
+    SQLiteSpeechExplorer,
 )
+from ddd_policy_tracer.ingestion.hansard.models import (
+    ChamberType,
+    HouseType,
+    PartType,
+    SpeechPart,
+    SpeechPartType,
+    Talker,
+)
+from ddd_policy_tracer.ingestion.hansard.part_repository import SQLitePartRepository
+from ddd_policy_tracer.ingestion.hansard.talker_repository import SQLiteTalkerRepository
+
+_TALKERS = [
+    Talker(
+        id="talker-a",
+        name="Example, Alex",
+        first_name="Alex",
+        last_name="Example",
+        electorate="Seat A",
+        party="Red",
+    ),
+    Talker(
+        id="talker-b",
+        name="Sample, Blair",
+        first_name="Blair",
+        last_name="Sample",
+        electorate="Seat B",
+        party="Blue",
+    ),
+    Talker(id="10000", name="", first_name="", last_name="", electorate="", party=""),
+]
+
+
+def _part(
+    *,
+    sitting_day: date,
+    speech_seq: int,
+    part_seq: int,
+    talker_id: str,
+    content: str,
+    part_type: SpeechPartType = SpeechPartType.SPEECH,
+    bill_ids: list[str] | None = None,
+    title: str = "Housing Bill 2025",
+) -> SpeechPart:
+    """Build one speech part in a single BILLS debate."""
+    return SpeechPart(
+        date=sitting_day,
+        bill_ids=bill_ids,
+        house=HouseType.HOR,
+        chamber=ChamberType.HOR_MAIN,
+        type=PartType.SPEECH,
+        debate_category="BILLS",
+        debate_seq=1,
+        subdebate_1_title=title,
+        subdebate_1_seq=0,
+        subdebate_2_title="Second Reading",
+        subdebate_2_seq=0,
+        speech_seq=speech_seq,
+        part_seq=part_seq,
+        talker_id=talker_id,
+        speech_content=content,
+        speech_part_type=part_type,
+    )
+
+
+_DAY_ONE = date(2025, 2, 1)
+_DAY_TWO = date(2025, 2, 2)
+_PARTS = [
+    # Alex's housing speech, interrupted by Blair and the chair.
+    _part(
+        sitting_day=_DAY_ONE,
+        speech_seq=0,
+        part_seq=0,
+        talker_id="talker-a",
+        content="Housing should be affordable.",
+        bill_ids=["bill-1"],
+    ),
+    _part(
+        sitting_day=_DAY_ONE,
+        speech_seq=0,
+        part_seq=1,
+        talker_id="talker-b",
+        content="Rubbish!",
+        part_type=SpeechPartType.INTERJECTION,
+        bill_ids=["bill-1"],
+    ),
+    _part(
+        sitting_day=_DAY_ONE,
+        speech_seq=0,
+        part_seq=2,
+        talker_id="10000",
+        content="Order!",
+        part_type=SpeechPartType.INTERJECTION,
+        bill_ids=["bill-1"],
+    ),
+    _part(
+        sitting_day=_DAY_ONE,
+        speech_seq=0,
+        part_seq=3,
+        talker_id="talker-a",
+        content="As I was saying, families need homes.",
+        part_type=SpeechPartType.CONTINUATION,
+        bill_ids=["bill-1"],
+    ),
+    # Blair's reply the next day, on a second bill.
+    _part(
+        sitting_day=_DAY_TWO,
+        speech_seq=0,
+        part_seq=0,
+        talker_id="talker-b",
+        content="The tax bill is the priority.",
+        bill_ids=["bill-2"],
+        title="Tax Bill 2025",
+    ),
+]
 
 
 def _create_database(path: Path) -> None:
-    """Create a small chunk corpus with current and historical speech records."""
-    connection = sqlite3.connect(path)
-    connection.execute(
-        """
-        CREATE TABLE document_chunks (
-            chunk_id TEXT PRIMARY KEY,
-            source_id TEXT NOT NULL,
-            source_document_id TEXT NOT NULL,
-            document_checksum TEXT NOT NULL,
-            chunk_index INTEGER NOT NULL,
-            start_char INTEGER NOT NULL,
-            end_char INTEGER NOT NULL,
-            chunk_text TEXT NOT NULL,
-            topics TEXT,
-            metadata TEXT,
-            published_at TEXT,
-            speaker_name TEXT,
-            talker_id TEXT,
-            party TEXT,
-            electorate TEXT,
-            house TEXT,
-            chamber TEXT,
-            bill_ids TEXT,
-            debate_category TEXT,
-            debate_titles TEXT,
-            speech_part_type TEXT,
-            speech_id TEXT,
-            is_current INTEGER NOT NULL DEFAULT 1
-        )
-        """,
-    )
-    records = [
-        (
-            "chunk-a-1",
-            "hansard",
-            "source-a",
-            "v1",
-            0,
-            "Housing should be affordable.",
-            "2025-02-01T00:00:00",
-            "Alex Example",
-            "talker-a",
-            "Red",
-            "Seat A",
-            "hor",
-            "main",
-            ["bill-1"],
-            "BILLS",
-            ["Housing Bill"],
-            "speech",
-            "speech-a",
-            1,
-        ),
-        (
-            "chunk-a-2",
-            "hansard",
-            "source-a",
-            "v1",
-            1,
-            "The housing bill supports families.",
-            "2025-02-02T00:00:00",
-            "Alex Example",
-            "talker-a",
-            "Blue",
-            "Seat B",
-            "senate",
-            "main",
-            ["bill-1", "bill-2"],
-            "BILLS",
-            ["Housing Bill"],
-            "continuation",
-            "speech-a",
-            1,
-        ),
-        (
-            "chunk-b-1",
-            "hansard",
-            "source-b",
-            "v1",
-            0,
-            "A different discussion.",
-            "2025-01-30T00:00:00",
-            "Bea Example",
-            "talker-b",
-            "Green",
-            "Seat C",
-            "hor",
-            "federation",
-            [],
-            "COMMITTEES",
-            ["Committee meeting"],
-            "speech",
-            "speech-b",
-            1,
-        ),
-        (
-            "chunk-old",
-            "hansard",
-            "source-a",
-            "old",
-            0,
-            "An old version of housing.",
-            "2024-12-01T00:00:00",
-            "Alex Example",
-            "talker-a",
-            "Red",
-            "Seat A",
-            "hor",
-            "main",
-            ["bill-1"],
-            "BILLS",
-            ["Housing Bill"],
-            "speech",
-            "speech-old",
-            0,
-        ),
+    """Save a small set of speech parts and talkers with the ingestion repositories."""
+
+    async def save() -> None:
+        """Persist the fixture talkers and parts."""
+        await SQLiteTalkerRepository(path).save_talkers(_TALKERS)
+        await SQLitePartRepository(path).save_speech_parts(_PARTS)
+
+    asyncio.run(save())
+
+
+def test_speeches_are_rebuilt_from_parts_with_interjections_in_order(tmp_path: Path) -> None:
+    """Show a whole speech, including other members' interjections, in spoken order."""
+    database_path = tmp_path / "speeches.db"
+    _create_database(database_path)
+    explorer = SQLiteSpeechExplorer(database_path)
+
+    speech_id = _PARTS[0].speech_id
+    speech = explorer.get_speech(speech_id)
+
+    assert speech is not None
+    assert speech.speaker_name == "Alex Example"
+    assert speech.party == "Red"
+    assert speech.debate_titles == ["Housing Bill 2025", "Second Reading"]
+    assert [(part.speech_part_type, part.speaker_name, part.content) for part in speech.parts] == [
+        ("speech", "Alex Example", "Housing should be affordable."),
+        ("interjection", "Blair Sample", "Rubbish!"),
+        ("interjection", "Presiding officer", "Order!"),
+        ("continuation", "Alex Example", "As I was saying, families need homes."),
     ]
-    connection.executemany(
-        """
-        INSERT INTO document_chunks (
-            chunk_id, source_id, source_document_id, document_checksum, chunk_index,
-            start_char, end_char, chunk_text, published_at, speaker_name, talker_id,
-            party, electorate, house, chamber, bill_ids, debate_category, debate_titles,
-            speech_part_type, speech_id, is_current
-        ) VALUES (?, ?, ?, ?, ?, 0, length(?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """,
-        [
-            (
-                chunk_id,
-                source_id,
-                source_document_id,
-                checksum,
-                chunk_index,
-                text,
-                text,
-                published_at,
-                speaker_name,
-                talker_id,
-                party,
-                electorate,
-                house,
-                chamber,
-                json.dumps(bill_ids),
-                category,
-                json.dumps(debate_titles),
-                part_type,
-                speech_id,
-                is_current,
-            )
-            for (
-                chunk_id,
-                source_id,
-                source_document_id,
-                checksum,
-                chunk_index,
-                text,
-                published_at,
-                speaker_name,
-                talker_id,
-                party,
-                electorate,
-                house,
-                chamber,
-                bill_ids,
-                category,
-                debate_titles,
-                part_type,
-                speech_id,
-                is_current,
-            ) in records
-        ],
-    )
-    connection.commit()
-    connection.close()
+    assert explorer.get_speech("missing") is None
 
 
-def test_list_chunks_applies_filters_and_excludes_historical_versions(tmp_path: Path) -> None:
-    """Find only current chunks matching the requested date, party, and text."""
-    database_path = tmp_path / "chunks.db"
+def test_list_speeches_counts_whole_speeches_and_applies_filters(tmp_path: Path) -> None:
+    """List one result per speech and match text said anywhere in it."""
+    database_path = tmp_path / "speeches.db"
     _create_database(database_path)
-    explorer = SQLiteChunkExplorer(database_path)
+    explorer = SQLiteSpeechExplorer(database_path)
 
-    results = explorer.list_chunks(
-        ChunkFilters(party="Red", query="affordable", date_to="2025-02-01"),
+    everything = explorer.list_speeches(SpeechFilters(), page=1, page_size=10)
+    interjection_text = explorer.list_speeches(
+        SpeechFilters(query="Rubbish"),
         page=1,
         page_size=10,
     )
-    electorate_results = explorer.list_chunks(
-        ChunkFilters(electorate="Seat B"),
+    blue = explorer.list_speeches(SpeechFilters(party="Blue"), page=1, page_size=10)
+    first_day = explorer.list_speeches(
+        SpeechFilters(date_to="2025-02-01", bill_id="bill-1"),
         page=1,
         page_size=10,
     )
 
-    assert results.total == 1
-    assert [chunk.chunk_id for chunk in results.items] == ["chunk-a-1"]
-    assert results.items[0].bill_ids == ["bill-1"]
-    assert [chunk.chunk_id for chunk in electorate_results.items] == ["chunk-a-2"]
+    assert everything.total == 2
+    assert [item.date for item in everything.items] == ["2025-02-02", "2025-02-01"]
+    housing = everything.items[1]
+    assert housing.part_count == 4
+    assert housing.interjection_count == 2
+    assert housing.opening_text == "Housing should be affordable."
+    assert [item.speech_id for item in interjection_text.items] == [_PARTS[0].speech_id]
+    assert [item.speech_id for item in blue.items] == [_PARTS[4].speech_id]
+    assert [item.speech_id for item in first_day.items] == [_PARTS[0].speech_id]
 
 
-def test_speakers_and_bills_use_chunk_metadata_and_distinct_speech_counts(
-    tmp_path: Path,
-) -> None:
-    """Aggregate current chunks without treating each chunk as a separate speech."""
-    database_path = tmp_path / "chunks.db"
+def test_speakers_and_bills_are_counted_in_speeches(tmp_path: Path) -> None:
+    """Count speeches and interjections per member, and speeches per bill."""
+    database_path = tmp_path / "speeches.db"
     _create_database(database_path)
-    explorer = SQLiteChunkExplorer(database_path)
+    explorer = SQLiteSpeechExplorer(database_path)
 
     speakers = explorer.list_speakers(
-        query="Alex",
+        query=None,
         party=None,
         electorate=None,
         house=None,
@@ -232,55 +210,67 @@ def test_speakers_and_bills_use_chunk_metadata_and_distinct_speech_counts(
         page=1,
         page_size=10,
     )
-    bills = explorer.list_bills(ChunkFilters(), page=1, page_size=10)
-    bill_search = explorer.list_bills(
-        ChunkFilters(query="bill-2"),
-        page=1,
-        page_size=10,
-    )
+    blair = explorer.get_speaker("talker-b")
+    bills = explorer.list_bills(SpeechFilters(), page=1, page_size=10)
+    overview = explorer.overview()
 
-    assert speakers.total == 1
-    assert speakers.items[0].chunk_count == 2
-    assert speakers.items[0].speech_count == 1
-    assert speakers.items[0].party == "Blue"
-    assert {bill.bill_id: bill.chunk_count for bill in bills.items} == {
-        "bill-1": 2,
+    assert [(item.speaker_name, item.speech_count) for item in speakers.items] == [
+        ("Alex Example", 1),
+        ("Blair Sample", 1),
+    ]
+    assert blair is not None
+    assert blair.interjection_count == 1
+    assert blair.latest_date == "2025-02-02"
+    assert {bill.bill_id: bill.speech_count for bill in bills.items} == {
+        "bill-1": 1,
         "bill-2": 1,
     }
-    assert [bill.bill_id for bill in bill_search.items] == ["bill-2"]
+    assert overview.speech_count == 2
+    assert overview.sitting_day_count == 2
+    assert overview.bill_count == 2
 
 
-def test_explore_http_routes_expose_chunk_excerpt_metadata(tmp_path: Path) -> None:
-    """Return a chunk excerpt through the API without exposing historical records."""
-    database_path = tmp_path / "chunks.db"
+def test_explorer_reports_a_database_without_saved_parts(tmp_path: Path) -> None:
+    """Tell the operator to save parts rather than failing with a SQL error."""
+    database_path = tmp_path / "empty.db"
+    sqlite3.connect(database_path).close()
+    explorer = SQLiteSpeechExplorer(database_path)
+
+    with pytest.raises(SpeechCorpusUnavailableError, match="save-parts"):
+        explorer.overview()
+
+
+def test_explore_http_routes_expose_whole_speeches(tmp_path: Path) -> None:
+    """Return speech lists, a whole speech, and speech-based aggregates over HTTP."""
+    database_path = tmp_path / "speeches.db"
     _create_database(database_path)
-    explorer = SQLiteChunkExplorer(database_path)
+    explorer = SQLiteSpeechExplorer(database_path)
     app = FastAPI()
     app.include_router(router, prefix="/api")
-    app.dependency_overrides[get_chunk_explorer] = lambda: explorer
+    app.dependency_overrides[get_speech_explorer] = lambda: explorer
 
     with TestClient(app) as client:
-        response = client.get("/api/explore/chunks/chunk-a-1")
-        missing = client.get("/api/explore/chunks/chunk-old")
-        page = client.get("/api/explore/chunks?page_size=1")
+        speech = client.get(f"/api/explore/speeches/{_PARTS[0].speech_id}")
+        missing = client.get("/api/explore/speeches/missing")
+        page = client.get("/api/explore/speeches?page_size=1&speaker_id=talker-a")
         speaker = client.get("/api/explore/speakers/talker-a")
         bill = client.get("/api/explore/bills/bill-1")
         overview = client.get("/api/explore/overview")
         filters = client.get("/api/explore/filters")
-        speakers = client.get("/api/explore/speakers?electorate=Seat%20B")
-        bill_search = client.get("/api/explore/bills?query=bill-2")
+        chunks = client.get("/api/explore/chunks")
 
-    assert response.status_code == 200
-    assert response.json()["chunk_text"] == "Housing should be affordable."
-    assert response.json()["bill_ids"] == ["bill-1"]
-    assert missing.status_code == 404
-    assert page.status_code == 200
-    assert page.json()["total"] == 3
-    assert speaker.json()["chunk_count"] == 2
-    assert bill.json()["chunk_count"] == 2
-    assert overview.json()["chunk_count"] == 3
-    assert "Seat A" in filters.json()["electorates"]
-    assert [speaker["talker_id"] for speaker in speakers.json()["items"]] == [
-        "talker-a",
+    assert speech.status_code == 200
+    assert [part["speech_part_type"] for part in speech.json()["parts"]] == [
+        "speech",
+        "interjection",
+        "interjection",
+        "continuation",
     ]
-    assert [item["bill_id"] for item in bill_search.json()["items"]] == ["bill-2"]
+    assert missing.status_code == 404
+    assert page.json()["total"] == 1
+    assert page.json()["items"][0]["interjection_count"] == 2
+    assert speaker.json()["speech_count"] == 1
+    assert bill.json()["speech_count"] == 1
+    assert overview.json()["speech_count"] == 2
+    assert filters.json()["electorates"] == ["Seat A", "Seat B"]
+    assert chunks.status_code == 404
