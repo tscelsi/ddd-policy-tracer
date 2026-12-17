@@ -126,7 +126,7 @@ export function DivisionCard({
   memberVote?: { vote: DivisionVote; against_party: boolean };
 }) {
   return (
-    <Entry href={debateHref(division.debate_id, { division: division.division_id })}>
+    <Entry href={debateHref(division.debate_id, { division: division.division_id, billIds: division.bill_ids })}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <p className="kicker">
           {[division.debate_category, division.stage].filter(Boolean).join(" · ")}
@@ -213,20 +213,20 @@ export function DivisionInDebate({
   index,
 }: {
   record: DivisionRecord;
-  index: number;
+  index?: number;
 }) {
   const { division } = record;
   const voterCount = record.voters.filter((voter) => voter.vote !== "pair").length;
   const againstParty = record.voters.filter((voter) => voter.against_party).length;
   return (
     <section
-      aria-label={`Division ${index}`}
+      aria-label={index ? `Division ${index}` : "Division"}
       className="my-6 scroll-mt-6 border-y-2 border-rule bg-card px-4 py-5 target:outline-2 target:outline-offset-4 target:outline-kicker @md:px-6"
       id={`division-${division.division_id}`}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <p className="kicker">
-          Division {index}
+          Division{index ? ` ${index}` : ""}
           {division.time ? ` · ${division.time}` : ""}
         </p>
         <OutcomeStamp outcome={division.outcome} />

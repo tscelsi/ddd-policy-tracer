@@ -47,8 +47,8 @@ The motion the chamber divided on, as the chair put it, such as "That the bill b
 **Running Order**:
 An item of business as it was taken: its speeches and divisions in sequence, so each division reads with the argument that led to it and the speeches that followed. A division is read in its running order rather than on its own.
 
-**Bill Proceedings**:
-Every speech and division held on a bill, across all its debates and sitting days, in the order they were taken. Proceedings can leave the divisions out to read the speeches alone.
+**Proceedings**:
+Speeches and divisions in the order they were taken, read in Running Order. A bill's proceedings span all its debates and sitting days; one debate on a bill is read as those proceedings narrowed to that debate, not on a page of its own. Business that is not about a bill (a motion, say) has its own proceedings. Proceedings can leave the divisions out to read the speeches alone.
 
 **Division Outcome**:
 Whether the question put to a division was agreed to or negatived. The clerk's result line decides; when it says neither, the side with more votes carries it.

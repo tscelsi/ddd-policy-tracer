@@ -944,29 +944,62 @@ export function parseDebate(value: unknown): DebateRecord {
   };
 }
 
-/** The address of one speech or division in its debate's running order. */
-export function debateHref(debateId: string, anchor?: { speech?: string; division?: string }): string {
-  const base = `/debates/${encodeURIComponent(debateId)}`;
+/** Split a debate id (`{date}_{house}_{chamber}_{seq}`) into its sitting date and house. */
+export function parseDebateId(
+  debateId: string,
+): { date: string; house: string; chamber: string; seq: number } | null {
+  const parts = debateId.split("_");
+  if (parts.length !== 4 || !/^\d+$/.test(parts[3])) {
+    return null;
+  }
+  return { date: parts[0], house: parts[1], chamber: parts[2], seq: Number(parts[3]) };
+}
+
+/**
+ * The address of one item of business, or of a speech or division in it.
+ * A bill's debates are read in the bill's proceedings, scoped to that debate;
+ * other business has a page of its own.
+ */
+export function debateHref(
+  debateId: string,
+  anchor?: { speech?: string; division?: string; billIds?: string[] },
+): string {
+  const billId = anchor?.billIds?.[0];
+  const base = billId
+    ? `/bills/details/${encodeURIComponent(billId)}?debate=${encodeURIComponent(debateId)}`
+    : `/debates/${encodeURIComponent(debateId)}`;
   if (anchor?.division) {
     return `${base}#division-${anchor.division}`;
   }
   if (anchor?.speech) {
     return `${base}#speech-${anchor.speech}`;
   }
-  return base;
+  return billId ? `${base}#proceedings` : base;
+}
+
+/** Where a step of the proceedings was taken: its item of business, topic and stage. */
+interface ProceedingPlace {
+  debate_id: string;
+  topic: string | null;
+  stage: string | null;
 }
 
 export type ProceedingItem =
-  | { kind: "speech"; speech: SpeechSummary }
-  | { kind: "division"; division: DivisionSummary };
+  | (ProceedingPlace & { kind: "speech"; speech: SpeechSummary })
+  | (ProceedingPlace & { kind: "division"; division: DivisionRecord });
 
-/** Validate one page of a bill's speeches and divisions, in the order they were taken. */
+/** Validate one page of speeches and divisions, in the order they were taken. */
 export function parseProceedingsPage(value: unknown): Page<ProceedingItem> {
   return parsePage(value, (entry): ProceedingItem => {
     const item = asRecord(entry, "proceeding");
+    const place = {
+      debate_id: asString(item.debate_id, "debate_id"),
+      topic: asNullableString(item.topic, "topic"),
+      stage: asNullableString(item.stage, "stage"),
+    };
     const kind = asOneOf(item.kind, ["speech", "division"] as const, "kind");
     return kind === "speech"
-      ? { kind, speech: parseSpeechSummary(item.speech) }
-      : { kind, division: parseDivisionSummary(item.division) };
+      ? { ...place, kind, speech: parseSpeechSummary(item.speech) }
+      : { ...place, kind, division: parseDivision(item.division) };
   });
 }
