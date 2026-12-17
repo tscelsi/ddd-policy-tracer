@@ -17,6 +17,10 @@ One successfully acquired snapshot of a proceedings record, including its transc
 **Speech**:
 A contribution by one primary speaker within a proceedings record. It may contain multiple ordered speech parts; text spoken by other speakers during an interjection is not part of that speech.
 
+**Debate**:
+An item of business in a proceedings record, named by its debate titles, that groups the speeches of many members. One member's contribution to it is a speech, not a debate.
+_Avoid_: Debate (meaning a single speech)
+
 **Speech Part**:
 An ordered segment within a speech, such as an initial contribution, continuation, or interjection.
 
