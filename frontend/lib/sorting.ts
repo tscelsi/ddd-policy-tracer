@@ -65,6 +65,19 @@ export const MEMBER_SORT: SortChoices = {
   defaultDirection: "asc",
 };
 
+/** Divisions are ordered by date or by how close the vote was, newest first by default. */
+export const DIVISION_SORT: SortChoices = {
+  sorts: [
+    { value: "date", label: "Date" },
+    { value: "margin", label: "Margin of the vote" },
+  ],
+  directions: [
+    { value: "desc", label: "Newest / widest first" },
+    { value: "asc", label: "Oldest / closest first" },
+  ],
+  defaultDirection: "desc",
+};
+
 /** Keep only an order the API accepts, so a hand-edited URL falls back to the default. */
 export function chooseSortOrder(
   choices: SortChoices,

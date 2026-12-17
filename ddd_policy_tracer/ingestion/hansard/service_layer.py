@@ -3,7 +3,7 @@
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime, time
+from datetime import UTC, date, datetime, time
 from pathlib import Path
 from typing import Any
 
@@ -18,15 +18,20 @@ from ddd_policy_tracer.ingestion.domain import (
 )
 from ddd_policy_tracer.ingestion.hansard.bill_repository import AbstractBillRepository
 from ddd_policy_tracer.ingestion.hansard.division import parse_name
+from ddd_policy_tracer.ingestion.hansard.division_repository import AbstractDivisionRepository
 from ddd_policy_tracer.ingestion.hansard.models import (
     Bill,
+    DivisionPart,
     HouseType,
     Speech,
     SpeechPart,
     Talker,
 )
 from ddd_policy_tracer.ingestion.hansard.part_repository import AbstractPartRepository
-from ddd_policy_tracer.ingestion.hansard.talker_repository import AbstractTalkerRepository
+from ddd_policy_tracer.ingestion.hansard.talker_repository import (
+    AbstractTalkerRepository,
+    InMemoryTalkerRepository,
+)
 from ddd_policy_tracer.ingestion.service_layer import (
     AcquisitionReport,
     get_source_document_versions,
@@ -65,15 +70,23 @@ class HansardPartsReport:
     parsed_documents: int
     saved_parts: int
     failures: tuple[str, ...]
+    saved_divisions: int = 0
 
 
 @dataclass(frozen=True)
 class ParsedProceedings:
-    """The speech parts, talkers, and bills parsed from one proceedings record."""
+    """The speech parts, divisions, talkers, and bills parsed from one proceedings record."""
 
     speech_parts: list[SpeechPart]
     talkers: list[Talker]
     bills: list[Bill] = field(default_factory=list)
+    divisions: list[DivisionPart] = field(default_factory=list)
+
+    @property
+    def sitting_days(self) -> list[tuple[date, HouseType]]:
+        """The sitting days (date and house) this proceedings record covers."""
+        parts: list[SpeechPart | DivisionPart] = [*self.speech_parts, *self.divisions]
+        return sorted({(part.date, part.house) for part in parts})
 
 
 async def acquire_and_chunk_hansard_documents(
@@ -85,6 +98,7 @@ async def acquire_and_chunk_hansard_documents(
     part_repository: AbstractPartRepository | None = None,
     talker_repository: AbstractTalkerRepository | None = None,
     bill_repository: AbstractBillRepository | None = None,
+    division_repository: AbstractDivisionRepository | None = None,
     published_since: datetime | None = None,
     limit: int | None = None,
 ) -> HansardPipelineReport:
@@ -117,6 +131,7 @@ async def acquire_and_chunk_hansard_documents(
         part_repository=part_repository,
         talker_repository=talker_repository,
         bill_repository=bill_repository,
+        division_repository=division_repository,
     )
 
     return HansardPipelineReport(
@@ -135,6 +150,7 @@ async def recover_unchunked_hansard_documents(
     part_repository: AbstractPartRepository | None = None,
     talker_repository: AbstractTalkerRepository | None = None,
     bill_repository: AbstractBillRepository | None = None,
+    division_repository: AbstractDivisionRepository | None = None,
 ) -> HansardChunkingReport:
     """Retry chunking the latest persisted Hansard versions not yet saved as chunks."""
     versions = get_source_document_versions(state_path=state_path, source_id="hansard")
@@ -144,6 +160,7 @@ async def recover_unchunked_hansard_documents(
         part_repository=part_repository,
         talker_repository=talker_repository,
         bill_repository=bill_repository,
+        division_repository=division_repository,
     )
 
 
@@ -153,8 +170,9 @@ async def save_hansard_speech_parts(
     part_repository: AbstractPartRepository,
     talker_repository: AbstractTalkerRepository,
     bill_repository: AbstractBillRepository | None = None,
+    division_repository: AbstractDivisionRepository | None = None,
 ) -> HansardPartsReport:
-    """Re-parse every latest persisted Hansard version and save its parts, talkers, and bills.
+    """Re-parse each latest Hansard version and save its parts, divisions, talkers, and bills.
 
     Use this to backfill parts for proceedings that were chunked before parts were saved.
     """
@@ -162,18 +180,22 @@ async def save_hansard_speech_parts(
     latest_versions = {version.source_document_id: version for version in versions}
     parsed_documents = 0
     saved_parts = 0
+    saved_divisions = 0
     failures: list[str] = []
+    known_talkers = await _known_talkers(talker_repository)
     for source_document_id, version in latest_versions.items():
         try:
-            parsed = await parse_proceedings(version)
+            parsed = await parse_proceedings(version, known_talkers=known_talkers)
             await _save_parsed_proceedings(
                 parsed,
                 part_repository=part_repository,
                 talker_repository=talker_repository,
                 bill_repository=bill_repository,
+                division_repository=division_repository,
             )
             parsed_documents += 1
             saved_parts += len(parsed.speech_parts)
+            saved_divisions += len(parsed.divisions)
         except Exception as exc:
             failures.append(f"{source_document_id}: {exc}")
             logger.exception(
@@ -184,6 +206,7 @@ async def save_hansard_speech_parts(
         parsed_documents=parsed_documents,
         saved_parts=saved_parts,
         failures=tuple(failures),
+        saved_divisions=saved_divisions,
     )
 
 
@@ -194,9 +217,11 @@ async def _chunk_latest_versions(
     part_repository: AbstractPartRepository | None,
     talker_repository: AbstractTalkerRepository | None,
     bill_repository: AbstractBillRepository | None = None,
+    division_repository: AbstractDivisionRepository | None = None,
 ) -> HansardChunkingReport:
-    """Persist parts and chunks for each latest source version not already chunked."""
+    """Persist parts, divisions, and chunks for each latest source version not already chunked."""
     await chunk_repository.init()
+    known_talkers = await _known_talkers(talker_repository)
     latest_versions = {version.source_document_id: version for version in versions}
     known_chunks = await chunk_repository.list_chunks(
         source_id="hansard",
@@ -212,12 +237,13 @@ async def _chunk_latest_versions(
         if (source_document_id, version.checksum) in chunked_versions:
             continue
         try:
-            parsed = await parse_proceedings(version)
+            parsed = await parse_proceedings(version, known_talkers=known_talkers)
             await _save_parsed_proceedings(
                 parsed,
                 part_repository=part_repository,
                 talker_repository=talker_repository,
                 bill_repository=bill_repository,
+                division_repository=division_repository,
             )
             chunks = build_speech_chunks(version, parsed)
             if not chunks:
@@ -246,18 +272,46 @@ async def _save_parsed_proceedings(
     part_repository: AbstractPartRepository | None,
     talker_repository: AbstractTalkerRepository | None,
     bill_repository: AbstractBillRepository | None = None,
+    division_repository: AbstractDivisionRepository | None = None,
 ) -> None:
-    """Save a proceedings record's talkers and bills, and replace its day's speech parts."""
+    """Save a proceedings record's talkers and bills, and replace its day's parts and divisions."""
     if talker_repository is not None and parsed.talkers:
         await talker_repository.save_talkers(parsed.talkers)
     if bill_repository is not None and parsed.bills:
         await bill_repository.save_bills(parsed.bills)
     if part_repository is not None and parsed.speech_parts:
         await part_repository.replace_sitting_day_parts(parsed.speech_parts)
+    if division_repository is not None and parsed.sitting_days:
+        await division_repository.replace_sitting_day_divisions(
+            parsed.sitting_days,
+            parsed.divisions,
+        )
 
 
-async def parse_proceedings(document: SourceDocument) -> ParsedProceedings:
-    """Parse one persisted proceedings version into its ordered speech parts and talkers."""
+async def _known_talkers(
+    talker_repository: AbstractTalkerRepository | None,
+) -> dict[str, Talker]:
+    """Load the stored talkers division voter names can be matched against."""
+    if talker_repository is None:
+        return {}
+    return {
+        talker.id: talker
+        for talker in await talker_repository.list_talkers()
+        if talker.id is not None
+    }
+
+
+async def parse_proceedings(
+    document: SourceDocument,
+    *,
+    known_talkers: dict[str, Talker] | None = None,
+) -> ParsedProceedings:
+    """Parse one persisted proceedings version into its speech parts, divisions, and talkers.
+
+    Division voters are recorded by surname and initials, so they are matched
+    against the talkers who spoke that day first and then every known talker.
+    The day's talkers are added to ``known_talkers`` so later days can match them.
+    """
     from ddd_policy_tracer.ingestion.hansard.parser import Parser
 
     if document.source_id != "hansard":
@@ -278,12 +332,19 @@ async def parse_proceedings(document: SourceDocument) -> ParsedProceedings:
         house=house,
         filepath=document.raw_content_ref,
     )
+    talkers = [talker for talker in parser.parse_talkers() if talker.id is not None]
+    catalog = known_talkers if known_talkers is not None else {}
+    catalog.update({talker.id: talker for talker in talkers if talker.id is not None})
+    parser.talker_repo = InMemoryTalkerRepository(talkers)
+    parser.fallback_talker_repo = InMemoryTalkerRepository(list(catalog.values()))
     await parser.parse()
     return ParsedProceedings(
         speech_parts=[part for part in parser.parts if isinstance(part, SpeechPart)],
-        talkers=[talker for talker in parser.parse_talkers() if talker.id is not None],
+        talkers=talkers,
         bills=list({bill.id: bill for bill in parser.parse_bills()}.values()),
+        divisions=[part for part in parser.parts if isinstance(part, DivisionPart)],
     )
+
 
 
 async def parse_document_to_chunks(document: SourceDocument) -> list[DocumentChunk]:

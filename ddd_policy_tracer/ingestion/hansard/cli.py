@@ -11,6 +11,7 @@ from typing import Literal, TextIO
 
 from ddd_policy_tracer.enrichment.chunking.adapters import SQLiteDocumentChunkRepository
 from ddd_policy_tracer.ingestion.hansard.bill_repository import SQLiteBillRepository
+from ddd_policy_tracer.ingestion.hansard.division_repository import SQLiteDivisionRepository
 from ddd_policy_tracer.ingestion.hansard.part_repository import SQLitePartRepository
 from ddd_policy_tracer.ingestion.hansard.service_layer import (
     acquire_and_chunk_hansard_documents,
@@ -87,7 +88,7 @@ def run_hansard_cli(
         "save-parts",
         help=(
             "Re-parse every latest persisted Hansard version and save its speech parts, "
-            "talkers, and bills"
+            "divisions, talkers, and bills"
         ),
     )
     _add_state_and_database_options(parts_parser)
@@ -106,6 +107,7 @@ def run_hansard_cli(
     part_repository = SQLitePartRepository(db_manager)
     talker_repository = SQLiteTalkerRepository(db_manager)
     bill_repository = SQLiteBillRepository(db_manager)
+    division_repository = SQLiteDivisionRepository(db_manager)
 
     async def execute() -> int:
         """Run the selected Hansard use case and close its database connection."""
@@ -120,6 +122,7 @@ def run_hansard_cli(
                     part_repository=part_repository,
                     talker_repository=talker_repository,
                     bill_repository=bill_repository,
+                    division_repository=division_repository,
                     published_since=args.published_since,
                     limit=args.limit,
                 )
@@ -149,11 +152,13 @@ def run_hansard_cli(
                     part_repository=part_repository,
                     talker_repository=talker_repository,
                     bill_repository=bill_repository,
+                    division_repository=division_repository,
                 )
                 stdout.write(
                     "action=save-parts "
                     f"parsed_documents={parts_report.parsed_documents} "
                     f"saved_parts={parts_report.saved_parts} "
+                    f"saved_divisions={parts_report.saved_divisions} "
                     f"failures={len(parts_report.failures)} "
                     "run_status="
                     f"{'completed_with_failures' if parts_report.failures else 'completed'}\n",
@@ -166,6 +171,7 @@ def run_hansard_cli(
                 part_repository=part_repository,
                 talker_repository=talker_repository,
                 bill_repository=bill_repository,
+                division_repository=division_repository,
             )
             stdout.write(
                 "action=recover-chunks "

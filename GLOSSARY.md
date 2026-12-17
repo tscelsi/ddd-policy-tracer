@@ -34,6 +34,19 @@ When one member gave their speeches: how many they gave on each sitting day in e
 **Words Spoken**:
 The words a member said in their own speeches on a bill or sitting date, counting continuations but not interjections. Leading speakers are ranked by it, because a speech count treats a one-minute remark like a twenty-minute speech.
 
+**Division**:
+A recorded vote in one chamber on a contested question. Hansard lists every member who voted aye or no (or was paired) by surname and initials, with the tally and the clerk's result line. A division belongs to the debate and stage in which it was held.
+_Avoid_: Vote (meaning the whole division; a vote is one member's aye, no or pair)
+
+**Division Outcome**:
+Whether the question put to a division was agreed to or negatived. The clerk's result line decides; when it says neither, the side with more votes carries it.
+
+**Recorded Name**:
+A voter's name as Hansard lists it in a division ("Smith, J. A."). It is matched to a member only when exactly one known member fits, preferring members who spoke that day; otherwise it is kept as recorded and shown as unmatched.
+
+**Voting Against Party**:
+A member's vote on the opposite side to most of their party's members in the same division, also called crossing the floor. Independents and members with no recorded party have no party line to cross. Parties are each member's latest recorded party.
+
 **Speech Part**:
 An ordered segment within a speech, such as an initial contribution, continuation, or interjection.
 

@@ -19,6 +19,14 @@ from ddd_policy_tracer.completion.page_context import (
     PageSubject,
     PassageSource,
 )
+from ddd_policy_tracer.completion.retrieval import sqlite_divisions
+from ddd_policy_tracer.completion.retrieval.sqlite_divisions import (
+    DivisionFilters,
+    DivisionPage,
+    DivisionRecord,
+    DivisionSort,
+    MemberVotingRecord,
+)
 
 PARTS_TABLE = "hansard_speech_parts"
 TALKERS_TABLE = "hansard_talkers"
@@ -969,6 +977,49 @@ class SQLiteSpeechExplorer:
             chamber=_optional_text(row["chamber"]),
             content=str(row["speech_content"]),
         )
+
+    def list_divisions(
+        self,
+        filters: DivisionFilters,
+        *,
+        page: int,
+        page_size: int,
+        sort: DivisionSort = DivisionSort.DATE,
+        direction: SortDirection = SortDirection.DESC,
+    ) -> DivisionPage:
+        """Return a filtered page of divisions in the chosen order; empty before any are saved."""
+        with closing(self._connect()) as connection:
+            return sqlite_divisions.list_divisions(
+                connection,
+                filters,
+                page=page,
+                page_size=page_size,
+                sort=sort,
+                descending=direction is SortDirection.DESC,
+            )
+
+    def get_division(self, division_id: str) -> DivisionRecord | None:
+        """Return one division with every recorded vote and each party's line, or None."""
+        with closing(self._connect()) as connection:
+            return sqlite_divisions.get_division(connection, division_id)
+
+    def get_member_votes(
+        self,
+        talker_id: str,
+        *,
+        page: int,
+        page_size: int,
+        against_party_only: bool = False,
+    ) -> MemberVotingRecord:
+        """Return how one member voted in divisions, newest first."""
+        with closing(self._connect()) as connection:
+            return sqlite_divisions.get_member_votes(
+                connection,
+                talker_id,
+                page=page,
+                page_size=page_size,
+                against_party_only=against_party_only,
+            )
 
     def _connect(self) -> sqlite3.Connection:
         """Open a read-only connection and check that speech parts have been saved."""

@@ -61,5 +61,6 @@ The proceedings page's "View XML" control has no static `href`; its runtime bind
 - Recovery from longer outages: explicit wider date-range or full-history backfill.
 - Source identity: canonical APH proceedings URL; house and date are metadata.
 - Historical source and chunk versions: retained; latest successfully chunked version is the default for current retrieval/enrichment.
-- Initial parser scope: speeches only; divisions and first readings are excluded.
+- Parser scope: speeches and divisions. Divisions are saved to `hansard_divisions`, one row per recorded vote in `hansard_division_votes`, and replaced per sitting day like speech parts; they are not chunked. First readings are excluded.
+- Division voters are matched to members by surname and initials, first among the day's talkers and then among all stored talkers. A name that fits no single member is kept as recorded. Running `hansard save-parts` again after more days are saved can match more names.
 - Embeddings, topic classification, and automatic enrichment triggers are deferred.

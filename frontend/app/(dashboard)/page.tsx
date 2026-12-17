@@ -35,6 +35,12 @@ const desks = [
     dek: "Follow bills through the speeches made on them.",
   },
   {
+    href: "/divisions",
+    kicker: "Votes",
+    title: "Divisions",
+    dek: "See how every member voted when the chamber divided, and who crossed the floor.",
+  },
+  {
     href: "/ask",
     kicker: "Inquiry",
     title: "Ask",
