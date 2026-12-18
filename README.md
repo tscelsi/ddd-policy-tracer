@@ -50,9 +50,9 @@ Existing process environment variables take precedence over `.env`. The
 Ollama server and selected model must be available when a completion request
 is made.
 
-Set `MONGODB_URI` and `HANSARD_MONGO_DATABASE` for speaker-name resolution
-(defaults to `mongodb://localhost:27017` and `hansard`). The Mongo talker
-catalog is loaded only when a question requests a speaker filter. Date filters
+Speaker and bill names are resolved against the `hansard_talkers` and
+`hansard_bills` tables in the same SQLite database (`RAG_DATABASE_PATH`). The
+talker catalog is loaded only when a question requests a speaker filter. Date filters
 use inclusive Australia/Canberra calendar dates; relative periods are resolved
 against the current Canberra date. Party, house, chamber, bill, and debate
 filters are not yet supported and trigger a clarification response when

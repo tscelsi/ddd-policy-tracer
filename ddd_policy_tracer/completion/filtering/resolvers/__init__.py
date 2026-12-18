@@ -2,15 +2,15 @@
 
 from .base_resolver import AbstractBaseResolver, ResolutionResult
 from .bill_name_resolver import (
-    MongoBillNameResolver,
+    BillNameResolver,
 )
 from .talker_name_resolver import (
-    MongoTalkerNameResolver,
+    TalkerNameResolver,
 )
 
 __all__ = [
     "AbstractBaseResolver",
-    "MongoBillNameResolver",
-    "MongoTalkerNameResolver",
+    "BillNameResolver",
     "ResolutionResult",
+    "TalkerNameResolver",
 ]

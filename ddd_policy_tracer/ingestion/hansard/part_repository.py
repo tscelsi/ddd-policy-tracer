@@ -6,7 +6,6 @@ from pathlib import Path
 from typing import Protocol
 
 import aiosqlite
-from pymongo import AsyncMongoClient
 
 from ddd_policy_tracer.utils.db_manager import DbManager
 
@@ -22,7 +21,6 @@ __all__ = [
     "AbstractPartRepository",
     "ChamberType",
     "HouseType",
-    "MongoPartRepository",
     "PartType",
     "SQLPartRepository",
     "SQLitePartRepository",
@@ -49,47 +47,6 @@ class AbstractPartRepository(Protocol):
     async def list_all_speech_parts(self) -> list[SpeechPart]:
         """List all speech parts in the repository."""
         ...
-
-
-class MongoPartRepository(AbstractPartRepository):
-    """Repository implementation for speech parts using MongoDB as the backend."""
-
-    def __init__(
-        self,
-        mongo_client: AsyncMongoClient,
-        db_name: str = "hansard",
-    ) -> None:
-        """Initialize the repository with a MongoDB client and database name."""
-        self.db = mongo_client[db_name]
-        self.collection = self.db["parts"]
-
-    async def save_speech_parts(self, parts: list[SpeechPart]) -> None:
-        """Upsert speech parts by stable Hansard part ID."""
-        from pymongo.operations import ReplaceOne
-
-        operations = [
-            ReplaceOne({"id": part.part_id}, part.model_dump(mode="json"), upsert=True)
-            for part in parts
-        ]
-        if operations:
-            await self.collection.bulk_write(operations)
-
-    async def replace_sitting_day_parts(self, parts: list[SpeechPart]) -> None:
-        """Remove the covered sitting days' parts, then save the new parts."""
-        for sitting_date, house in _sitting_days(parts):
-            await self.collection.delete_many(
-                {"date": sitting_date.isoformat(), "house": house.value},
-            )
-        await self.save_speech_parts(parts)
-
-    async def list_all_speech_parts(self) -> list[SpeechPart]:
-        """List all speech parts in the repository."""
-        parts: list[SpeechPart] = []
-        curs = self.collection.find({"type": "speech"})
-        async for doc in curs:
-            doc.pop("_id", None)
-            parts.append(SpeechPart.model_validate(doc))
-        return parts
 
 
 class SQLitePartRepository(AbstractPartRepository):

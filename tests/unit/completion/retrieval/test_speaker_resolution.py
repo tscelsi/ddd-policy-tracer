@@ -2,7 +2,7 @@
 
 import pytest
 
-from ddd_policy_tracer.completion.filtering.resolvers import MongoTalkerNameResolver
+from ddd_policy_tracer.completion.filtering.resolvers import TalkerNameResolver
 from ddd_policy_tracer.ingestion.hansard.models import Talker
 
 
@@ -48,7 +48,7 @@ class _TalkerRepository:
 async def test_resolver_matches_name_forms_and_caches_catalog() -> None:
     """Resolve canonical, first-last, and unique last names to stable IDs."""
     repository = _TalkerRepository()
-    resolver = MongoTalkerNameResolver(repository)
+    resolver = TalkerNameResolver(repository)
 
     first = await resolver.resolve(["Tanya Plibersek", "Alex Smith", "Plibersek"])
     second = await resolver.resolve(["Tanya Plibersek"])
@@ -64,7 +64,7 @@ async def test_resolver_matches_name_forms_and_caches_catalog() -> None:
 @pytest.mark.asyncio
 async def test_resolver_requests_clarification_for_ambiguous_or_unknown_names() -> None:
     """Do not guess a speaker ID when a name cannot be uniquely resolved."""
-    resolver = MongoTalkerNameResolver(_TalkerRepository())
+    resolver = TalkerNameResolver(_TalkerRepository())
 
     ambiguous = await resolver.resolve(["Smith"])
     unknown = await resolver.resolve(["Unknown Member"])
@@ -77,9 +77,9 @@ async def test_resolver_requests_clarification_for_ambiguous_or_unknown_names() 
 
 @pytest.mark.asyncio
 async def test_resolver_empty_names_does_not_load_catalog() -> None:
-    """Skip Mongo access when the filter extraction contains no speaker names."""
+    """Skip repository access when the filter extraction contains no speaker names."""
     repository = _TalkerRepository()
-    resolver = MongoTalkerNameResolver(repository)
+    resolver = TalkerNameResolver(repository)
 
     result = await resolver.resolve([])
 

@@ -131,7 +131,7 @@ class StubMetadataFilterExtractor:
 
 
 class StubResolver:
-    """Return deterministic speaker identities without requiring MongoDB."""
+    """Return deterministic speaker identities without a talker database."""
 
     def __init__(self, result: ResolutionResult | None = None) -> None:
         """Store the resolution used by the completion test."""
@@ -192,13 +192,13 @@ def test_completion_runs_retrieval_and_returns_cited_answer() -> None:
         ),
         resolver_manager=ResolverManager(
             {
-                "MongoTalkerNameResolver": StubResolver(
+                "TalkerNameResolver": StubResolver(
                     ResolutionResult(
                         ids=("talker-haines",),
                         canonical_names=("Helen Haines",),
                     ),
                 ),
-                "MongoBillNameResolver": StubResolver(),
+                "BillNameResolver": StubResolver(),
             },
         ),
     )
@@ -284,8 +284,8 @@ def test_completion_maps_openai_connection_errors_to_service_unavailable() -> No
         metadata_filter_extractor=StubMetadataFilterExtractor(),
         resolver_manager=ResolverManager(
             {
-                "MongoTalkerNameResolver": StubResolver(),
-                "MongoBillNameResolver": StubResolver(),
+                "TalkerNameResolver": StubResolver(),
+                "BillNameResolver": StubResolver(),
             },
         ),
     )
@@ -315,8 +315,8 @@ def test_completion_returns_clarification_without_retrieval() -> None:
         ),
         resolver_manager=ResolverManager(
             {
-                "MongoTalkerNameResolver": StubResolver(),
-                "MongoBillNameResolver": StubResolver(),
+                "TalkerNameResolver": StubResolver(),
+                "BillNameResolver": StubResolver(),
             },
         ),
     )
@@ -357,8 +357,8 @@ def test_completion_returns_an_explicit_empty_filter_state() -> None:
         metadata_filter_extractor=StubMetadataFilterExtractor(),
         resolver_manager=ResolverManager(
             {
-                "MongoTalkerNameResolver": StubResolver(),
-                "MongoBillNameResolver": StubResolver(),
+                "TalkerNameResolver": StubResolver(),
+                "BillNameResolver": StubResolver(),
             },
         ),
     )
@@ -401,8 +401,8 @@ def test_bill_filter_is_exposed_with_its_canonical_name() -> None:
         ),
         resolver_manager=ResolverManager(
             {
-                "MongoTalkerNameResolver": StubResolver(),
-                "MongoBillNameResolver": bill_resolver,
+                "TalkerNameResolver": StubResolver(),
+                "BillNameResolver": bill_resolver,
             },
         ),
     )
@@ -435,12 +435,12 @@ def test_completion_returns_speaker_clarification_without_retrieval() -> None:
         ),
         resolver_manager=ResolverManager(
             {
-                "MongoTalkerNameResolver": StubResolver(
+                "TalkerNameResolver": StubResolver(
                     ResolutionResult(
                         clarification_question="Which Smith did you mean?",
                     ),
                 ),
-                "MongoBillNameResolver": StubResolver(),
+                "BillNameResolver": StubResolver(),
             },
         ),
     )
@@ -499,13 +499,13 @@ def test_contextual_correction_preserves_original_query_and_returns_filter_state
         metadata_filter_extractor=extractor,
         resolver_manager=ResolverManager(
             {
-                "MongoTalkerNameResolver": StubResolver(
+                "TalkerNameResolver": StubResolver(
                     ResolutionResult(
                         ids=("talker-haines",),
                         canonical_names=("Helen Haines",),
                     ),
                 ),
-                "MongoBillNameResolver": StubResolver(),
+                "BillNameResolver": StubResolver(),
             },
         ),
     )
@@ -586,8 +586,8 @@ def _page_context_client(extraction: MetadataFilterExtraction) -> tuple[TestClie
         metadata_filter_extractor=StubMetadataFilterExtractor(extraction),
         resolver_manager=ResolverManager(
             {
-                "MongoTalkerNameResolver": StubResolver(),
-                "MongoBillNameResolver": StubResolver(),
+                "TalkerNameResolver": StubResolver(),
+                "BillNameResolver": StubResolver(),
             },
         ),
         page_context_catalog=StubPageContextCatalog(),

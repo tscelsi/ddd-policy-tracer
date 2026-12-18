@@ -370,8 +370,8 @@ def _harness(tmp_path: Path, interpretation: MetadataFilterExtraction) -> Harnes
         metadata_filter_extractor=interpreter,
         resolver_manager=ResolverManager(
             {
-                "MongoTalkerNameResolver": FixedSpeakerResolver(),
-                "MongoBillNameResolver": EmptyResolver(),
+                "TalkerNameResolver": FixedSpeakerResolver(),
+                "BillNameResolver": EmptyResolver(),
             },
         ),
         page_context_catalog=SQLitePageContextCatalog(database_path),
