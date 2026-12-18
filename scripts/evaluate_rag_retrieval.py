@@ -16,8 +16,6 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 if str(REPOSITORY_ROOT) not in sys.path:
     sys.path.insert(0, str(REPOSITORY_ROOT))
 
-from pymongo import AsyncMongoClient
-
 from ddd_policy_tracer.app import (
     create_answer_generator,
     create_metadata_filter_extractor,
@@ -38,7 +36,7 @@ from ddd_policy_tracer.completion.service_layer import RagCompletionService
 from ddd_policy_tracer.completion.synthesis.answer_synthesizer import AnswerSynthesizer
 from ddd_policy_tracer.enrichment.embedding import EmbeddingService
 from ddd_policy_tracer.ingestion.hansard.bill_repository import SQLiteBillRepository
-from ddd_policy_tracer.ingestion.hansard.talker_repository import MongoTalkerRepository
+from ddd_policy_tracer.ingestion.hansard.talker_repository import SQLiteTalkerRepository
 
 DEFAULT_FIXTURE_PATH = REPOSITORY_ROOT / "scripts" / "rag_retrieval_cases.json"
 DEFAULT_DATABASE_PATH = REPOSITORY_ROOT / "data" / "new4.db"
@@ -56,36 +54,25 @@ async def _run(
     with fixture_path.open(encoding="utf-8") as fixture_file:
         cases: list[dict[str, Any]] = json.load(fixture_file)["cases"]
 
-    mongo_client: AsyncMongoClient[dict[str, Any]] = AsyncMongoClient(
-        os.environ.get("MONGODB_URI", "mongodb://localhost:27017"),
-    )
-    try:
-        with SQLiteHybridRetriever(database_path) as retriever:
-            completion_service = RagCompletionService(
-                retriever=retriever,
-                embedding_service=EmbeddingService.get_instance(),
-                synthesizer=AnswerSynthesizer(create_answer_generator()),
-                metadata_filter_extractor=create_metadata_filter_extractor(),
-                resolver_manager=ResolverManager(
-                    resolvers=[
-                        MongoTalkerNameResolver(
-                            MongoTalkerRepository(
-                                mongo_client,
-                                os.environ.get("HANSARD_MONGO_DATABASE", "tmp"),
-                            ),
-                        ),
-                        MongoBillNameResolver(SQLiteBillRepository(database_path)),
-                    ],
-                ),
-            )
-            report: EvaluationReport = await evaluate_cases(
-                cases,
-                completion_service=completion_service,
-                chunk_index=retriever,
-                include_drafts=include_drafts,
-            )
-    finally:
-        await mongo_client.close()
+    with SQLiteHybridRetriever(database_path) as retriever:
+        completion_service = RagCompletionService(
+            retriever=retriever,
+            embedding_service=EmbeddingService.get_instance(),
+            synthesizer=AnswerSynthesizer(create_answer_generator()),
+            metadata_filter_extractor=create_metadata_filter_extractor(),
+            resolver_manager=ResolverManager(
+                resolvers=[
+                    MongoTalkerNameResolver(SQLiteTalkerRepository(database_path)),
+                    MongoBillNameResolver(SQLiteBillRepository(database_path)),
+                ],
+            ),
+        )
+        report: EvaluationReport = await evaluate_cases(
+            cases,
+            completion_service=completion_service,
+            chunk_index=retriever,
+            include_drafts=include_drafts,
+        )
 
     append_evaluation_log(report, log_path)
     print(f"Core cases: {report.core_passed}/{report.core_total} passed.")
