@@ -141,6 +141,15 @@ class _PagePlan:
     seed_filter: MetadataFilter | None = None
 
 
+@dataclass(frozen=True)
+class RetrievalTrace:
+    """Ranked evidence together with the scope and lanes that produced it."""
+
+    chunks: Sequence[EvidenceChunk]
+    lanes: tuple[EvidenceLane, ...]
+    applied_filters: AppliedMetadataFilters
+
+
 class UnsupportedFilterError(ValueError):
     """Raise when a user-specified filter cannot be applied to the Hansard corpus."""
 
@@ -173,10 +182,34 @@ class RagCompletionService:
         question: str,
         *,
         limit: int = 10,
+        reference_date: date | None = None,
     ) -> Sequence[RetrievedChunk]:
         """Return the ranked evidence for a question."""
-        evidence = await self._retrieve_with_lanes(question, limit=limit)
+        evidence = await self._retrieve_with_lanes(
+            question,
+            limit=limit,
+            reference_date=reference_date,
+        )
         return evidence.chunks
+
+    async def trace_retrieval(
+        self,
+        question: str,
+        *,
+        limit: int = 10,
+        reference_date: date | None = None,
+    ) -> RetrievalTrace:
+        """Return ranked evidence with the scope and evidence lanes the question was given."""
+        evidence = await self._retrieve_with_lanes(
+            question,
+            limit=limit,
+            reference_date=reference_date,
+        )
+        return RetrievalTrace(
+            chunks=evidence.chunks,
+            lanes=evidence.lanes,
+            applied_filters=evidence.applied_filters,
+        )
 
     async def _retrieve_with_lanes(
         self,
@@ -185,6 +218,7 @@ class RagCompletionService:
         limit: int = 10,
         context: MetadataFilterContext | None = None,
         page_context: PageContext | None = None,
+        reference_date: date | None = None,
     ) -> _CompletionEvidence:
         """Return retrieved evidence with its validated plan and applied filter state."""
         page = (
@@ -198,7 +232,8 @@ class RagCompletionService:
             "hybrid_retrieval": 0.0,
         }
         filter_started = perf_counter()
-        reference_date = datetime.now(_CANBERRA).date()
+        if reference_date is None:
+            reference_date = datetime.now(_CANBERRA).date()
         # Extract metadata constraints from the question, or raise if clarification is needed.
         logger.info(f"Extracting metadata filters for query '{question}'")
         extraction = await asyncio.to_thread(
