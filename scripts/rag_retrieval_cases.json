@@ -2,13 +2,17 @@
   "version": 1,
   "status": "draft_for_human_review",
   "source_database": "data/new4.db",
-  "corpus_coverage": "The inspected database contains Hansard chunks dated in 2025 only.",
+  "corpus_coverage": "new4.db holds Hansard chunks from both houses dated 6 Feb 2024 to 26 Nov 2026. The latest saved speech is 26 Nov 2026, so the Recent Period is 28 Aug to 26 Nov 2026.",
   "annotation_notes": [
     "All cases are drafts until a human explicitly approves them; only approved cases enter retrieval evaluation.",
     "Gold chunk IDs are conjunctively required: every listed ID must occur in the top 10, while extra retrieved chunks are allowed.",
     "Review every question, answerability label, corpus-absence reason, and evidence reference before reporting retrieval metrics.",
     "expected_answer_points are preserved for other workflows but are outside the scope of this retrieval evaluation.",
-    "The database stores speaker and topic data in chunk metadata; date, house, and chamber are encoded in source_document_id rather than explicit filter columns."
+    "Chunk metadata carries speaker, party, house, chamber, bill IDs and debate titles. source_document_id identifies a whole sitting day of one house, not a speech.",
+    "party is the member's current party, so party-scoped questions about earlier statements follow the member's present affiliation.",
+    "Some chunks are exact duplicates under different IDs; prefer gold chunks without duplicates.",
+    "Cases with evidence lanes keep gold_evidence_chunk_ids as the union of gold_evidence_by_lane until the evaluator scores lanes separately.",
+    "expected_plan, capability_gap and reference_date are recorded on new cases; the evaluator does not yet check them."
   ],
   "cases": [
     {
@@ -418,6 +422,573 @@
         "reviewed_at": "2026-11-18T12:26:49.146505+00:00",
         "note": "Human confirmed the query unambiguously targets the selected evidence."
       }
+    },
+    {
+      "case_id": "recency-haines-latest-speech",
+      "family": "recency",
+      "question": "When was Helen Haines's latest speech and what was it about?",
+      "answerable": true,
+      "gold_evidence_chunk_ids": [
+        "chunk_94f32ece1f5f12e1"
+      ],
+      "expected_plan": {
+        "exact_match": {
+          "speakers": [
+            {
+              "name": "Helen Haines",
+              "talker_id": "282335"
+            }
+          ],
+          "bills": []
+        },
+        "evidence_lanes": [],
+        "ordering": "latest"
+      },
+      "capability_gap": true,
+      "reference_date": "2026-12-18",
+      "review_status": "draft",
+      "review_note": "Latest speech in the corpus is 14 Oct 2026 (Indi Electorate: Infrastructure), returning to bushfire recovery and the Acheron bridge."
+    },
+    {
+      "case_id": "recency-chaney-latest-speech",
+      "family": "recency",
+      "question": "What was Kate Chaney's most recent speech about?",
+      "answerable": true,
+      "gold_evidence_chunk_ids": [
+        "chunk_61d0e23c51490b5f"
+      ],
+      "expected_plan": {
+        "exact_match": {
+          "speakers": [
+            {
+              "name": "Kate Chaney",
+              "talker_id": "300006"
+            }
+          ],
+          "bills": []
+        },
+        "evidence_lanes": [],
+        "ordering": "latest"
+      },
+      "capability_gap": true,
+      "reference_date": "2026-12-18",
+      "review_status": "draft",
+      "review_note": "On 26 Nov 2026 Chaney gave two statements; this end-of-year thanks to Curtin comes after the aged-care beds one (higher position in the day). Check the order is right."
+    },
+    {
+      "case_id": "recency-canavan-gas-reservation",
+      "family": "recency",
+      "question": "What did Matthew Canavan most recently say about gas reservation?",
+      "answerable": true,
+      "gold_evidence_chunk_ids": [
+        "chunk_9e12a002ed28a597"
+      ],
+      "expected_plan": {
+        "exact_match": {
+          "speakers": [
+            {
+              "name": "Matthew Canavan",
+              "talker_id": "245212"
+            }
+          ],
+          "bills": []
+        },
+        "evidence_lanes": [],
+        "ordering": "latest",
+        "topic": "gas reservation"
+      },
+      "capability_gap": true,
+      "reference_date": "2026-12-18",
+      "review_status": "draft",
+      "review_note": "26 Nov 2026, committee stage of the Domestic Gas Reservation Bill 2026: he says the Coalition and he personally support gas reservation, as he has since 2018."
+    },
+    {
+      "case_id": "recency-hogan-net-zero-lately",
+      "family": "recency",
+      "question": "What has Kevin Hogan said lately about net zero?",
+      "answerable": true,
+      "gold_evidence_chunk_ids": [
+        "chunk_c02f0561f1663e11"
+      ],
+      "expected_plan": {
+        "exact_match": {
+          "speakers": [
+            {
+              "name": "Kevin Hogan",
+              "talker_id": "218019"
+            }
+          ],
+          "bills": [],
+          "date_from": "2026-08-28",
+          "date_to": "2026-11-26"
+        },
+        "evidence_lanes": [],
+        "ordering": null,
+        "topic": "net zero"
+      },
+      "capability_gap": true,
+      "reference_date": "2026-12-18",
+      "review_status": "draft",
+      "review_note": "Recent Period is 28 Aug to 26 Nov 2026. His 11 Aug 2026 net zero remarks fall just outside it and should not be required."
+    },
+    {
+      "case_id": "recency-pasin-net-zero-recently",
+      "family": "recency",
+      "question": "What has Tony Pasin said recently about net zero?",
+      "answerable": true,
+      "gold_evidence_chunk_ids": [
+        "chunk_272e5808abff9756",
+        "chunk_8970c2df5a46f580"
+      ],
+      "expected_plan": {
+        "exact_match": {
+          "speakers": [
+            {
+              "name": "Tony Pasin",
+              "talker_id": "240756"
+            }
+          ],
+          "bills": [],
+          "date_from": "2026-08-28",
+          "date_to": "2026-11-26"
+        },
+        "evidence_lanes": [],
+        "ordering": null,
+        "topic": "net zero"
+      },
+      "capability_gap": true,
+      "reference_date": "2026-12-18",
+      "review_status": "draft",
+      "review_note": "7 Sep 2026 (energy costs in Barker) and 14 Sep 2026 (carbon projects on farmland). Both inside the Recent Period."
+    },
+    {
+      "case_id": "recency-obrien-nuclear-lately",
+      "family": "recency",
+      "question": "What has Ted O'Brien said lately about nuclear energy?",
+      "answerable": false,
+      "gold_evidence_chunk_ids": [],
+      "expected_plan": {
+        "exact_match": {
+          "speakers": [
+            {
+              "name": "Ted O'Brien",
+              "talker_id": "138932"
+            }
+          ],
+          "bills": [],
+          "date_from": "2026-08-28",
+          "date_to": "2026-11-26"
+        },
+        "evidence_lanes": [],
+        "ordering": null,
+        "topic": "nuclear energy"
+      },
+      "capability_gap": true,
+      "reference_date": "2026-12-18",
+      "review_status": "draft",
+      "review_note": "O'Brien speaks in the Recent Period but his last nuclear mention in the corpus is 26 Mar 2025. Confirm absence before approving.",
+      "abstention_reason": "No statement by Ted O'Brien about nuclear energy in the Recent Period (28 Aug to 26 Nov 2026); his latest is 26 Mar 2025."
+    },
+    {
+      "case_id": "contradiction-hogan-net-zero",
+      "family": "contradiction",
+      "question": "Find contradictory statements from Kevin Hogan on net zero by 2050.",
+      "answerable": true,
+      "gold_evidence_chunk_ids": [
+        "chunk_4880f283c4503026",
+        "chunk_b26eecf4905ec5d1"
+      ],
+      "expected_plan": {
+        "exact_match": {
+          "speakers": [
+            {
+              "name": "Kevin Hogan",
+              "talker_id": "218019"
+            }
+          ],
+          "bills": []
+        },
+        "evidence_lanes": [],
+        "ordering": null,
+        "topic": "net zero by 2050"
+      },
+      "capability_gap": true,
+      "reference_date": "2026-12-18",
+      "review_status": "draft",
+      "review_note": "27 Mar 2024: 'We want this country to do its job by meeting net zero by 2050.' 3 Nov 2025: welcomes 'an alternative to this commitment to net zero 2050'."
+    },
+    {
+      "case_id": "contradiction-price-net-zero",
+      "family": "contradiction",
+      "question": "Was Melissa Price ever hypocritical about net zero?",
+      "answerable": true,
+      "gold_evidence_chunk_ids": [
+        "chunk_c9873d9fedb744a7",
+        "chunk_89ef250c5e440d90"
+      ],
+      "expected_plan": {
+        "exact_match": {
+          "speakers": [
+            {
+              "name": "Melissa Price",
+              "talker_id": "249308"
+            }
+          ],
+          "bills": []
+        },
+        "evidence_lanes": [],
+        "ordering": null,
+        "topic": "net zero"
+      },
+      "capability_gap": true,
+      "reference_date": "2026-12-18",
+      "review_status": "draft",
+      "review_note": "Uses the word 'hypocritical' on purpose; the answer must describe a Position Contradiction without judging motive. 15 Aug 2024: net zero by 2050 'which the coalition is committed to'. 16 Sep 2026: 'scrapping net zero'."
+    },
+    {
+      "case_id": "contradiction-liddle-net-zero",
+      "family": "contradiction",
+      "question": "Has Kerrynne Liddle said things about net zero that contradict each other?",
+      "answerable": true,
+      "gold_evidence_chunk_ids": [
+        "chunk_9f18d4f60b0440c3",
+        "chunk_70018bf1b9be48ec"
+      ],
+      "expected_plan": {
+        "exact_match": {
+          "speakers": [
+            {
+              "name": "Kerrynne Liddle",
+              "talker_id": "300644"
+            }
+          ],
+          "bills": []
+        },
+        "evidence_lanes": [],
+        "ordering": null,
+        "topic": "net zero"
+      },
+      "capability_gap": true,
+      "reference_date": "2026-12-18",
+      "review_status": "draft",
+      "review_note": "Weaker than the others: 26 Jun 2024 nuclear is 'the only credible path to achieving net zero by 2050' (implies the target) vs 15 Sep 2026 'Axe net zero'. Reject if you read 2024 as not endorsing the target."
+    },
+    {
+      "case_id": "shift-hogan-emissions-approach",
+      "family": "shift",
+      "question": "How has Kevin Hogan's stated approach to emissions reduction changed between 2024 and 2026?",
+      "answerable": true,
+      "gold_evidence_chunk_ids": [
+        "chunk_4880f283c4503026",
+        "chunk_2ccf7d04cd5a8a3c"
+      ],
+      "expected_plan": {
+        "exact_match": {
+          "speakers": [
+            {
+              "name": "Kevin Hogan",
+              "talker_id": "218019"
+            }
+          ],
+          "bills": []
+        },
+        "evidence_lanes": [],
+        "ordering": null,
+        "topic": "emissions reduction"
+      },
+      "capability_gap": true,
+      "reference_date": "2026-12-18",
+      "review_status": "draft",
+      "review_note": "Shift rather than contradiction: in 2024 he backs net zero by 2050; on 5 Mar 2026 he still wants 'our fair share' of reductions but by matching OECD averages. Shares a chunk with contradiction-hogan-net-zero."
+    },
+    {
+      "case_id": "comparison-multi-repeal-net-zero",
+      "family": "comparison-multi",
+      "question": "How do Helen Haines, Rick Wilson and Tony Pasin each position themselves on the Repeal Net Zero Bill 2025?",
+      "answerable": true,
+      "gold_evidence_chunk_ids": [
+        "chunk_4d736f34c9f42d64",
+        "chunk_92b1eb017de9fac1",
+        "chunk_1bf57591d730f7a2"
+      ],
+      "expected_plan": {
+        "exact_match": {
+          "speakers": [],
+          "bills": [
+            "Repeal Net Zero Bill 2025"
+          ]
+        },
+        "evidence_lanes": [
+          {
+            "name": "Haines",
+            "speakers": [
+              {
+                "name": "Helen Haines",
+                "talker_id": "282335"
+              }
+            ]
+          },
+          {
+            "name": "Wilson",
+            "speakers": [
+              {
+                "name": "Rick Wilson",
+                "talker_id": "198084"
+              }
+            ]
+          },
+          {
+            "name": "Pasin",
+            "speakers": [
+              {
+                "name": "Tony Pasin",
+                "talker_id": "240756"
+              }
+            ]
+          }
+        ],
+        "ordering": null
+      },
+      "capability_gap": true,
+      "reference_date": "2026-12-18",
+      "review_status": "draft",
+      "review_note": "Haines opposes; Wilson and Pasin support. Wilson's chunk has an exact duplicate (chunk_3bc850a2aa9a4bcb) that may take its place in the results.",
+      "gold_evidence_by_lane": {
+        "Haines": [
+          "chunk_4d736f34c9f42d64"
+        ],
+        "Wilson": [
+          "chunk_92b1eb017de9fac1"
+        ],
+        "Pasin": [
+          "chunk_1bf57591d730f7a2"
+        ]
+      }
+    },
+    {
+      "case_id": "comparison-multi-gas-reservation-senate",
+      "family": "comparison-multi",
+      "question": "How do David Pocock, Steph Hodgins-May and Matthew Canavan each assess the Domestic Gas Reservation Bill 2026?",
+      "answerable": true,
+      "gold_evidence_chunk_ids": [
+        "chunk_e763d1b9a62ed70e",
+        "chunk_fd796befd29afb97",
+        "chunk_9e12a002ed28a597"
+      ],
+      "expected_plan": {
+        "exact_match": {
+          "speakers": [],
+          "bills": [
+            "Domestic Gas Reservation Bill 2026"
+          ]
+        },
+        "evidence_lanes": [
+          {
+            "name": "Pocock",
+            "speakers": [
+              {
+                "name": "David Pocock",
+                "talker_id": "256136"
+              }
+            ]
+          },
+          {
+            "name": "Hodgins-May",
+            "speakers": [
+              {
+                "name": "Steph Hodgins-May",
+                "talker_id": "310860"
+              }
+            ]
+          },
+          {
+            "name": "Canavan",
+            "speakers": [
+              {
+                "name": "Matthew Canavan",
+                "talker_id": "245212"
+              }
+            ]
+          }
+        ],
+        "ordering": null
+      },
+      "capability_gap": true,
+      "reference_date": "2026-12-18",
+      "review_status": "draft",
+      "review_note": "Pocock: reservation is overdue but no fair return without an export tax. Hodgins-May: a 'gas giveaway' bill. Canavan: supports reservation.",
+      "gold_evidence_by_lane": {
+        "Pocock": [
+          "chunk_e763d1b9a62ed70e"
+        ],
+        "Hodgins-May": [
+          "chunk_fd796befd29afb97"
+        ],
+        "Canavan": [
+          "chunk_9e12a002ed28a597"
+        ]
+      }
+    },
+    {
+      "case_id": "comparison-multi-gas-reservation-house",
+      "family": "comparison-multi",
+      "question": "How do Allegra Spender, Zali Steggall and David Littleproud differ on the Domestic Gas Reservation Bill 2026?",
+      "answerable": true,
+      "gold_evidence_chunk_ids": [
+        "chunk_078063187cd89264",
+        "chunk_663ee8f60f3117f1",
+        "chunk_0c1302c73fdabd68"
+      ],
+      "expected_plan": {
+        "exact_match": {
+          "speakers": [],
+          "bills": [
+            "Domestic Gas Reservation Bill 2026"
+          ]
+        },
+        "evidence_lanes": [
+          {
+            "name": "Spender",
+            "speakers": [
+              {
+                "name": "Allegra Spender",
+                "talker_id": "286042"
+              }
+            ]
+          },
+          {
+            "name": "Steggall",
+            "speakers": [
+              {
+                "name": "Zali Steggall",
+                "talker_id": "175696"
+              }
+            ]
+          },
+          {
+            "name": "Littleproud",
+            "speakers": [
+              {
+                "name": "David Littleproud",
+                "talker_id": "265585"
+              }
+            ]
+          }
+        ],
+        "ordering": null
+      },
+      "capability_gap": true,
+      "reference_date": "2026-12-18",
+      "review_status": "draft",
+      "review_note": "Spender supports the intent; Steggall says exporters siphoned gas from the domestic market; Littleproud has 'significant issues'. Steggall's chunk is the weakest statement of position; swap if a better one exists.",
+      "gold_evidence_by_lane": {
+        "Spender": [
+          "chunk_078063187cd89264"
+        ],
+        "Steggall": [
+          "chunk_663ee8f60f3117f1"
+        ],
+        "Littleproud": [
+          "chunk_0c1302c73fdabd68"
+        ]
+      }
+    },
+    {
+      "case_id": "bill-arguments-repeal-net-zero",
+      "family": "bill-arguments",
+      "question": "What were the main arguments for and against the Repeal Net Zero Bill 2025?",
+      "answerable": true,
+      "gold_evidence_chunk_ids": [
+        "chunk_1bf57591d730f7a2",
+        "chunk_4d736f34c9f42d64"
+      ],
+      "expected_plan": {
+        "exact_match": {
+          "speakers": [],
+          "bills": [
+            "Repeal Net Zero Bill 2025"
+          ]
+        },
+        "evidence_lanes": [],
+        "ordering": null
+      },
+      "capability_gap": true,
+      "reference_date": "2026-12-18",
+      "review_status": "draft",
+      "review_note": "Open question: many members argued each side, so requiring these two specific chunks is stricter than 'one for and one against'. See the open-gold note in docs/QUESTION_FAMILIES.md."
+    },
+    {
+      "case_id": "unsupported-scope-greens-house-gas",
+      "family": "unsupported-scope",
+      "question": "What did Greens members of the House of Representatives say about the Domestic Gas Reservation Bill 2026?",
+      "answerable": true,
+      "gold_evidence_chunk_ids": [
+        "chunk_5541699dbeb3d3f5"
+      ],
+      "expected_plan": {
+        "exact_match": {
+          "speakers": [],
+          "bills": [
+            "Domestic Gas Reservation Bill 2026"
+          ],
+          "house": "hor",
+          "party": "AG"
+        },
+        "evidence_lanes": [],
+        "ordering": null
+      },
+      "capability_gap": true,
+      "reference_date": "2026-12-18",
+      "review_status": "draft",
+      "review_note": "Only Elizabeth Watson-Brown spoke for the Greens in the House (her 25% gas export tax amendment). Greens senators (Hodgins-May, Shoebridge, Barbara Pocock) must not crowd her out."
+    },
+    {
+      "case_id": "unsupported-scope-nationals-house-gas",
+      "family": "unsupported-scope",
+      "question": "What did Nationals members in the House say about the Domestic Gas Reservation Bill 2026?",
+      "answerable": true,
+      "gold_evidence_chunk_ids": [
+        "chunk_b1fcfe2c322f96b6"
+      ],
+      "expected_plan": {
+        "exact_match": {
+          "speakers": [],
+          "bills": [
+            "Domestic Gas Reservation Bill 2026"
+          ],
+          "house": "hor",
+          "party": "NATS"
+        },
+        "evidence_lanes": [],
+        "ordering": null
+      },
+      "capability_gap": true,
+      "reference_date": "2026-12-18",
+      "review_status": "draft",
+      "review_note": "Only Michael McCormack spoke for the Nationals in the House. Canavan's 79 Senate chunks are the trap."
+    },
+    {
+      "case_id": "unsupported-scope-senate-scrap-net-zero",
+      "family": "unsupported-scope",
+      "question": "What did senators say about the Scrap Net Zero (Cheaper Energy) Bill 2026?",
+      "answerable": false,
+      "gold_evidence_chunk_ids": [],
+      "expected_plan": {
+        "exact_match": {
+          "speakers": [],
+          "bills": [
+            "Scrap Net Zero (Cheaper Energy) Bill 2026"
+          ],
+          "house": "senate"
+        },
+        "evidence_lanes": [],
+        "ordering": null
+      },
+      "capability_gap": true,
+      "reference_date": "2026-12-18",
+      "review_status": "draft",
+      "review_note": "Only Dan Tehan's House second reading is in the corpus. Confirm absence before approving.",
+      "abstention_reason": "The bill has been debated only in the House; no Senate debate is in the corpus."
     }
   ]
 }

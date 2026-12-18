@@ -91,7 +91,8 @@ Rules that apply to every family:
 - **Gold:** flat set of chunks from the speaker's latest speech in the corpus
   (or the latest on the topic, when a topic is named).
 - **Missing:** retrieval ranks by relevance only. The plan has no ordering by
-  recency.
+  recency. A chunk's source document is a whole sitting day, so "latest
+  speech" also needs speech identity from the speech parts.
 
 ### Position contradiction (`contradiction`)
 
@@ -125,7 +126,10 @@ Rules that apply to every family:
 - **Expected plan:** bill scope. No lanes for now: the answer sorts the
   retrieved passages into for and against.
 - **Gold:** flat set with at least one chunk supporting and one opposing the
-  bill.
+  bill. This conflicts with conjunctive gold when many members argued each
+  side: any supporting chunk should do, not one particular chunk. Until there
+  is a rule for open-ended gold (see Similarity discovery), draft cases list
+  one representative chunk per side and say so in their review note.
 - **Missing:** nothing required today. Relevance ranking may still crowd one
   side out of the top ten. A later improvement could scope a lane by stance,
   which lanes cannot do yet because they are scoped by speaker and date.
@@ -137,6 +141,8 @@ Rules that apply to every family:
 - **Expected plan:** the house or party constraint either applied, or
   reported as an unsupported filter. It must never be silently dropped. The
   corpus mixes both houses (Colbeck, Canavan, and Waters are senators).
+  Party is the member's current party, so a member who changed party is
+  found under the new one even for earlier statements.
 - **Gold:** flat set from the requested house or party only.
 - **Missing:** house and party are not filterable today.
 

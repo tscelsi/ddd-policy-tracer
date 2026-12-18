@@ -108,7 +108,7 @@ Two or more dated, attributed statements by the same member on the same topic wh
 _Avoid_: Hypocrisy, flip-flop, inconsistency (as a judgement of the member)
 
 **Position Shift**:
-A member's stated position on a topic changing between dated statements, where the later position can coexist with having held the earlier one. Whether a change is a shift or a contradiction is judged case by case.
+A member's stated position on a topic changing between dated statements by narrowing, qualifying or re-emphasising it rather than reversing it. A reversal (backing a target, then calling for it to be scrapped) is a Position Contradiction. Where the line falls is judged case by case.
 _Avoid_: Position Contradiction (unless the statements cannot both hold)
 
 ## Evaluating retrieval
