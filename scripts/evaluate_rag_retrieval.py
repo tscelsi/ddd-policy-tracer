@@ -97,6 +97,7 @@ async def _run(
                 message += f"; retrieval error={case.error}"
             print(message)
     print(f"Detailed per-case results appended to {log_path}")
+    print("Review them in a browser with: uv run python scripts/render_rag_eval_report.py")
     return int(report.core_failed > 0)
 
 
