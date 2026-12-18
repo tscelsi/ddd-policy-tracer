@@ -57,6 +57,7 @@ def test_evaluation_log_includes_retrieved_chunks_and_errors(tmp_path: Path) -> 
             "lane_target_ranks": {"Haines": {"chunk-a": None}},
             "stale_chunk_ids": [],
             "error": "UnsupportedFilterError: Unsupported date constraint",
+            "applied_plan": {},
             "retrieved_chunks": [
                 {
                     "rank": 1,
@@ -64,6 +65,7 @@ def test_evaluation_log_includes_retrieved_chunks_and_errors(tmp_path: Path) -> 
                     "chunk_text": "The returned passage.",
                     "source_document_id": "speech-one",
                     "metadata": '{"date":"2024-01-01"}',
+                    "lanes": [],
                 },
             ],
         },

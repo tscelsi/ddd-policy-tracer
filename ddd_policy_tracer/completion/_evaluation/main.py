@@ -39,6 +39,7 @@ class RetrievedChunkRecord:
     chunk_text: str
     source_document_id: str
     metadata: str | None
+    lanes: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -56,6 +57,7 @@ class CaseEvaluation:
     capability_gap: bool = False
     lane_target_ranks: dict[str, dict[str, int | None]] = dataclass_field(default_factory=dict)
     plan_mismatches: tuple[str, ...] = ()
+    applied_plan: dict[str, object] = dataclass_field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -226,6 +228,7 @@ def append_evaluation_log(report: EvaluationReport, log_path: Path) -> None:
                         "lane_target_ranks": case.lane_target_ranks,
                         "stale_chunk_ids": case.stale_chunk_ids,
                         "error": case.error,
+                        "applied_plan": case.applied_plan,
                         "retrieved_chunks": [
                             {
                                 "rank": chunk.rank,
@@ -233,6 +236,7 @@ def append_evaluation_log(report: EvaluationReport, log_path: Path) -> None:
                                 "chunk_text": chunk.chunk_text,
                                 "source_document_id": chunk.source_document_id,
                                 "metadata": chunk.metadata,
+                                "lanes": chunk.lanes,
                             }
                             for chunk in case.retrieved_chunks
                         ],
@@ -323,6 +327,7 @@ async def _evaluate_case(
             chunk_text=chunk.chunk_text,
             source_document_id=chunk.source_document_id,
             metadata=chunk.metadata,
+            lanes=_chunk_lane_names(chunk),
         )
         for rank, chunk in enumerate(trace.chunks, start=1)
     )
@@ -356,7 +361,39 @@ async def _evaluate_case(
         family=family,
         review_status=review_status,
         capability_gap=capability_gap,
+        applied_plan=_describe_plan(trace),
     )
+
+
+def _chunk_lane_names(chunk: object) -> tuple[str, ...]:
+    """Name the evidence lanes that retrieved a chunk, if any."""
+    if isinstance(chunk, LaneEvidenceChunk):
+        return tuple(context.name for context in chunk.lane_contexts)
+    return ()
+
+
+def _describe_plan(trace: RetrievalTrace) -> dict[str, object]:
+    """Summarise the applied scope and lanes as JSON-ready values for review."""
+    applied = trace.applied_filters
+
+    def _iso(value: date | None) -> str | None:
+        return value.isoformat() if value is not None else None
+
+    return {
+        "speakers": [speaker.name for speaker in applied.speakers],
+        "bills": [bill.name for bill in applied.bills],
+        "date_from": _iso(applied.date_from),
+        "date_to": _iso(applied.date_to),
+        "lanes": [
+            {
+                "name": lane.name,
+                "talker_ids": list(lane.filters.talker_ids) if lane.filters else [],
+                "date_from": _iso(lane.date_from),
+                "date_to": _iso(lane.date_to),
+            }
+            for lane in trace.lanes
+        ],
+    }
 
 
 def _all_gold_ids(case: Mapping[str, object]) -> list[str]:
