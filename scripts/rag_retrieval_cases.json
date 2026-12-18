@@ -692,14 +692,35 @@
           ],
           "bills": []
         },
-        "evidence_lanes": [],
+        "evidence_lanes": [
+          {
+            "name": "2024",
+            "speakers": [],
+            "date_from": "2024-01-01",
+            "date_to": "2024-12-31"
+          },
+          {
+            "name": "2026",
+            "speakers": [],
+            "date_from": "2026-01-01",
+            "date_to": "2026-12-31"
+          }
+        ],
         "ordering": null,
         "topic": "emissions reduction"
       },
       "capability_gap": true,
       "reference_date": "2026-12-18",
       "review_status": "draft",
-      "review_note": "Shift rather than contradiction: in 2024 he backs net zero by 2050; on 5 Mar 2026 he still wants 'our fair share' of reductions but by matching OECD averages. Shares a chunk with contradiction-hogan-net-zero."
+      "review_note": "Shift rather than contradiction: in 2024 he backs net zero by 2050; on 5 Mar 2026 he still wants 'our fair share' of reductions but by matching OECD averages. Shares a chunk with contradiction-hogan-net-zero. The question names 2024 and 2026, so it is split into one lane per year (the first run did this correctly; the original expected plan wrongly had no lanes).",
+      "gold_evidence_by_lane": {
+        "2024": [
+          "chunk_4880f283c4503026"
+        ],
+        "2026": [
+          "chunk_2ccf7d04cd5a8a3c"
+        ]
+      }
     },
     {
       "case_id": "comparison-multi-repeal-net-zero",

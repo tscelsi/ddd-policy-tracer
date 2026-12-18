@@ -61,7 +61,9 @@ class BillNameResolver(AbstractBaseResolver):
         self._catalog_lock = asyncio.Lock()
 
     async def resolve(self, to_resolve: Sequence[str]) -> ResolutionResult:
-        """Return unique bill IDs, or a clarification for the first unresolved name.
+        """Return bill IDs, or a clarification for the first unresolved or ambiguous name.
+
+        Bills sharing one title, such as House and Senate versions, all resolve.
 
         The catalog is cached, so a name that matches no cached bill reloads it
         once: bills ingested after the catalog was loaded still resolve.
@@ -73,8 +75,8 @@ class BillNameResolver(AbstractBaseResolver):
             bills = await self._load_catalog(refresh=True)
         resolved: dict[str, str] = {}
         for bill_name in to_resolve:
-            matches = _matching_bills(bill_name, bills)
-            if len(matches) != 1:
+            matches = _narrow_matches(bill_name, _matching_bills(bill_name, bills))
+            if not matches or len({name.casefold() for name in matches.values()}) != 1:
                 reason = "I couldn't find" if not matches else "I found multiple matches for"
                 return ResolutionResult(
                     clarification_question=(
@@ -99,6 +101,17 @@ class BillNameResolver(AbstractBaseResolver):
             if self._bills is None or (refresh and self._bills is stale):
                 self._bills = tuple(await self._repository.list_bills())
         return self._bills
+
+
+def _narrow_matches(bill_name: str, matches: dict[str, str]) -> dict[str, str]:
+    """Prefer bills whose full title or ID is exactly the requested name."""
+    query_tokens = _tokens(bill_name)
+    exact = {
+        bill_id: name
+        for bill_id, name in matches.items()
+        if query_tokens in (_tokens(bill_id), _tokens(name))
+    }
+    return exact or matches
 
 
 def _matching_bills(bill_name: str, bills: Sequence[Bill]) -> dict[str, str]:
