@@ -1,0 +1,6 @@
+# Reverse proxy with automatic HTTPS for the completion API.
+# Replace api.example.com with the DNS name that points at the VM.
+api.example.com {
+	encode gzip
+	reverse_proxy api:5000
+}
