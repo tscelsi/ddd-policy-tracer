@@ -20,10 +20,8 @@
 | Hybrid Retrieval | Retrieval approach combining vector similarity over chunks with graph traversal for relationship reasoning. | RAG (as sole term) | Yes |
 | Chunk Embedding | Numeric vector representation attached to a `DocumentChunk` so semantic retrieval can compare text similarity. | embedding vector, vector representation | No |
 | Graph Store | Port abstraction for persisting document/chunk graph nodes and querying similarity over embeddings. | database layer, graph DB | No |
-| Gold Evidence Chunk IDs | Human-reviewed chunk IDs that must all occur in an approved answerable query's top-ten results; extra results are permitted. For a case with evidence lanes they are grouped by lane, and each lane's IDs must occur in that lane's own results. | Alternative evidence, substitute evidence | No |
-| Expected Retrieval Plan | The human-reviewed interpretation a case requires before any search: its evidence lanes and each lane's subject and period. A case fails if its plan differs, whatever is retrieved. | Expected filters (when lanes matter) | No |
-| Capability Gap Case | An approved evaluation case that needs a capability the system does not yet have, kept in the set on purpose and reported apart from the core pass rate. | Known failure, skipped case | No |
-| Retrieval Evaluation Case | A query paired with answerability, conjunctive gold evidence IDs when answerable, an expected retrieval plan, and `draft`, `approved`, or `rejected` review status. Questions about what Parliament did over a period, rather than what was said, are not retrieval evaluation cases. | Answer evaluation example | No |
+| Gold Evidence Chunk IDs | Human-reviewed chunk IDs that must all occur in an approved answerable query's top-ten results; extra results are permitted. | Alternative evidence, substitute evidence | No |
+| Retrieval Evaluation Case | A query paired with answerability, conjunctive gold evidence IDs when answerable, and `draft`, `approved`, or `rejected` review status. | Answer evaluation example | No |
 | Confirmed Unanswerable Case | A human-authored or reviewed query with an explicit indexed-corpus absence reason, reported separately without a pass threshold. | Evidence-free success | No |
 
 ### Supporting terms
@@ -44,10 +42,7 @@
 | Member Position | A policy stance attributed to a member from retrieved parliamentary evidence, including its conditions and source. | Party position (unless explicitly evidenced) | No |
 | Organization Recommendation | An action explicitly recommended in indexed evidence published by the named organization. | Organization opinion (when the passage is not a recommendation) | Yes |
 | Policy Alignment | An evidence-backed assessment of whether an organization recommendation supports or advances a particular member position; shared topic alone is insufficient. | Topic overlap, similarity (as proof of support) | No |
-| Evidence Lane | A separately retrieved and cited set of passages for one subject or period that the question asks to keep apart. | Combined evidence (when attribution matters), side (when the lanes are periods) | No |
-| Position Contradiction | Two or more dated, attributed statements by the same member on the same topic whose positions cannot both hold. It describes the statements, never the member's motive or sincerity. | Hypocrisy, flip-flop, inconsistency (as a judgement of the member) | No |
-| Position Shift | A member's stated position on a topic changing between dated statements, where the later position can coexist with having held the earlier one. | Position Contradiction (unless the statements cannot both hold) | Yes (the line between shift and contradiction is a judgement per case) |
-| Recent Period | What "lately" or "recently" means when the user gives no dates: the 90 days up to the latest saved speech, not up to today. | Last 90 days (when it implies today's date) | No |
+| Evidence Lane | A separately retrieved and cited set of passages for one subject or period that the question asks to keep apart. | Combined evidence (when attribution matters) | No |
 
 ## Context: Document Acquisition (Core)
 
