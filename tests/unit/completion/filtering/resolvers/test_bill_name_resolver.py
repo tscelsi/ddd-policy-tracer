@@ -177,7 +177,7 @@ _GAS_BILLS = [
 
 async def test_exact_bill_name_wins_over_longer_related_bills() -> None:
     """Resolve a full title to that bill, not to every bill whose title contains it."""
-    resolver = MongoBillNameResolver(FakeBillRepository(_GAS_BILLS))
+    resolver = BillNameResolver(FakeBillRepository(_GAS_BILLS))
 
     result = await resolver.resolve(["Domestic Gas Reservation Bill 2026"])
 
@@ -189,7 +189,7 @@ async def test_exact_bill_name_wins_over_longer_related_bills() -> None:
 
 async def test_same_named_house_and_senate_bills_resolve_together() -> None:
     """Treat bills that share one title, such as House and Senate versions, as alternatives."""
-    resolver = MongoBillNameResolver(
+    resolver = BillNameResolver(
         FakeBillRepository(
             [
                 Bill(id="s1469", name="Repeal Net Zero Bill 2025"),
@@ -208,7 +208,7 @@ async def test_same_named_house_and_senate_bills_resolve_together() -> None:
 
 async def test_shortened_name_matching_differently_named_bills_still_asks() -> None:
     """Keep asking when a short name fits bills with different titles."""
-    resolver = MongoBillNameResolver(FakeBillRepository(_GAS_BILLS))
+    resolver = BillNameResolver(FakeBillRepository(_GAS_BILLS))
 
     result = await resolver.resolve(["gas reservation"])
 
