@@ -94,3 +94,41 @@ _Avoid_: Seed context, hint
 **Selected Passage**:
 Text a user highlights within one speech part and adds to a question. It is either the subject of the question, quoted and citable, or a Seed.
 _Avoid_: Quote, snippet
+
+**Evidence Lane**:
+A separately retrieved and cited set of passages for one subject or period that the question asks to keep apart, such as each member in a comparison or each month in a chronology.
+_Avoid_: Side (when the lanes are periods), combined evidence (when attribution matters)
+
+**Recent Period**:
+What "lately" or "recently" means when the user gives no dates: the 90 days up to the latest saved speech, not up to today. It is the same period Member Activity uses by default.
+_Avoid_: Last 90 days (when it implies today's date)
+
+**Position Contradiction**:
+Two or more dated, attributed statements by the same member on the same topic whose positions cannot both hold. It describes the statements, never the member's motive or sincerity.
+_Avoid_: Hypocrisy, flip-flop, inconsistency (as a judgement of the member)
+
+**Position Shift**:
+A member's stated position on a topic changing between dated statements by narrowing, qualifying or re-emphasising it rather than reversing it. A reversal (backing a target, then calling for it to be scrapped) is a Position Contradiction. Where the line falls is judged case by case.
+_Avoid_: Position Contradiction (unless the statements cannot both hold)
+
+## Evaluating retrieval
+
+**Retrieval Evaluation Case**:
+A question paired with whether the corpus can answer it, its Expected Retrieval Plan, the Gold Evidence it must retrieve, and a review status. Only approved cases are scored. Questions about what Parliament did over a period, rather than what was said, are not retrieval evaluation cases.
+_Avoid_: Answer evaluation example
+
+**Question Family**:
+A kind of question defined by the retrieval plan and gold evidence it needs, not by its wording. Two questions are in the same family when they need the same plan shape. The catalogue is `docs/QUESTION_FAMILIES.md`.
+_Avoid_: Question type, category
+
+**Expected Retrieval Plan**:
+The reviewed interpretation a case requires before any search: its Exact-Match Scope, its Evidence Lanes with each lane's subject and period, and any ordering. A case fails if its plan differs, whatever is retrieved. Lanes are matched by scope, not by name.
+_Avoid_: Expected filters (when lanes matter)
+
+**Gold Evidence**:
+The reviewed passages a case must retrieve in the top ten. All of them are required; extra results are allowed. For a case with Evidence Lanes they are grouped by lane, and each lane's passages must appear in that lane's own results.
+_Avoid_: Alternative evidence, substitute evidence
+
+**Capability Gap Case**:
+An approved case that needs a capability the system does not yet have, kept in the set on purpose and reported apart from the core pass rate.
+_Avoid_: Known failure, skipped case
