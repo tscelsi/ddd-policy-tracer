@@ -1,0 +1,27 @@
+# Runs the API behind Caddy on a single VM.
+#   cd deploy && docker compose up -d --build
+services:
+  api:
+    build:
+      context: ..
+    env_file: ../.env
+    volumes:
+      # Directory on the VM that holds new4.db. Must be writable by uid 1000:
+      # the app creates missing tables at startup.
+      - /srv/policy-tracer/data:/app/data
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  caddy_data:

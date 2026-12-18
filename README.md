@@ -19,6 +19,7 @@ DDD-first policy document acquisition prototype.
 
 - CLI entrypoint: `uv run python main.py`
 - API: `uv run uvicorn ddd_policy_tracer.app:app --port 5000`
+- Serving image: see [Deploying the completion API](docs/DEPLOYMENT.md)
 
 ### Question completion API
 
