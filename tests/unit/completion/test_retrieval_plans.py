@@ -292,8 +292,8 @@ def _completion_service(
         metadata_filter_extractor=ControlledPlanInterpreter(plan),
         resolver_manager=ResolverManager(
             {
-                "MongoTalkerNameResolver": FixedSpeakerResolver(),
-                "MongoBillNameResolver": StubEmptyResolver(),
+                "TalkerNameResolver": FixedSpeakerResolver(),
+                "BillNameResolver": StubEmptyResolver(),
             },
         ),
     )
@@ -435,8 +435,8 @@ async def test_comparison_retrieves_and_cites_each_subject_in_its_own_lane(
         ),
         resolver_manager=ResolverManager(
             {
-                "MongoTalkerNameResolver": ComparisonSpeakerResolver(),
-                "MongoBillNameResolver": StubEmptyResolver(),
+                "TalkerNameResolver": ComparisonSpeakerResolver(),
+                "BillNameResolver": StubEmptyResolver(),
             },
         ),
     )
@@ -523,8 +523,8 @@ async def test_chronology_keeps_period_dates_and_sources_with_each_lane(
         ),
         resolver_manager=ResolverManager(
             {
-                "MongoTalkerNameResolver": FixedSpeakerResolver(),
-                "MongoBillNameResolver": StubEmptyResolver(),
+                "TalkerNameResolver": FixedSpeakerResolver(),
+                "BillNameResolver": StubEmptyResolver(),
             },
         ),
     )
@@ -576,8 +576,8 @@ async def test_empty_lane_is_disclosed_without_reusing_another_lanes_evidence(
         ),
         resolver_manager=ResolverManager(
             {
-                "MongoTalkerNameResolver": FixedSpeakerResolver(),
-                "MongoBillNameResolver": StubEmptyResolver(),
+                "TalkerNameResolver": FixedSpeakerResolver(),
+                "BillNameResolver": StubEmptyResolver(),
             },
         ),
     )

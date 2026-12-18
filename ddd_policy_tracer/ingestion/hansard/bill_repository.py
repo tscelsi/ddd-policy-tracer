@@ -4,8 +4,6 @@ from pathlib import Path
 from typing import Protocol
 
 import aiosqlite
-from pymongo import AsyncMongoClient
-from pymongo.operations import UpdateOne
 
 from ddd_policy_tracer.ingestion.hansard.models import Bill
 from ddd_policy_tracer.utils.db_manager import DbManager
@@ -25,45 +23,6 @@ class AbstractBillRepository(Protocol):
     async def get_bill_by_id(self, id: str) -> Bill | None:
         """Get a bill by its ID from the repository."""
         ...
-
-
-class MongoBillRepository(AbstractBillRepository):
-    """Repository implementation for bills using MongoDB as the backend."""
-
-    def __init__(self, client: AsyncMongoClient, db_name: str = "hansard") -> None:
-        """Initialize the Mongo bill repository."""
-        self.client = client
-        self.db = client[db_name]
-        self.collection = self.db["bills"]
-
-    async def save_bills(self, bills: list[Bill]) -> None:
-        """Save a list of bills to the repository."""
-        operations: list[UpdateOne] = []
-        for bill in bills:
-            operations.append(
-                UpdateOne(
-                    {"id": bill.id},
-                    {"$set": bill.model_dump()},
-                    upsert=True,
-                ),
-            )
-        if operations:
-            await self.collection.bulk_write(operations)
-
-    async def list_bills(self) -> list[Bill]:
-        """List all bills in the repository."""
-        bills: list[Bill] = []
-        async for doc in self.collection.find():
-            bill = Bill.model_validate(doc)
-            bills.append(bill)
-        return bills
-
-    async def get_bill_by_id(self, id: str) -> Bill | None:
-        """Get a bill by its ID from the repository."""
-        doc = await self.collection.find_one({"id": id})
-        if doc:
-            return Bill.model_validate(doc)
-        return None
 
 
 class SQLiteBillRepository(AbstractBillRepository):

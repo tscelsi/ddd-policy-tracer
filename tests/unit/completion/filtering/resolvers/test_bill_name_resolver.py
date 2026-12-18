@@ -8,7 +8,7 @@ import pytest
 
 from ddd_policy_tracer.completion.filtering.resolvers.base_resolver import ResolutionResult
 from ddd_policy_tracer.completion.filtering.resolvers.bill_name_resolver import (
-    MongoBillNameResolver,
+    BillNameResolver,
 )
 from ddd_policy_tracer.ingestion.hansard.models import Bill
 
@@ -55,7 +55,7 @@ class FakeBillRepository:
 )
 async def test_bill_name_matches_full_shortened_and_colloquial_names(query: str) -> None:
     """Resolve canonical titles and meaningful shortened or abbreviated forms."""
-    resolver = MongoBillNameResolver(FakeBillRepository([_UNIVERSITIES_BILL]))
+    resolver = BillNameResolver(FakeBillRepository([_UNIVERSITIES_BILL]))
 
     result = await resolver.resolve([query])
 
@@ -67,7 +67,7 @@ async def test_bill_name_matches_full_shortened_and_colloquial_names(query: str)
 
 async def test_resolver_matches_canonical_id_case_insensitively() -> None:
     """Resolve an explicit bill identifier as an exact match."""
-    resolver = MongoBillNameResolver(FakeBillRepository([_UNIVERSITIES_BILL]))
+    resolver = BillNameResolver(FakeBillRepository([_UNIVERSITIES_BILL]))
 
     result = await resolver.resolve(["R7311"])
 
@@ -80,7 +80,7 @@ async def test_resolver_matches_canonical_id_case_insensitively() -> None:
 @pytest.mark.parametrize("query", ["", " ", "education bill"])
 async def test_bill_name_rejects_blank_or_generic_names(query: str) -> None:
     """Ask for clarification instead of resolving blank or generic names."""
-    resolver = MongoBillNameResolver(FakeBillRepository([_UNIVERSITIES_BILL]))
+    resolver = BillNameResolver(FakeBillRepository([_UNIVERSITIES_BILL]))
 
     result = await resolver.resolve([query])
 
@@ -91,7 +91,7 @@ async def test_bill_name_rejects_blank_or_generic_names(query: str) -> None:
 async def test_resolver_returns_bill_id_for_short_name_and_caches_catalog() -> None:
     """Resolve a shortened name and reuse the loaded bill catalog."""
     repository = FakeBillRepository([_UNIVERSITIES_BILL])
-    resolver = MongoBillNameResolver(repository)
+    resolver = BillNameResolver(repository)
 
     first = await resolver.resolve(["Universities Accord"])
     second = await resolver.resolve(["Uni Accord"])
@@ -116,7 +116,7 @@ async def test_resolver_requests_clarification_for_ambiguous_short_name() -> Non
             ),
         ],
     )
-    resolver = MongoBillNameResolver(repository)
+    resolver = BillNameResolver(repository)
 
     result = await resolver.resolve(["Universities Accord"])
 
@@ -129,7 +129,7 @@ async def test_resolver_returns_empty_result_without_loading_catalog_for_no_name
     """Avoid a repository read when there is no bill constraint to resolve."""
     repository = FakeBillRepository([_UNIVERSITIES_BILL])
 
-    result = await MongoBillNameResolver(repository).resolve([])
+    result = await BillNameResolver(repository).resolve([])
 
     assert result == ResolutionResult()
     assert repository.read_count == 0
@@ -145,7 +145,7 @@ _GAS_BILL = Bill(id="r7400", name="Domestic Gas Reservation Bill 2026")
 async def test_resolver_finds_bill_added_to_catalog_after_it_was_loaded(query: str) -> None:
     """Reload a cached catalog on a miss, so newly ingested bills still resolve."""
     repository = FakeBillRepository([_UNIVERSITIES_BILL])
-    resolver = MongoBillNameResolver(repository)
+    resolver = BillNameResolver(repository)
     await resolver.resolve(["Universities Accord"])
 
     repository.bills = [_UNIVERSITIES_BILL, _GAS_BILL]
@@ -158,7 +158,7 @@ async def test_resolver_finds_bill_added_to_catalog_after_it_was_loaded(query: s
 async def test_resolver_reloads_catalog_once_for_a_name_no_bill_matches() -> None:
     """Ask for clarification after one reload, without a reload per unmatched name."""
     repository = FakeBillRepository([_UNIVERSITIES_BILL])
-    resolver = MongoBillNameResolver(repository)
+    resolver = BillNameResolver(repository)
 
     result = await resolver.resolve(["Domestic Gas Reservation", "Gas Reservation"])
 
@@ -177,7 +177,7 @@ _GAS_BILLS = [
 
 async def test_exact_bill_name_wins_over_longer_related_bills() -> None:
     """Resolve a full title to that bill, not to every bill whose title contains it."""
-    resolver = MongoBillNameResolver(FakeBillRepository(_GAS_BILLS))
+    resolver = BillNameResolver(FakeBillRepository(_GAS_BILLS))
 
     result = await resolver.resolve(["Domestic Gas Reservation Bill 2026"])
 
@@ -189,7 +189,7 @@ async def test_exact_bill_name_wins_over_longer_related_bills() -> None:
 
 async def test_same_named_house_and_senate_bills_resolve_together() -> None:
     """Treat bills that share one title, such as House and Senate versions, as alternatives."""
-    resolver = MongoBillNameResolver(
+    resolver = BillNameResolver(
         FakeBillRepository(
             [
                 Bill(id="s1469", name="Repeal Net Zero Bill 2025"),
@@ -208,7 +208,7 @@ async def test_same_named_house_and_senate_bills_resolve_together() -> None:
 
 async def test_shortened_name_matching_differently_named_bills_still_asks() -> None:
     """Keep asking when a short name fits bills with different titles."""
-    resolver = MongoBillNameResolver(FakeBillRepository(_GAS_BILLS))
+    resolver = BillNameResolver(FakeBillRepository(_GAS_BILLS))
 
     result = await resolver.resolve(["gas reservation"])
 

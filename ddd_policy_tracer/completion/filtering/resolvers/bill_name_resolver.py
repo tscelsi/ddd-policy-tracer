@@ -51,7 +51,7 @@ class BillResolution:
     clarification_question: str | None = None
 
 
-class MongoBillNameResolver(AbstractBaseResolver):
+class BillNameResolver(AbstractBaseResolver):
     """Resolve canonical and shortened bill names against a cached catalog."""
 
     def __init__(self, repository: AbstractBillRepository) -> None:

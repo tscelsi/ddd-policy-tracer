@@ -16,9 +16,9 @@ sequenceDiagram
     participant Completion as RagCompletionService
     participant Filter as MetadataFilterExtractor
     participant FilterModel as Ollama or OpenAI
-    participant Talkers as MongoTalkerNameResolver
-    participant Bills as MongoBillNameResolver
-    participant Mongo as Hansard metadata repositories
+    participant Talkers as TalkerNameResolver
+    participant Bills as BillNameResolver
+    participant Catalog as SQLite talker and bill tables
     participant Embed as EmbeddingService
     participant Retriever as SQLiteHybridRetriever
     participant Vec as sqlite-vec
@@ -36,13 +36,13 @@ sequenceDiagram
     Filter-->>Completion: MetadataFilterExtraction
     par speaker names requested
         Completion->>Talkers: resolve(speaker names)
-        Talkers->>Mongo: load talker catalog on first lookup
-        Mongo-->>Talkers: canonical names and stable IDs
+        Talkers->>Catalog: load talker catalog on first lookup
+        Catalog-->>Talkers: canonical names and stable IDs
         Talkers-->>Completion: IDs or clarification
     and bill names requested
         Completion->>Bills: resolve(bill names)
-        Bills->>Mongo: load bill catalog on first lookup
-        Mongo-->>Bills: canonical names and stable IDs
+        Bills->>Catalog: load bill catalog on first lookup
+        Catalog-->>Bills: canonical names and stable IDs
         Bills-->>Completion: IDs or clarification
     end
     alt unclear, unsupported, or ambiguous filter
@@ -87,15 +87,14 @@ During FastAPI lifespan startup it:
    `document_chunks` at construction; vector queries read from the same
    database.
 4. Selects matching metadata-extraction and answer-generation adapters using
-   `RAG_ANSWER_GENERATOR`, and constructs the Mongo speaker and bill resolvers.
+   `RAG_ANSWER_GENERATOR`, and constructs the speaker and bill resolvers over SQLite.
    Their catalogs are loaded lazily when the matching filter is requested.
 5. Constructs lazy speaker and bill resolvers and publishes the completion use
    case on FastAPI application lifespan state.
-   The retriever and Mongo client are closed during shutdown.
+   The retriever is closed during shutdown.
 
 The generator setting accepts `ollama` or `openai`; `ollama` is the current
-default. Set `MONGODB_URI` and `HANSARD_MONGO_DATABASE` for speaker and bill resolution;
-their defaults are `mongodb://localhost:27017` and `hansard`. See
+default. Speakers and bills resolve from the SQLite database at `RAG_DATABASE_PATH`. See
 [README.md](../README.md#question-completion-api) for environment configuration.
 
 ## Module responsibilities
@@ -206,7 +205,7 @@ retrieved; semantic support still requires answer evaluation.
   were applied.
 
 Expected input errors return HTTP 400. Invalid structured filter output returns
-HTTP 502; provider or Mongo connection/API failures return HTTP 503. Unexpected
+HTTP 502; provider or database failures return HTTP 503. Unexpected
 failures (for example database or index errors) are not silently converted
 into successful answers.
 

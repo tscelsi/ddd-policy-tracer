@@ -94,10 +94,10 @@ async def test_hansard_fields_survive_ingestion_and_chunking(tmp_path: Path) -> 
     assert chunk.debate_titles == ["Second reading", "Amendments"]
 
 
-def test_utc_isoformat_normalizes_aware_and_naive_mongo_dates() -> None:
-    """Keep local-offset and Mongo-naive timestamps comparable to UTC range bounds."""
+def test_utc_isoformat_normalizes_aware_and_naive_dates() -> None:
+    """Keep local-offset and naive timestamps comparable to UTC range bounds."""
     local_timestamp = datetime(2024, 6, 1, 10, tzinfo=timezone(timedelta(hours=10)))
-    mongo_timestamp = datetime(2024, 6, 1, 0)
+    naive_timestamp = datetime(2024, 6, 1, 0)
 
     assert utc_isoformat(local_timestamp) == "2024-06-01T00:00:00+00:00"
-    assert utc_isoformat(mongo_timestamp) == "2024-06-01T00:00:00+00:00"
+    assert utc_isoformat(naive_timestamp) == "2024-06-01T00:00:00+00:00"

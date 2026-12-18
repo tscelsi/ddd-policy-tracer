@@ -27,8 +27,8 @@ from ddd_policy_tracer.completion._evaluation.main import (
     evaluate_cases,
 )
 from ddd_policy_tracer.completion.filtering.resolvers import (
-    MongoBillNameResolver,
-    MongoTalkerNameResolver,
+    BillNameResolver,
+    TalkerNameResolver,
 )
 from ddd_policy_tracer.completion.filtering.resolvers.resolver_manager import ResolverManager
 from ddd_policy_tracer.completion.retrieval.sqlite_retrieval import SQLiteHybridRetriever
@@ -62,8 +62,8 @@ async def _run(
             metadata_filter_extractor=create_metadata_filter_extractor(),
             resolver_manager=ResolverManager(
                 resolvers=[
-                    MongoTalkerNameResolver(SQLiteTalkerRepository(database_path)),
-                    MongoBillNameResolver(SQLiteBillRepository(database_path)),
+                    TalkerNameResolver(SQLiteTalkerRepository(database_path)),
+                    BillNameResolver(SQLiteBillRepository(database_path)),
                 ],
             ),
         )

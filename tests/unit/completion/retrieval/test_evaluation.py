@@ -178,8 +178,8 @@ def build_completion_service(
             metadata_filter_extractor=extractor,
             resolver_manager=ResolverManager(
                 {
-                    "MongoTalkerNameResolver": FakeResolver(talkers),
-                    "MongoBillNameResolver": FakeResolver(bills),
+                    "TalkerNameResolver": FakeResolver(talkers),
+                    "BillNameResolver": FakeResolver(bills),
                 },
             ),
         ),

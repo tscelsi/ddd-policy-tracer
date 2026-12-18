@@ -40,8 +40,6 @@ columns. Dates are normalized to UTC so inclusive Canberra date constraints
 can be compared consistently.
 [`MarkdownChunker`](../ddd_policy_tracer/enrichment/chunking/chunking.py)
 carries source-document metadata into chunk metadata under `doc_metadata`.
-Existing chunk rows can be updated with
-[`scripts/backfill_hansard_chunk_metadata.py`](../scripts/backfill_hansard_chunk_metadata.py).
 
 ## Recommended implementation order
 
@@ -140,7 +138,7 @@ Hansard ingestion and chunk persistence retain the candidate fields below as
 explicit chunk attributes and SQLite columns, while keeping extensible source
 metadata. The retrieval result also exposes these fields. Completion uses a
 single structured extraction request with the configured answer provider to
-derive speaker and date constraints, then resolves names against the Mongo
+derive speaker and date constraints, then resolves names against the SQLite
 talker catalog.
 
 First retain the fields required for useful Hansard searches. Candidate

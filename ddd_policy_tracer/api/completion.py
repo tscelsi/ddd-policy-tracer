@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import sqlite3
 from datetime import date
 from time import perf_counter
 from typing import Annotated
@@ -12,7 +13,6 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from ollama import ResponseError
 from openai import APIError as OpenAIError
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from pymongo.errors import PyMongoError
 
 from ddd_policy_tracer.completion.filtering.metadata_filters import (
     AppliedFilterValue,
@@ -72,8 +72,7 @@ class AppliedFiltersResponse(BaseModel):
                 for speaker in filters.speakers
             ],
             bills=[
-                AppliedFilterValueResponse(id=bill.id, name=bill.name)
-                for bill in filters.bills
+                AppliedFilterValueResponse(id=bill.id, name=bill.name) for bill in filters.bills
             ],
         )
 
@@ -83,13 +82,9 @@ class AppliedFiltersResponse(BaseModel):
             date_from=self.date_from,
             date_to=self.date_to,
             speakers=tuple(
-                AppliedFilterValue(id=speaker.id, name=speaker.name)
-                for speaker in self.speakers
+                AppliedFilterValue(id=speaker.id, name=speaker.name) for speaker in self.speakers
             ),
-            bills=tuple(
-                AppliedFilterValue(id=bill.id, name=bill.name)
-                for bill in self.bills
-            ),
+            bills=tuple(AppliedFilterValue(id=bill.id, name=bill.name) for bill in self.bills),
         )
 
 
@@ -118,9 +113,7 @@ class CompletionContextRequest(BaseModel):
         """Convert the validated continuation into the completion use-case context."""
         return MetadataFilterContext(
             applied_filters=(
-                self.applied_filters.to_domain()
-                if self.applied_filters is not None
-                else None
+                self.applied_filters.to_domain() if self.applied_filters is not None else None
             ),
             correction=self.correction,
             clarification_history=tuple(
@@ -321,7 +314,7 @@ async def create_completion(
             status_code=400,
             detail=str(exc),
         ) from exc
-    except (httpx.HTTPError, OpenAIError, ResponseError, PyMongoError) as exc:
+    except (httpx.HTTPError, OpenAIError, ResponseError, sqlite3.Error) as exc:
         logger.exception("A completion provider or data source is unavailable")
         raise HTTPException(
             status_code=503,

@@ -93,8 +93,8 @@ clarification run instead of an unfiltered search.
 | Use-case orchestration | `service_layer.py` | `RagCompletionService` extracts intent, resolves speaker and source-document references, validates a retrieval plan, searches, then synthesizes an answer. `CompletionRun` represents either an answer or a clarification. |
 | Filter language and contracts | `filtering/metadata_filters.py` | Defines exact-match `MetadataFilter`, the `MetadataFilterExtraction` Pydantic model, its consistency rules, and the JSON schema supplied to structured-output providers. |
 | Filter extraction adapters | `filtering/metadata_filter_extractor.py` | Defines the `AbstractMetadataFilterExtractor` port and the Ollama and OpenAI implementations. The adapter distinguishes exact source-document scope from seed-document context; the service validates and applies each role. |
-| Filter-name resolution | `filtering/resolvers/speaker_name_resolver.py` | Defines the speaker-resolution contract and result. `MongoTalkerNameResolver` resolves names against the talker repository and asks for clarification if a name is missing or ambiguous. |
-| Bill resolution | `filtering/resolvers/bill_name_resolver.py` | Defines the bill resolver port and result plus `MongoBillNameResolver`, which resolves canonical, shortened, abbreviated, or slightly misspelled names against the Hansard bill catalog. Resolved IDs are enforced by both candidate-generation paths. |
+| Filter-name resolution | `filtering/resolvers/speaker_name_resolver.py` | Defines the speaker-resolution contract and result. `TalkerNameResolver` resolves names against the talker repository and asks for clarification if a name is missing or ambiguous. |
+| Bill resolution | `filtering/resolvers/bill_name_resolver.py` | Defines the bill resolver port and result plus `BillNameResolver`, which resolves canonical, shortened, abbreviated, or slightly misspelled names against the Hansard bill catalog. Resolved IDs are enforced by both candidate-generation paths. |
 | Retrieval contracts and query embedding | `retrieval/service_layer.py`, `retrieval/plans.py` | Defines `RetrievedChunk`, `QueryEmbedder`, `HybridChunkRetriever`, `ChunkIdentityIndex`, and validated exact/seed plan models. Seed speech text guides the query separately from exact candidate filters. |
 | SQLite retrieval adapter | `retrieval/sqlite_retrieval.py` | Implements source-reference resolution, vector search, FTS5/BM25 search, exact metadata and indexed-source filtering, source-document exclusions, and reciprocal-rank fusion behind the retrieval contract. It also checks whether annotated chunk IDs remain in the corpus. |
 | Retrieval evaluation | `retrieval/evaluation.py` | Validates reviewed query/evidence cases, runs them through the completion service's retrieval path, records ranks and retrieved chunk details, and appends JSONL results for later review. |
@@ -115,7 +115,7 @@ its provider adapters as a small public package surface.
   retriever, generator, and chunk protocols describe what the use case needs.
   Result models such as `MetadataFilter`, `RetrievedChunk`, and `AnswerDraft`
   keep those interactions expressed in completion language.
-- **Adapters:** Ollama/OpenAI clients, the Mongo-backed speaker resolver, and
+- **Adapters:** Ollama/OpenAI clients, the SQLite-backed speaker and bill resolvers, and
   `SQLiteHybridRetriever` translate external services or storage into those
   contracts. They should remain replaceable without changing the use case.
 - **Trust boundary:** Retrieved text, metadata, and seed context are evidence,

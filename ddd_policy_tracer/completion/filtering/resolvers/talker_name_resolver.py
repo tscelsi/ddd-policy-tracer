@@ -18,11 +18,11 @@ from ddd_policy_tracer.ingestion.hansard.talker_repository import (
 _WORD = re.compile(r"[^\W_]+", flags=re.UNICODE)
 
 
-class MongoTalkerNameResolver(AbstractBaseResolver):
+class TalkerNameResolver(AbstractBaseResolver):
     """Resolve canonical names against a lazily loaded, process-cached catalog."""
 
     def __init__(self, repository: AbstractTalkerRepository) -> None:
-        """Accept the Mongo-backed talker repository port."""
+        """Accept the talker repository port."""
         self._repository = repository
         self._talkers: tuple[Talker, ...] | None = None
         self._catalog_lock = asyncio.Lock()
@@ -54,7 +54,7 @@ class MongoTalkerNameResolver(AbstractBaseResolver):
         )
 
     async def _load_catalog(self) -> tuple[Talker, ...]:
-        """Load the catalog once, preserving a single concurrent Mongo request."""
+        """Load the catalog once, preserving a single concurrent repository request."""
         if self._talkers is not None:
             return self._talkers
         async with self._catalog_lock:

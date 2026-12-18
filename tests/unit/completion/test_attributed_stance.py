@@ -235,8 +235,8 @@ async def test_supported_stance_uses_entity_and_time_scope_with_attributed_citat
         ),
         resolver_manager=ResolverManager(
             {
-                "MongoTalkerNameResolver": FixedSpeakerResolver(),
-                "MongoBillNameResolver": StubEmptyResolver(),
+                "TalkerNameResolver": FixedSpeakerResolver(),
+                "BillNameResolver": StubEmptyResolver(),
             },
         ),
     )
@@ -295,8 +295,8 @@ async def test_time_varying_stances_remain_separate_and_cite_each_source(
         ),
         resolver_manager=ResolverManager(
             {
-                "MongoTalkerNameResolver": FixedSpeakerResolver(),
-                "MongoBillNameResolver": StubEmptyResolver(),
+                "TalkerNameResolver": FixedSpeakerResolver(),
+                "BillNameResolver": StubEmptyResolver(),
             },
         ),
     )
@@ -349,8 +349,8 @@ async def test_insufficient_evidence_is_reported_as_abstention(tmp_path: Path) -
         ),
         resolver_manager=ResolverManager(
             {
-                "MongoTalkerNameResolver": FixedSpeakerResolver(),
-                "MongoBillNameResolver": StubEmptyResolver(),
+                "TalkerNameResolver": FixedSpeakerResolver(),
+                "BillNameResolver": StubEmptyResolver(),
             },
         ),
     )

@@ -9,7 +9,6 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 from fastapi import FastAPI
-from pymongo import AsyncMongoClient
 
 from ddd_policy_tracer.api.completion import router as completion_router
 from ddd_policy_tracer.api.explore import router as explore_router
@@ -24,8 +23,8 @@ from ddd_policy_tracer.completion.filtering.metadata_filter_extractor import (
     OpenAIMetadataFilterExtractor,
 )
 from ddd_policy_tracer.completion.filtering.resolvers import (
-    MongoBillNameResolver,
-    MongoTalkerNameResolver,
+    BillNameResolver,
+    TalkerNameResolver,
 )
 from ddd_policy_tracer.completion.filtering.resolvers.resolver_manager import ResolverManager
 from ddd_policy_tracer.completion.retrieval.sqlite_explorer import (
@@ -49,7 +48,7 @@ from ddd_policy_tracer.completion.synthesis.generators.openai_generator import (
 from ddd_policy_tracer.enrichment.chunking.adapters import SQLiteDocumentChunkRepository
 from ddd_policy_tracer.enrichment.embedding import EmbeddingService
 from ddd_policy_tracer.ingestion.hansard.bill_repository import SQLiteBillRepository
-from ddd_policy_tracer.ingestion.hansard.talker_repository import MongoTalkerRepository
+from ddd_policy_tracer.ingestion.hansard.talker_repository import SQLiteTalkerRepository
 from ddd_policy_tracer.paths import DATA_DIR
 from ddd_policy_tracer.utils.db_manager import DbManager, get_db_async
 
@@ -126,7 +125,6 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[dict[str, object], None]:
     database_manager = DbManager(db_path=str(database_path))
     database_connection = None
     retriever = None
-    mongo_client = None
     app_started = False
     try:
         if await asyncio.to_thread(database_path.is_file):
@@ -134,20 +132,14 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[dict[str, object], None]:
             await SQLiteDocumentChunkRepository(database_manager).init()
         retriever = SQLiteHybridRetriever(database_path)
         speech_explorer = SQLiteSpeechExplorer(database_path)
-        mongo_client = AsyncMongoClient(
-            os.environ.get("MONGODB_URI", "mongodb://localhost:27017"),
-        )
-        talker_repository = MongoTalkerRepository(
-            mongo_client,
-            os.environ.get("HANSARD_MONGO_DATABASE", "tmp"),
-        )
+        talker_repository = SQLiteTalkerRepository(database_path)
         # Bills come from the SQLite database the Hansard pipeline writes, so bills
         # ingested by `hansard run` (or backfilled by `hansard save-parts`) resolve.
         bill_repository = SQLiteBillRepository(database_path)
         resolver_manager = ResolverManager(
             resolvers=[
-                MongoTalkerNameResolver(talker_repository),
-                MongoBillNameResolver(bill_repository),
+                TalkerNameResolver(talker_repository),
+                BillNameResolver(bill_repository),
             ],
         )
         completion_service = RagCompletionService(
@@ -167,8 +159,6 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[dict[str, object], None]:
     finally:
         if retriever is not None:
             retriever.close()
-        if mongo_client is not None:
-            await mongo_client.close()
         if database_connection is not None:
             await database_connection.close()
         if app_started:

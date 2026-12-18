@@ -4,7 +4,6 @@ from pathlib import Path
 from typing import Protocol
 
 import aiosqlite
-from pymongo import AsyncMongoClient
 
 from ddd_policy_tracer.utils.db_manager import DbManager
 
@@ -44,52 +43,6 @@ class InMemoryTalkerRepository(AbstractTalkerRepository):
             if talker.name == name:
                 return talker
         return None
-
-
-class MongoTalkerRepository(AbstractTalkerRepository):
-    """Repository implementation for talkers using MongoDB as the backend."""
-
-    def __init__(
-        self,
-        mongo_client: AsyncMongoClient,
-        db_name: str = "hansard",
-    ) -> None:
-        """Initialize the repository with a MongoDB client and database name."""
-        self.db = mongo_client[db_name]
-        self.collection = self.db["talkers"]
-
-    async def save_talkers(self, talkers: list[Talker]) -> None:
-        """Upsert talkers by stable Hansard ID."""
-        from pymongo.operations import ReplaceOne
-
-        operations = [
-            ReplaceOne({"id": talker.id}, talker.model_dump(), upsert=True)
-            for talker in talkers
-            if talker.id is not None
-        ]
-        if operations:
-            await self.collection.bulk_write(operations)
-
-    async def list_talkers(self) -> list[Talker]:
-        """List all talkers in the repository."""
-        talkers: list[Talker] = []
-        async for doc in self.collection.find():
-            doc.pop("_id", None)  # drop _id field
-            doc.pop("bill_divisiveness", None)
-            doc.pop("divisiveness", None)
-            talker = Talker(**doc)
-            talkers.append(talker)
-        return talkers
-
-    async def find_by_name(self, name: str) -> Talker | None:
-        """Find a talker by exact canonical name."""
-        doc = await self.collection.find_one({"name": name})
-        if doc is None:
-            return None
-        doc.pop("_id", None)
-        doc.pop("bill_divisiveness", None)
-        doc.pop("divisiveness", None)
-        return Talker(**doc)
 
 
 class SQLiteTalkerRepository(AbstractTalkerRepository):

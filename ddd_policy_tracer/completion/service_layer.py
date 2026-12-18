@@ -252,13 +252,13 @@ class RagCompletionService:
                 f"{unsupported} to the indexed Hansard evidence. Could you rephrase your request?",
             )
         result = await self._resolver_manager.resolve_all(
-            ("MongoTalkerNameResolver", extraction.speaker_names),
-            ("MongoBillNameResolver", extraction.bill_names),
+            ("TalkerNameResolver", extraction.speaker_names),
+            ("BillNameResolver", extraction.bill_names),
         )
         # Resolve speaker names to talker IDs for filtering, or raise if clarification is needed.
         logger.info(f"Resolving talker names for query '{question}': {extraction.speaker_names}")
-        speaker_resolution = result["MongoTalkerNameResolver"]
-        bill_resolution = result["MongoBillNameResolver"]
+        speaker_resolution = result["TalkerNameResolver"]
+        bill_resolution = result["BillNameResolver"]
         if speaker_resolution.clarification_question is not None:
             raise ClarificationRequiredError(speaker_resolution.clarification_question)
         if extraction.speaker_names and not speaker_resolution.ids:
@@ -506,7 +506,7 @@ class RagCompletionService:
         lanes: list[EvidenceLane] = []
         for lane in extracted_lanes:
             resolution = await self._resolver_manager.resolve_one(
-                "MongoTalkerNameResolver",
+                "TalkerNameResolver",
                 lane.speaker_names,
             )
             if resolution.clarification_question is not None:
