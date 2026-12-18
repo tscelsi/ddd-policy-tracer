@@ -32,6 +32,10 @@ def test_evaluation_log_includes_retrieved_chunks_and_errors(tmp_path: Path) -> 
                     ),
                 ),
                 error="UnsupportedFilterError: Unsupported date constraint",
+                family="comparison",
+                capability_gap=True,
+                lane_target_ranks={"Haines": {"chunk-a": None}},
+                plan_mismatches=("expected evidence lane Haines was not created",),
             ),
         ),
         unanswerable_case_ids=(),
@@ -44,8 +48,13 @@ def test_evaluation_log_includes_retrieved_chunks_and_errors(tmp_path: Path) -> 
     assert records == [
         {
             "case_id": "case-one",
+            "family": "comparison",
+            "review_status": "approved",
+            "capability_gap": True,
             "passed": False,
+            "plan_mismatches": ["expected evidence lane Haines was not created"],
             "target_ranks": {"chunk-a": None},
+            "lane_target_ranks": {"Haines": {"chunk-a": None}},
             "stale_chunk_ids": [],
             "error": "UnsupportedFilterError: Unsupported date constraint",
             "retrieved_chunks": [

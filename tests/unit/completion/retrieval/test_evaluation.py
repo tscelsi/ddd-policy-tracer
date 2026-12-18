@@ -13,6 +13,7 @@ from ddd_policy_tracer.completion._evaluation.main import (
     validate_case,
 )
 from ddd_policy_tracer.completion.filtering.metadata_filters import (
+    EvidenceLaneExtraction,
     MetadataFilter,
     MetadataFilterContext,
     MetadataFilterExtraction,
@@ -61,10 +62,13 @@ class FakeRetriever:
         self,
         ranked_ids: Sequence[str],
         corpus_ids: set[str] | None = None,
+        ranked_ids_by_talker: dict[str, Sequence[str]] | None = None,
     ) -> None:
-        """Store the ranked chunk identities."""
+        """Store the ranked chunk identities, optionally per speaker filter."""
         self.ranked_ids = ranked_ids
-        self.corpus_ids = set(ranked_ids) if corpus_ids is None else corpus_ids
+        self.ranked_ids_by_talker = ranked_ids_by_talker or {}
+        all_ids = set(ranked_ids).union(*self.ranked_ids_by_talker.values())
+        self.corpus_ids = all_ids if corpus_ids is None else corpus_ids
 
     def resolve_source_document_references(
         self,
@@ -93,8 +97,11 @@ class FakeRetriever:
         exclude_speech_ids: Sequence[str] = (),
         exclude_talker_ids: Sequence[str] = (),
     ) -> list[FakeChunk]:
-        """Return the configured top-k chunk results."""
-        return [FakeChunk(chunk_id) for chunk_id in self.ranked_ids[:limit]]
+        """Return the configured top-k chunk results for the filtered speaker, if any."""
+        ranked_ids = self.ranked_ids
+        if filters is not None and len(filters.talker_ids) == 1:
+            ranked_ids = self.ranked_ids_by_talker.get(filters.talker_ids[0], ranked_ids)
+        return [FakeChunk(chunk_id) for chunk_id in ranked_ids[:limit]]
 
     def existing_chunk_ids(self, chunk_ids: Sequence[str]) -> set[str]:
         """Return the requested IDs that remain in the fake corpus."""
@@ -104,10 +111,16 @@ class FakeRetriever:
 class FakeMetadataFilterExtractor:
     """Return no filters while tracking metadata extraction calls."""
 
-    def __init__(self, fail_on_question: str | None = None) -> None:
+    def __init__(
+        self,
+        fail_on_question: str | None = None,
+        extractions: dict[str, MetadataFilterExtraction] | None = None,
+    ) -> None:
         """Start the extraction count at zero."""
         self.call_count = 0
         self.fail_on_question = fail_on_question
+        self.extractions = extractions or {}
+        self.reference_dates: list[date] = []
 
     def extract(
         self,
@@ -119,17 +132,26 @@ class FakeMetadataFilterExtractor:
     ) -> MetadataFilterExtraction:
         """Return an empty filter result for deterministic evaluation tests."""
         self.call_count += 1
+        self.reference_dates.append(reference_date)
         if question == self.fail_on_question:
             raise UnsupportedFilterError("Unsupported date constraint")
-        return MetadataFilterExtraction()
+        return self.extractions.get(question, MetadataFilterExtraction())
 
 
 class FakeResolver:
-    """Resolve no requests for evaluation tests."""
+    """Resolve only the names it was given, to fixed identities."""
+
+    def __init__(self, identities: dict[str, str] | None = None) -> None:
+        """Map each known name to the identity it resolves to."""
+        self.identities = identities or {}
 
     async def resolve(self, to_resolve: Sequence[str]) -> ResolutionResult:
-        """Return an empty resolution."""
-        return ResolutionResult()
+        """Return identities and canonical names for the known names requested."""
+        known = [name for name in to_resolve if name in self.identities]
+        return ResolutionResult(
+            ids=tuple(self.identities[name] for name in known),
+            canonical_names=tuple(known),
+        )
 
 
 class FakeAnswerGenerator:
@@ -143,6 +165,8 @@ class FakeAnswerGenerator:
 def build_completion_service(
     retriever: FakeRetriever,
     metadata_filter_extractor: FakeMetadataFilterExtractor | None = None,
+    talkers: dict[str, str] | None = None,
+    bills: dict[str, str] | None = None,
 ) -> tuple[RagCompletionService, FakeMetadataFilterExtractor]:
     """Wire fake retrieval and metadata ports through the production completion service."""
     extractor = metadata_filter_extractor or FakeMetadataFilterExtractor()
@@ -154,8 +178,8 @@ def build_completion_service(
             metadata_filter_extractor=extractor,
             resolver_manager=ResolverManager(
                 {
-                    "MongoTalkerNameResolver": FakeResolver(),
-                    "MongoBillNameResolver": FakeResolver(),
+                    "MongoTalkerNameResolver": FakeResolver(talkers),
+                    "MongoBillNameResolver": FakeResolver(bills),
                 },
             ),
         ),
@@ -344,3 +368,247 @@ async def test_approved_unanswerable_cases_are_reported_separately() -> None:
     )
 
     assert result.unanswerable_case_ids == ("not-in-corpus",)
+
+
+LANE_QUESTION = "How do Haines and Wilson differ on the bill?"
+LANE_TALKERS = {"Helen Haines": "t-haines", "Rick Wilson": "t-wilson"}
+
+
+def lane_extraction() -> MetadataFilterExtraction:
+    """Interpret the comparison question as one lane per member."""
+    return MetadataFilterExtraction(
+        evidence_lanes=(
+            EvidenceLaneExtraction(name="Helen Haines (opposes)", speaker_names=("Helen Haines",)),
+            EvidenceLaneExtraction(name="Rick Wilson", speaker_names=("Rick Wilson",)),
+        ),
+    )
+
+
+def lane_case(**overrides: object) -> dict[str, object]:
+    """Build a reviewed comparison case whose gold evidence is grouped by lane."""
+    return (
+        answerable_case(
+            case_id="lane-case",
+            question=LANE_QUESTION,
+            gold_evidence_chunk_ids=["haines-1", "wilson-1"],
+            gold_evidence_by_lane={"Haines": ["haines-1"], "Wilson": ["wilson-1"]},
+            expected_plan={
+                "exact_match": {"speakers": [], "bills": []},
+                "evidence_lanes": [
+                    {
+                        "name": "Haines",
+                        "speakers": [{"name": "Helen Haines", "talker_id": "t-haines"}],
+                    },
+                    {
+                        "name": "Wilson",
+                        "speakers": [{"name": "Rick Wilson", "talker_id": "t-wilson"}],
+                    },
+                ],
+                "ordering": None,
+            },
+        )
+        | overrides
+    )
+
+
+def lane_service(
+    ranked_ids_by_talker: dict[str, Sequence[str]],
+    extraction: MetadataFilterExtraction | None = None,
+) -> tuple[RagCompletionService, FakeRetriever]:
+    """Wire a service whose fake search answers each lane from its own member's speeches."""
+    retriever = FakeRetriever([], ranked_ids_by_talker=ranked_ids_by_talker)
+    extractor = FakeMetadataFilterExtractor(
+        extractions={LANE_QUESTION: extraction or lane_extraction()},
+    )
+    service, _ = build_completion_service(retriever, extractor, talkers=LANE_TALKERS)
+    return service, retriever
+
+
+async def test_evaluation_interprets_relative_dates_from_the_case_reference_date() -> None:
+    """Keep relative dates stable by pinning the date the question is asked on."""
+    retriever = FakeRetriever(["chunk-a", "chunk-b"])
+    completion_service, extractor = build_completion_service(retriever)
+
+    await evaluate_cases(
+        [answerable_case(reference_date="2026-11-27")],
+        completion_service=completion_service,
+        chunk_index=retriever,
+    )
+
+    assert extractor.reference_dates == [date(2026, 11, 27)]
+
+
+async def test_lane_gold_must_be_retrieved_within_its_own_lane() -> None:
+    """Score each lane's gold against that lane's results, matching lanes by speaker."""
+    service, retriever = lane_service(
+        {"t-haines": ["haines-2", "haines-1"], "t-wilson": ["wilson-1"]},
+    )
+
+    report = await evaluate_cases([lane_case()], completion_service=service, chunk_index=retriever)
+
+    result = report.cases[0]
+    assert result.passed
+    assert result.lane_target_ranks == {"Haines": {"haines-1": 2}, "Wilson": {"wilson-1": 1}}
+    assert result.plan_mismatches == ()
+
+
+async def test_gold_retrieved_only_in_another_lane_fails() -> None:
+    """Fail a case whose gold passage came back under the wrong member's lane."""
+    service, retriever = lane_service(
+        {"t-haines": ["haines-1", "wilson-1"], "t-wilson": ["wilson-2"]},
+    )
+
+    report = await evaluate_cases([lane_case()], completion_service=service, chunk_index=retriever)
+
+    result = report.cases[0]
+    assert not result.passed
+    assert result.target_ranks == {"haines-1": 1, "wilson-1": 2}
+    assert result.lane_target_ranks["Wilson"] == {"wilson-1": None}
+
+
+async def test_missing_expected_lane_is_a_plan_mismatch() -> None:
+    """Fail a case when the question is not split into the lanes it requires."""
+    service, retriever = lane_service(
+        {"t-haines": ["haines-1"], "t-wilson": ["wilson-1"]},
+        extraction=MetadataFilterExtraction(
+            evidence_lanes=(
+                EvidenceLaneExtraction(name="Haines", speaker_names=("Helen Haines",)),
+            ),
+        ),
+    )
+
+    report = await evaluate_cases([lane_case()], completion_service=service, chunk_index=retriever)
+
+    result = report.cases[0]
+    assert not result.passed
+    assert result.plan_mismatches == ("expected evidence lane Wilson was not created",)
+    assert result.lane_target_ranks["Wilson"] == {"wilson-1": None}
+
+
+async def test_plan_fields_the_system_cannot_apply_are_reported() -> None:
+    """Report expected scope, bill, and ordering the interpreted plan did not apply."""
+    retriever = FakeRetriever(["chunk-a", "chunk-b"])
+    completion_service, _ = build_completion_service(retriever)
+    case = answerable_case(
+        expected_plan={
+            "exact_match": {
+                "speakers": [{"name": "Helen Haines", "talker_id": "t-haines"}],
+                "bills": ["Repeal Net Zero Bill 2025"],
+                "date_from": "2026-08-28",
+                "date_to": "2026-11-26",
+                "house": "hor",
+            },
+            "evidence_lanes": [],
+            "ordering": "latest",
+        },
+    )
+
+    report = await evaluate_cases(
+        [case],
+        completion_service=completion_service,
+        chunk_index=retriever,
+    )
+
+    assert not report.cases[0].passed
+    assert report.cases[0].plan_mismatches == (
+        "expected speakers Helen Haines, applied none",
+        "expected bills Repeal Net Zero Bill 2025, applied none",
+        "expected date_from 2026-08-28, applied none",
+        "expected date_to 2026-11-26, applied none",
+        "expected house hor, which retrieval cannot apply",
+        "expected ordering latest, which retrieval cannot apply",
+    )
+
+
+async def test_matching_plan_scope_passes() -> None:
+    """Accept a plan whose speaker, bill, and dates match the expected scope."""
+    question = "What has Helen Haines said lately about the bill?"
+    retriever = FakeRetriever(["chunk-a", "chunk-b"])
+    extractor = FakeMetadataFilterExtractor(
+        extractions={
+            question: MetadataFilterExtraction(
+                speaker_names=("Helen Haines",),
+                bill_names=("Repeal Net Zero Bill 2025",),
+                date_from=date(2026, 8, 28),
+                date_to=date(2026, 11, 26),
+            ),
+        },
+    )
+    completion_service, _ = build_completion_service(
+        retriever,
+        extractor,
+        talkers={"Helen Haines": "t-haines"},
+        bills={"Repeal Net Zero Bill 2025": "b-rnz"},
+    )
+    case = answerable_case(
+        question=question,
+        expected_plan={
+            "exact_match": {
+                "speakers": [{"name": "Helen Haines", "talker_id": "t-haines"}],
+                "bills": ["repeal net zero bill 2025"],
+                "date_from": "2026-08-28",
+                "date_to": "2026-11-26",
+            },
+            "evidence_lanes": [],
+            "ordering": None,
+        },
+    )
+
+    report = await evaluate_cases(
+        [case],
+        completion_service=completion_service,
+        chunk_index=retriever,
+    )
+
+    assert report.cases[0].plan_mismatches == ()
+    assert report.cases[0].passed
+
+
+async def test_capability_gap_cases_are_reported_apart_from_core_cases() -> None:
+    """Keep known gaps out of the core pass rate and the failing exit status."""
+    retriever = FakeRetriever(["chunk-a", "chunk-b"])
+    completion_service, _ = build_completion_service(retriever)
+    cases = [
+        answerable_case(case_id="core"),
+        answerable_case(
+            case_id="gap",
+            capability_gap=True,
+            gold_evidence_chunk_ids=["missing"],
+        ),
+    ]
+    retriever.corpus_ids.add("missing")
+
+    report = await evaluate_cases(
+        cases,
+        completion_service=completion_service,
+        chunk_index=retriever,
+    )
+
+    assert (report.core_passed, report.core_total) == (1, 1)
+    assert (report.gap_passed, report.gap_total) == (0, 1)
+    assert report.core_failed == 0
+
+
+async def test_draft_cases_are_evaluated_only_when_requested() -> None:
+    """Let reviewers see how drafts score without letting drafts into the default run."""
+    retriever = FakeRetriever(["chunk-a", "chunk-b"])
+    completion_service, _ = build_completion_service(retriever)
+    cases = [answerable_case(), answerable_case(case_id="draft", review_status="draft")]
+
+    default = await evaluate_cases(
+        cases,
+        completion_service=completion_service,
+        chunk_index=retriever,
+    )
+    with_drafts = await evaluate_cases(
+        cases,
+        completion_service=completion_service,
+        chunk_index=retriever,
+        include_drafts=True,
+    )
+
+    assert [case.case_id for case in default.cases] == ["case-one"]
+    assert [(case.case_id, case.review_status) for case in with_drafts.cases] == [
+        ("case-one", "approved"),
+        ("draft", "draft"),
+    ]
