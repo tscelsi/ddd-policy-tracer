@@ -10,9 +10,9 @@
     "expected_answer_points are preserved for other workflows but are outside the scope of this retrieval evaluation.",
     "Chunk metadata carries speaker, party, house, chamber, bill IDs and debate titles. source_document_id identifies a whole sitting day of one house, not a speech.",
     "party is the member's current party, so party-scoped questions about earlier statements follow the member's present affiliation.",
-    "Some chunks are exact duplicates under different IDs; prefer gold chunks without duplicates.",
     "Cases with evidence lanes keep gold_evidence_chunk_ids as the union of gold_evidence_by_lane until the evaluator scores lanes separately.",
-    "expected_plan, capability_gap and reference_date are recorded on new cases; the evaluator does not yet check them."
+    "expected_plan, capability_gap and reference_date are recorded on new cases; the evaluator does not yet check them.",
+    "Gold IDs that pointed at the old per-speech ingestion were remapped to the current sitting-day chunk holding the same evidence (gold_evidence_remapped_from records the old IDs). Run scripts/drop_legacy_hansard_chunks.py so the duplicated legacy chunks no longer compete in retrieval."
   ],
   "cases": [
     {
@@ -21,7 +21,7 @@
       "question": "What reasons does Helen Haines give for supporting the Early Childhood Education and Care (Three Day Guarantee) Bill 2025?",
       "answerable": true,
       "gold_evidence_chunk_ids": [
-        "chunk_02e8835a9a66cc2a"
+        "chunk_9cf3f58a05e5fa33"
       ],
       "expected_answer_points": [
         "The bill is a step toward ensuring children and parents can access the childcare they need.",
@@ -33,6 +33,9 @@
         "status": "approved",
         "reviewed_at": "2026-11-18T12:26:49.146505+00:00",
         "note": "Human confirmed the query unambiguously targets the selected evidence."
+      },
+      "gold_evidence_remapped_from": {
+        "chunk_9cf3f58a05e5fa33": "chunk_02e8835a9a66cc2a"
       }
     },
     {
@@ -41,7 +44,7 @@
       "question": "What housing measures does Sarah Witty say the government is taking?",
       "answerable": true,
       "gold_evidence_chunk_ids": [
-        "chunk_0e8742602702e417"
+        "chunk_954665c9bce24578"
       ],
       "expected_answer_points": [
         "Build more homes.",
@@ -54,6 +57,9 @@
         "status": "approved",
         "reviewed_at": "2026-11-18T12:26:49.146505+00:00",
         "note": "Human confirmed the query unambiguously targets the selected evidence."
+      },
+      "gold_evidence_remapped_from": {
+        "chunk_954665c9bce24578": "chunk_0e8742602702e417"
       }
     },
     {
@@ -78,7 +84,7 @@
       "question": "What concern does Tammy Tyrrell raise while supporting the Fair Work Amendment (Protecting Penalty and Overtime Rates) Bill 2025?",
       "answerable": true,
       "gold_evidence_chunk_ids": [
-        "chunk_09b0dd32d3a22504"
+        "chunk_8ce3a3c0ee164f8e"
       ],
       "expected_answer_points": [
         "Tyrrell says she supports the bill and will vote for it.",
@@ -90,6 +96,9 @@
         "status": "approved",
         "reviewed_at": "2026-11-18T12:26:49.146505+00:00",
         "note": "Human confirmed the query unambiguously targets the selected evidence."
+      },
+      "gold_evidence_remapped_from": {
+        "chunk_8ce3a3c0ee164f8e": "chunk_09b0dd32d3a22504"
       }
     },
     {
@@ -98,7 +107,7 @@
       "question": "How does Kate Chaney frame the Environment Protection Reform Bill 2025 and what aspects does she say she will examine?",
       "answerable": true,
       "gold_evidence_chunk_ids": [
-        "chunk_09bc923bed7207b2"
+        "chunk_bc9d728ff6e806a3"
       ],
       "expected_answer_points": [
         "She describes the bill package as long-awaited reforms to address flawed environmental laws.",
@@ -110,6 +119,9 @@
         "status": "approved",
         "reviewed_at": "2026-11-18T12:26:49.146505+00:00",
         "note": "Human confirmed the query unambiguously targets the selected evidence."
+      },
+      "gold_evidence_remapped_from": {
+        "chunk_bc9d728ff6e806a3": "chunk_09bc923bed7207b2"
       }
     },
     {
@@ -118,7 +130,7 @@
       "question": "Why does Helen Haines oppose the Repeal Net Zero Bill 2025?",
       "answerable": true,
       "gold_evidence_chunk_ids": [
-        "chunk_4d736f34c9f42d64"
+        "chunk_2504d95e640c4f4f"
       ],
       "expected_answer_points": [
         "Haines says the bill would unravel Australia's emissions-reduction framework without putting an alternative in place."
@@ -129,6 +141,9 @@
         "status": "approved",
         "reviewed_at": "2026-11-18T12:26:49.146505+00:00",
         "note": "Human confirmed the query unambiguously targets the selected evidence."
+      },
+      "gold_evidence_remapped_from": {
+        "chunk_2504d95e640c4f4f": "chunk_4d736f34c9f42d64"
       }
     },
     {
@@ -137,7 +152,7 @@
       "question": "What reason does Andrew Gee give for supporting the Early Childhood Education and Care (Strengthening Regulation of Early Education) Bill 2025?",
       "answerable": true,
       "gold_evidence_chunk_ids": [
-        "chunk_d3a5ff0a0aa4a583"
+        "chunk_c1b3e3813de53811"
       ],
       "expected_answer_points": [
         "Gee explicitly supports the bill.",
@@ -149,6 +164,9 @@
         "status": "approved",
         "reviewed_at": "2026-11-18T12:26:49.146505+00:00",
         "note": "Human confirmed the query unambiguously targets the selected evidence."
+      },
+      "gold_evidence_remapped_from": {
+        "chunk_c1b3e3813de53811": "chunk_d3a5ff0a0aa4a583"
       }
     },
     {
@@ -157,8 +175,8 @@
       "question": "How do Helen Haines and Rick Wilson differ in their stated positions and reasoning on the Repeal Net Zero Bill 2025?",
       "answerable": true,
       "gold_evidence_chunk_ids": [
-        "chunk_4d736f34c9f42d64",
-        "chunk_92b1eb017de9fac1"
+        "chunk_2504d95e640c4f4f",
+        "chunk_3bc850a2aa9a4bcb"
       ],
       "expected_answer_points": [
         "Haines opposes the bill, saying it would remove the emissions-reduction framework without a replacement.",
@@ -170,6 +188,10 @@
         "status": "approved",
         "reviewed_at": "2026-11-18T12:26:49.146505+00:00",
         "note": "Human confirmed the query unambiguously targets the selected evidence."
+      },
+      "gold_evidence_remapped_from": {
+        "chunk_2504d95e640c4f4f": "chunk_4d736f34c9f42d64",
+        "chunk_3bc850a2aa9a4bcb": "chunk_92b1eb017de9fac1"
       }
     },
     {
@@ -178,8 +200,8 @@
       "question": "Compare Sarah Witty's description of the government's housing actions with Richard Colbeck's housing-policy criticism.",
       "answerable": true,
       "gold_evidence_chunk_ids": [
-        "chunk_0e8742602702e417",
-        "chunk_e5c89fdaed84b2cb"
+        "chunk_954665c9bce24578",
+        "chunk_f0380484d5eed12a"
       ],
       "expected_answer_points": [
         "Witty emphasizes building homes, renter support, and social and affordable housing investment.",
@@ -191,6 +213,10 @@
         "status": "approved",
         "reviewed_at": "2026-11-18T12:26:49.146505+00:00",
         "note": "This is a tricky one because they both talk about housing a fair bit. There might be other chunks more suited to the comparison."
+      },
+      "gold_evidence_remapped_from": {
+        "chunk_954665c9bce24578": "chunk_0e8742602702e417",
+        "chunk_f0380484d5eed12a": "chunk_e5c89fdaed84b2cb"
       }
     },
     {
@@ -199,8 +225,8 @@
       "question": "How do Kate Chaney and Zali Steggall characterize the Environment Protection Reform Bill debate?",
       "answerable": true,
       "gold_evidence_chunk_ids": [
-        "chunk_09bc923bed7207b2",
-        "chunk_e93af0fdcc178235"
+        "chunk_bc9d728ff6e806a3",
+        "chunk_6db3e04dd0a09cfa"
       ],
       "expected_answer_points": [
         "Chaney describes the package as long-awaited reform while noting both positive aspects and potentially harmful loopholes.",
@@ -212,6 +238,10 @@
         "status": "approved",
         "reviewed_at": "2026-11-18T12:26:49.146505+00:00",
         "note": "Human confirmed the query unambiguously targets the selected evidence."
+      },
+      "gold_evidence_remapped_from": {
+        "chunk_bc9d728ff6e806a3": "chunk_09bc923bed7207b2",
+        "chunk_6db3e04dd0a09cfa": "chunk_e93af0fdcc178235"
       }
     },
     {
@@ -236,8 +266,8 @@
       "question": "What housing criticisms does Richard Colbeck raise in July and later in October 2025?",
       "answerable": true,
       "gold_evidence_chunk_ids": [
-        "chunk_e5c89fdaed84b2cb",
-        "chunk_d94cc35a3b53718b"
+        "chunk_f0380484d5eed12a",
+        "chunk_3e6389a13a14533f"
       ],
       "expected_answer_points": [
         "In July, Colbeck says the promised cheaper housing has not materialized.",
@@ -249,6 +279,10 @@
         "status": "approved",
         "reviewed_at": "2026-11-18T12:26:49.146505+00:00",
         "note": "Human confirmed the query unambiguously targets the selected evidence."
+      },
+      "gold_evidence_remapped_from": {
+        "chunk_f0380484d5eed12a": "chunk_e5c89fdaed84b2cb",
+        "chunk_3e6389a13a14533f": "chunk_d94cc35a3b53718b"
       }
     },
     {
@@ -257,8 +291,8 @@
       "question": "What themes about energy and household costs does Sussan Ley raise in her speeches on 25 and 27 November 2025?",
       "answerable": true,
       "gold_evidence_chunk_ids": [
-        "chunk_1429f50a242aa59a",
-        "chunk_8fa6a08aa284f26a"
+        "chunk_64cb727146126dfb",
+        "chunk_a8bde9985d435b85"
       ],
       "expected_answer_points": [
         "On 25 November, Ley says affordable energy and responsible emissions reduction can coexist.",
@@ -270,6 +304,10 @@
         "status": "approved",
         "reviewed_at": "2026-11-18T12:26:49.146505+00:00",
         "note": "Human confirmed the query unambiguously targets the selected evidence."
+      },
+      "gold_evidence_remapped_from": {
+        "chunk_64cb727146126dfb": "chunk_1429f50a242aa59a",
+        "chunk_a8bde9985d435b85": "chunk_8fa6a08aa284f26a"
       }
     },
     {
@@ -279,7 +317,7 @@
       "answerable": true,
       "gold_evidence_chunk_ids": [
         "chunk_a5df6cc42a710573",
-        "chunk_608236b1256c93e5"
+        "chunk_992bb6a42c54eddf"
       ],
       "expected_answer_points": [
         "In July, Waters opposes a motion associated with opposition to net zero and argues for more urgent emissions action.",
@@ -291,6 +329,9 @@
         "status": "approved",
         "reviewed_at": "2026-11-18T12:26:49.146505+00:00",
         "note": "Human confirmed the query unambiguously targets the selected evidence."
+      },
+      "gold_evidence_remapped_from": {
+        "chunk_992bb6a42c54eddf": "chunk_608236b1256c93e5"
       }
     },
     {
@@ -299,14 +340,18 @@
       "question": "What contrasting arguments appear in the Repeal Net Zero Bill debate in late October and late November 2025?",
       "answerable": true,
       "gold_evidence_chunk_ids": [
-        "chunk_1cbfa386bfe24673",
-        "chunk_4d736f34c9f42d64"
+        "chunk_4a5e1044dc56feee",
+        "chunk_2504d95e640c4f4f"
       ],
       "expected_answer_points": [
         "In October, Fiona Phillips defends the government's net-zero goal and criticizes the bill's proponents' characterization of it.",
         "In November, Helen Haines opposes the bill on the ground that it removes an emissions framework without a replacement."
       ],
-      "review_status": "draft"
+      "review_status": "draft",
+      "gold_evidence_remapped_from": {
+        "chunk_4a5e1044dc56feee": "chunk_1cbfa386bfe24673",
+        "chunk_2504d95e640c4f4f": "chunk_4d736f34c9f42d64"
+      }
     },
     {
       "case_id": "chronology-private-motive",
@@ -330,7 +375,7 @@
       "question": "Does Matthew Canavan explicitly state support for or opposition to the Superannuation Legislation Amendment (Tackling the Gender Super Gap) Bill 2025?",
       "answerable": true,
       "gold_evidence_chunk_ids": [
-        "chunk_fcc72f62477c3768"
+        "chunk_ad9f5459f14cad48"
       ],
       "expected_answer_points": [
         "Canavan explicitly states support for the bill."
@@ -341,6 +386,9 @@
         "status": "approved",
         "reviewed_at": "2026-11-18T12:26:49.146505+00:00",
         "note": "Human confirmed the query unambiguously targets the selected evidence."
+      },
+      "gold_evidence_remapped_from": {
+        "chunk_ad9f5459f14cad48": "chunk_fcc72f62477c3768"
       }
     },
     {
@@ -349,7 +397,7 @@
       "question": "What position does Tammy Tyrrell explicitly state on the Fair Work Amendment (Protecting Penalty and Overtime Rates) Bill 2025?",
       "answerable": true,
       "gold_evidence_chunk_ids": [
-        "chunk_09b0dd32d3a22504"
+        "chunk_8ce3a3c0ee164f8e"
       ],
       "expected_answer_points": [
         "Tyrrell explicitly supports the bill and says she will vote in favour, while also raising a concern about the missing impact statement."
@@ -360,6 +408,9 @@
         "status": "approved",
         "reviewed_at": "2026-11-18T12:26:49.146505+00:00",
         "note": "Human confirmed the query unambiguously targets the selected evidence."
+      },
+      "gold_evidence_remapped_from": {
+        "chunk_8ce3a3c0ee164f8e": "chunk_09b0dd32d3a22504"
       }
     },
     {
@@ -368,7 +419,7 @@
       "question": "Does Rick Wilson state support for or opposition to the Repeal Net Zero Bill 2025?",
       "answerable": true,
       "gold_evidence_chunk_ids": [
-        "chunk_92b1eb017de9fac1"
+        "chunk_3bc850a2aa9a4bcb"
       ],
       "expected_answer_points": [
         "Wilson explicitly says he is speaking in support of the bill."
@@ -379,6 +430,9 @@
         "status": "approved",
         "reviewed_at": "2026-11-18T12:26:49.146505+00:00",
         "note": "Human confirmed the query unambiguously targets the selected evidence."
+      },
+      "gold_evidence_remapped_from": {
+        "chunk_3bc850a2aa9a4bcb": "chunk_92b1eb017de9fac1"
       }
     },
     {
@@ -387,7 +441,7 @@
       "question": "Which grassroots sporting clubs did Cameron Caldwell identify as seeking funding, and what kind of facilities were they seeking to build?",
       "answerable": true,
       "gold_evidence_chunk_ids": [
-        "chunk_74e4a0eb14ecaf0f"
+        "chunk_6f83fc9bc233e8b5"
       ],
       "review_status": "approved",
       "generation_provenance": {
@@ -400,6 +454,9 @@
         "status": "approved",
         "reviewed_at": "2026-11-18T12:26:03.810463+00:00",
         "note": "Human confirmed the query unambiguously targets the selected evidence."
+      },
+      "gold_evidence_remapped_from": {
+        "chunk_6f83fc9bc233e8b5": "chunk_74e4a0eb14ecaf0f"
       }
     },
     {
@@ -408,7 +465,7 @@
       "question": "When did Caldwell write to Minister Wells, how long did her reply take, and what support did he say her response offered the clubs?",
       "answerable": true,
       "gold_evidence_chunk_ids": [
-        "chunk_74e4a0eb14ecaf0f"
+        "chunk_6f83fc9bc233e8b5"
       ],
       "review_status": "approved",
       "generation_provenance": {
@@ -421,6 +478,9 @@
         "status": "approved",
         "reviewed_at": "2026-11-18T12:26:49.146505+00:00",
         "note": "Human confirmed the query unambiguously targets the selected evidence."
+      },
+      "gold_evidence_remapped_from": {
+        "chunk_6f83fc9bc233e8b5": "chunk_74e4a0eb14ecaf0f"
       }
     },
     {
@@ -728,9 +788,9 @@
       "question": "How do Helen Haines, Rick Wilson and Tony Pasin each position themselves on the Repeal Net Zero Bill 2025?",
       "answerable": true,
       "gold_evidence_chunk_ids": [
-        "chunk_4d736f34c9f42d64",
-        "chunk_92b1eb017de9fac1",
-        "chunk_1bf57591d730f7a2"
+        "chunk_2504d95e640c4f4f",
+        "chunk_3bc850a2aa9a4bcb",
+        "chunk_ea05a93908bc8853"
       ],
       "expected_plan": {
         "exact_match": {
@@ -773,17 +833,22 @@
       "capability_gap": true,
       "reference_date": "2026-12-18",
       "review_status": "draft",
-      "review_note": "Haines opposes; Wilson and Pasin support. Wilson's chunk has an exact duplicate (chunk_3bc850a2aa9a4bcb) that may take its place in the results.",
+      "review_note": "Haines opposes; Wilson and Pasin support.",
       "gold_evidence_by_lane": {
         "Haines": [
-          "chunk_4d736f34c9f42d64"
+          "chunk_2504d95e640c4f4f"
         ],
         "Wilson": [
-          "chunk_92b1eb017de9fac1"
+          "chunk_3bc850a2aa9a4bcb"
         ],
         "Pasin": [
-          "chunk_1bf57591d730f7a2"
+          "chunk_ea05a93908bc8853"
         ]
+      },
+      "gold_evidence_remapped_from": {
+        "chunk_2504d95e640c4f4f": "chunk_4d736f34c9f42d64",
+        "chunk_3bc850a2aa9a4bcb": "chunk_92b1eb017de9fac1",
+        "chunk_ea05a93908bc8853": "chunk_1bf57591d730f7a2"
       }
     },
     {
@@ -920,8 +985,8 @@
       "question": "What were the main arguments for and against the Repeal Net Zero Bill 2025?",
       "answerable": true,
       "gold_evidence_chunk_ids": [
-        "chunk_1bf57591d730f7a2",
-        "chunk_4d736f34c9f42d64"
+        "chunk_ea05a93908bc8853",
+        "chunk_2504d95e640c4f4f"
       ],
       "expected_plan": {
         "exact_match": {
@@ -936,7 +1001,11 @@
       "capability_gap": true,
       "reference_date": "2026-12-18",
       "review_status": "draft",
-      "review_note": "Open question: many members argued each side, so requiring these two specific chunks is stricter than 'one for and one against'. See the open-gold note in docs/QUESTION_FAMILIES.md."
+      "review_note": "Open question: many members argued each side, so requiring these two specific chunks is stricter than 'one for and one against'. See the open-gold note in docs/QUESTION_FAMILIES.md.",
+      "gold_evidence_remapped_from": {
+        "chunk_ea05a93908bc8853": "chunk_1bf57591d730f7a2",
+        "chunk_2504d95e640c4f4f": "chunk_4d736f34c9f42d64"
+      }
     },
     {
       "case_id": "unsupported-scope-greens-house-gas",
