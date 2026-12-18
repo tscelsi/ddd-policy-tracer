@@ -122,10 +122,13 @@ Rules that apply to every family:
 
 - **Examples:** "What were the main arguments for and against the Repeal Net
   Zero Bill 2025?"
-- **Expected plan:** bill scope. Whether "for" and "against" become lanes is
-  still open, because lanes are scoped by speaker and date, not by stance.
-- **Gold:** chunks supporting and opposing the bill.
-- **Missing:** a lane cannot be scoped by stance.
+- **Expected plan:** bill scope. No lanes for now: the answer sorts the
+  retrieved passages into for and against.
+- **Gold:** flat set with at least one chunk supporting and one opposing the
+  bill.
+- **Missing:** nothing required today. Relevance ranking may still crowd one
+  side out of the top ten. A later improvement could scope a lane by stance,
+  which lanes cannot do yet because they are scoped by speaker and date.
 
 ### Unsupported scope (`unsupported-scope`)
 
