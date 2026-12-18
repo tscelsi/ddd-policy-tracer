@@ -386,13 +386,18 @@ def _scope_mismatches(
     expected_plan: Mapping[str, object],
     applied: AppliedMetadataFilters,
 ) -> list[str]:
-    """Compare the expected exact-match scope and ordering with the applied filters."""
+    """Compare the expected exact-match scope and ordering with the applied filters.
+
+    With evidence lanes, speakers and dates are compared per lane instead, because a
+    shared constraint may be written once for the question or repeated in every lane.
+    """
     expected = cast(Mapping[str, object], expected_plan.get("exact_match") or {})
+    has_lanes = bool(expected_plan.get("evidence_lanes"))
     mismatches: list[str] = []
 
     expected_speakers = expected.get("speakers") or []
     applied_speaker_ids = {speaker.id for speaker in applied.speakers}
-    if _speaker_ids(expected_speakers) != applied_speaker_ids:
+    if not has_lanes and _speaker_ids(expected_speakers) != applied_speaker_ids:
         mismatches.append(
             f"expected speakers {_speaker_names(expected_speakers) or 'none'}, applied "
             f"{', '.join(speaker.name for speaker in applied.speakers) or 'none'}",
@@ -410,7 +415,7 @@ def _scope_mismatches(
         expected_value = expected.get(bound)
         applied_value = getattr(applied, bound)
         applied_text = applied_value.isoformat() if applied_value is not None else None
-        if expected_value != applied_text:
+        if not has_lanes and expected_value != applied_text:
             mismatches.append(
                 f"expected {bound} {expected_value or 'none'}, applied {applied_text or 'none'}",
             )
@@ -433,12 +438,13 @@ def _match_lanes(
 ) -> tuple[dict[str, EvidenceLane], list[str]]:
     """Match expected lanes to created lanes by speakers and dates, never by name."""
     expected_lanes = cast(list[Mapping[str, object]], expected_plan.get("evidence_lanes") or [])
+    shared = cast(Mapping[str, object], expected_plan.get("exact_match") or {})
     unmatched = list(lanes)
     matched: dict[str, EvidenceLane] = {}
     mismatches: list[str] = []
     for expected in expected_lanes:
         name = str(expected["name"])
-        lane = next((lane for lane in unmatched if _lane_matches(expected, lane)), None)
+        lane = next((lane for lane in unmatched if _lane_matches(expected, shared, lane)), None)
         if lane is None:
             mismatches.append(f"expected evidence lane {name} was not created")
             continue
@@ -448,16 +454,24 @@ def _match_lanes(
     return matched, mismatches
 
 
-def _lane_matches(expected: Mapping[str, object], lane: EvidenceLane) -> bool:
-    """Report whether a created lane has the expected speakers and period."""
+def _lane_matches(
+    expected: Mapping[str, object],
+    shared: Mapping[str, object],
+    lane: EvidenceLane,
+) -> bool:
+    """Report whether a lane searches the expected speakers and period once shared scope applies."""
     if lane.filters is None:
         return False
-    if _speaker_ids(expected.get("speakers")) != set(lane.filters.talker_ids):
+    expected_speakers = _speaker_ids(expected.get("speakers")) or _speaker_ids(
+        shared.get("speakers"),
+    )
+    if expected_speakers != set(lane.filters.talker_ids):
         return False
     for bound in ("date_from", "date_to"):
-        applied_value = getattr(lane, bound)
+        expected_value = expected.get(bound) or shared.get(bound)
+        applied_value = getattr(lane.filters, bound)
         applied_text = applied_value.isoformat() if applied_value is not None else None
-        if expected.get(bound) != applied_text:
+        if expected_value != applied_text:
             return False
     return True
 

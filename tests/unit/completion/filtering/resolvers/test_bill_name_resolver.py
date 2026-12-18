@@ -166,3 +166,51 @@ async def test_resolver_reloads_catalog_once_for_a_name_no_bill_matches() -> Non
     assert result.clarification_question is not None
     assert "couldn't find" in result.clarification_question
     assert repository.read_count == 2
+
+
+_GAS_BILLS = [
+    Bill(id="r7559", name="Domestic Gas Reservation Bill 2026"),
+    Bill(id="r7561", name="Domestic Gas Reservation (Consequential Amendments) Bill 2026"),
+    Bill(id="r7560", name="Domestic Gas Reservation Levy Bill 2026"),
+]
+
+
+async def test_exact_bill_name_wins_over_longer_related_bills() -> None:
+    """Resolve a full title to that bill, not to every bill whose title contains it."""
+    resolver = MongoBillNameResolver(FakeBillRepository(_GAS_BILLS))
+
+    result = await resolver.resolve(["Domestic Gas Reservation Bill 2026"])
+
+    assert result == ResolutionResult(
+        ids=("r7559",),
+        canonical_names=("Domestic Gas Reservation Bill 2026",),
+    )
+
+
+async def test_same_named_house_and_senate_bills_resolve_together() -> None:
+    """Treat bills that share one title, such as House and Senate versions, as alternatives."""
+    resolver = MongoBillNameResolver(
+        FakeBillRepository(
+            [
+                Bill(id="s1469", name="Repeal Net Zero Bill 2025"),
+                Bill(id="r7346", name="Repeal Net Zero Bill 2025"),
+            ],
+        ),
+    )
+
+    result = await resolver.resolve(["Repeal Net Zero Bill"])
+
+    assert result == ResolutionResult(
+        ids=("s1469", "r7346"),
+        canonical_names=("Repeal Net Zero Bill 2025", "Repeal Net Zero Bill 2025"),
+    )
+
+
+async def test_shortened_name_matching_differently_named_bills_still_asks() -> None:
+    """Keep asking when a short name fits bills with different titles."""
+    resolver = MongoBillNameResolver(FakeBillRepository(_GAS_BILLS))
+
+    result = await resolver.resolve(["gas reservation"])
+
+    assert result.ids == ()
+    assert result.clarification_question is not None

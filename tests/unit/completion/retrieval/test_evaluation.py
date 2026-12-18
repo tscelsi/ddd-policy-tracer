@@ -612,3 +612,62 @@ async def test_draft_cases_are_evaluated_only_when_requested() -> None:
         ("case-one", "approved"),
         ("draft", "draft"),
     ]
+
+
+async def test_lane_scope_is_compared_after_shared_constraints_apply() -> None:
+    """Accept a shared speaker written once for all lanes or repeated inside each lane."""
+    question = "How did Kevin Hogan's approach change between 2024 and 2026?"
+    retriever = FakeRetriever([], ranked_ids_by_talker={"t-hogan": ["hogan-1"]})
+    extractor = FakeMetadataFilterExtractor(
+        extractions={
+            question: MetadataFilterExtraction(
+                evidence_lanes=(
+                    EvidenceLaneExtraction(
+                        name="Hogan in 2024",
+                        speaker_names=("Kevin Hogan",),
+                        date_from=date(2024, 1, 1),
+                        date_to=date(2024, 12, 31),
+                    ),
+                    EvidenceLaneExtraction(
+                        name="Hogan in 2026",
+                        speaker_names=("Kevin Hogan",),
+                        date_from=date(2026, 1, 1),
+                        date_to=date(2026, 12, 31),
+                    ),
+                ),
+            ),
+        },
+    )
+    service, _ = build_completion_service(
+        retriever,
+        extractor,
+        talkers={"Kevin Hogan": "t-hogan"},
+    )
+    hogan = {"name": "Kevin Hogan", "talker_id": "t-hogan"}
+    case = answerable_case(
+        question=question,
+        gold_evidence_chunk_ids=["hogan-1"],
+        expected_plan={
+            "exact_match": {"speakers": [hogan], "bills": []},
+            "evidence_lanes": [
+                {
+                    "name": "2024",
+                    "speakers": [],
+                    "date_from": "2024-01-01",
+                    "date_to": "2024-12-31",
+                },
+                {
+                    "name": "2026",
+                    "speakers": [],
+                    "date_from": "2026-01-01",
+                    "date_to": "2026-12-31",
+                },
+            ],
+            "ordering": None,
+        },
+    )
+
+    report = await evaluate_cases([case], completion_service=service, chunk_index=retriever)
+
+    assert report.cases[0].plan_mismatches == ()
+    assert report.cases[0].passed
