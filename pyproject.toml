@@ -5,23 +5,32 @@ description = "DDD-first policy document acquisition prototype"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "aiosqlite>=0.22.1",
+    "fastapi>=0.136.1",
+    "httpx>=0.28.1",
+    "ollama>=0.6.2",
+    "openai>=2.54.0",
+    "pydantic>=2.13.3",
+    "python-dotenv>=1.2.4",
+    "sentence-transformers>=5.5.1",
+    "sqlite-vec>=0.1.9",
+    "torch>=2.8.0",
+    "uvicorn>=0.47.0",
+]
+
+[dependency-groups]
+# Acquisition, enrichment, and notebook dependencies. The completion API does not
+# import these, so the serving image installs the project without this group.
+pipeline = [
     "accelerate>=1.12.0",
     "bs4>=0.0.2",
-    "httpx>=0.28.1",
     "nltk>=3.9.4",
     "falkordb>=1.2.2",
-    "pydantic>=2.13.3",
     "protobuf==3.20.1",
     "pypdf>=6.10.2",
     "scikit-learn>=1.8.0",
     "sentencepiece>=0.2.0",
-    "torch>=2.8.0",
     "transformers>=4.57.1",
-    "fastapi>=0.136.1",
-    "uvicorn>=0.47.0",
-    "sentence-transformers>=5.5.1",
-    "sqlite-vec>=0.1.9",
-    "aiosqlite>=0.22.1",
     "pandas>=3.0.2",
     "pymupdf>=1.27.2.3",
     "pymupdf4llm>=1.27.2.3",
@@ -32,15 +41,10 @@ dependencies = [
     "gliner2>=1.3.1",
     "pdf-inspector>=0.1.1",
     "graphrag-sdk[all]>=1.2.0",
-    "ollama>=0.6.2",
-    "python-dotenv>=1.2.4",
-    "openai>=2.54.0",
     "spacy>=3.8.18",
     "lxml>=6.2.0",
     "selenium>=4.54.0",
 ]
-
-[dependency-groups]
 dev = [
     "mypy>=1.18.2",
     "pytest>=8.4.2",
@@ -48,6 +52,11 @@ dev = [
     "pytest-httpx>=0.36.2",
     "ruff>=0.14.1",
 ]
+
+[tool.uv]
+# `uv sync` keeps installing everything for local work; the serving image opts
+# out with `--no-default-groups`.
+default-groups = ["dev", "pipeline"]
 
 [tool.ruff]
 line-length = 100
