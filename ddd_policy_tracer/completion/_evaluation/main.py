@@ -15,6 +15,7 @@ from ddd_policy_tracer.completion.retrieval.plans import EvidenceLane
 from ddd_policy_tracer.completion.retrieval.service_layer import ChunkIdentityIndex
 from ddd_policy_tracer.completion.service_layer import RagCompletionService, RetrievalTrace
 from ddd_policy_tracer.completion.synthesis.models import LaneEvidenceChunk
+from ddd_policy_tracer.footprint import FootprintReport, FootprintSummary
 
 ReviewStatus = Literal["draft", "approved", "rejected"]
 
@@ -58,6 +59,7 @@ class CaseEvaluation:
     lane_target_ranks: dict[str, dict[str, int | None]] = dataclass_field(default_factory=dict)
     plan_mismatches: tuple[str, ...] = ()
     applied_plan: dict[str, object] = dataclass_field(default_factory=dict)
+    footprint: FootprintReport | None = None
 
 
 @dataclass(frozen=True)
@@ -76,6 +78,13 @@ class EvaluationReport:
     def gap_cases(self) -> tuple[CaseEvaluation, ...]:
         """Return cases kept on purpose to show capabilities the system lacks."""
         return tuple(case for case in self.cases if case.capability_gap)
+
+    @property
+    def footprint(self) -> FootprintSummary:
+        """Total the energy and water of every case's model calls in this round."""
+        return FootprintSummary.of(
+            case.footprint for case in self.cases if case.footprint is not None
+        )
 
     @property
     def core_total(self) -> int:
@@ -229,6 +238,9 @@ def append_evaluation_log(report: EvaluationReport, log_path: Path) -> None:
                         "stale_chunk_ids": case.stale_chunk_ids,
                         "error": case.error,
                         "applied_plan": case.applied_plan,
+                        "footprint": (
+                            case.footprint.to_dict() if case.footprint is not None else None
+                        ),
                         "retrieved_chunks": [
                             {
                                 "rank": chunk.rank,
@@ -362,6 +374,7 @@ async def _evaluate_case(
         review_status=review_status,
         capability_gap=capability_gap,
         applied_plan=_describe_plan(trace),
+        footprint=trace.footprint,
     )
 
 

@@ -6,10 +6,13 @@ import json
 import re
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
+from time import perf_counter
 from typing import Any, Protocol, cast
 
 from ollama import ChatResponse, Client
 from openai import OpenAI
+
+from ddd_policy_tracer.footprint.provider_usage import record_ollama_call, record_openai_call
 
 PROMPT_VERSION = "evidence-query-v1"
 QUERY_VARIANT_SYSTEM_PROMPT = """\
@@ -103,12 +106,19 @@ class OllamaQueryVariantDrafter:
         """Ask Ollama for structured, passage-grounded retrieval queries."""
         if not evidence:
             raise ValueError("evidence must not be empty")
+        started = perf_counter()
         response = self._client.chat(
             model=self.model,
             messages=_messages(evidence),
             format=QUERY_VARIANT_SCHEMA,
             options={"temperature": 0.3},
             stream=False,
+        )
+        record_ollama_call(
+            stage="query_variants",
+            model=self.model,
+            response=response,
+            duration_ms=(perf_counter() - started) * 1000,
         )
         if not isinstance(response, ChatResponse):
             raise TypeError("Ollama client returned a streaming response when stream=False")
@@ -146,11 +156,18 @@ class OpenAIQueryVariantDrafter:
                 },
             },
         )
+        started = perf_counter()
         response = self._client.chat.completions.create(
             model=self.model,
             messages=messages,
             response_format=response_format,
             temperature=1,
+        )
+        record_openai_call(
+            stage="query_variants",
+            model=self.model,
+            response=response,
+            duration_ms=(perf_counter() - started) * 1000,
         )
         if not response.choices:
             raise ValueError("OpenAI returned no query-variant choices")

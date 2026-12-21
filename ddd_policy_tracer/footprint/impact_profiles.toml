@@ -1,0 +1,71 @@
+# Energy and water profiles for every model the system calls.
+#
+# Change any number here and bump method_version, so evaluation rounds made with
+# different constants are never compared as if they were the same method.
+#
+# Units: energy in Wh, water intensities in L/kWh (so Wh x L/kWh = mL).
+# Ranges are [low, central, high].
+#
+# Methodology: docs/ENERGY_AND_WATER.md
+
+method_version = "2026-12-21.1"
+
+# Where a model runs decides how much overhead and water each kWh carries.
+[sites.azure]
+# OpenAI models are served from Azure.
+pue = 1.12
+wue_site_l_per_kwh = 0.30
+wue_source_l_per_kwh = 4.35
+source = "Jegham et al., How Hungry is AI? v5, Table 1: https://arxiv.org/html/2505.09598v5"
+
+[sites.local_au]
+# A laptop or single server on the Australian grid: no cooling plant, so PUE 1 and no
+# on-site water. Off-site water is APPROXIMATE and needs a better source: NSW and QLD
+# coal stations consume about 158,300 ML a year (The Conversation, 2020), which is
+# roughly 1.5 L per kWh of coal generation. Renewables use far less, so this is an
+# upper bound for today's grid mix.
+pue = 1.0
+wue_site_l_per_kwh = 0.0
+wue_source_l_per_kwh = 1.5
+source = "https://theconversation.com/arent-we-in-a-drought-the-australian-black-coal-industry-uses-enough-water-for-over-5-million-people-137591"
+
+# Profiles are looked up by "provider:model", then "provider:*".
+#
+# token_profile: energy = (input/1000 x wh_per_1k_input + output/1000 x wh_per_1k_output) x PUE
+# device_power:  energy = duration x device_watts x PUE
+# A call that reports measured_energy_wh always uses that figure instead.
+
+[profiles."openai:gpt-6-luna"]
+site = "azure"
+method = "token_profile"
+# No published benchmark exists for this model. Bounds span the two closest small hosted
+# models in How Hungry is AI? (100 input, 300 output tokens, PUE 1.12 removed):
+# GPT-4.1 nano 0.207 Wh -> 0.62 Wh per 1k output; GPT-4o mini 0.577 Wh -> 1.72.
+proxy = true
+wh_per_1k_output = [0.62, 1.2, 1.72]
+# Prefill runs all input tokens in parallel, so each costs far less than an output token.
+# Assumption: 0-10% of an output token, central 5%.
+wh_per_1k_input = [0.0, 0.06, 0.17]
+source = "https://arxiv.org/html/2505.09598v5"
+
+[profiles."openai:*"]
+site = "azure"
+method = "token_profile"
+proxy = true
+wh_per_1k_output = [0.62, 1.2, 1.72]
+wh_per_1k_input = [0.0, 0.06, 0.17]
+source = "Same proxy band as gpt-6-luna: https://arxiv.org/html/2505.09598v5"
+
+[profiles."ollama:*"]
+site = "local_au"
+method = "device_power"
+# Whole-machine draw while generating. Replace with a measured figure for your machine.
+device_watts = [30.0, 60.0, 120.0]
+source = "Assumption: laptop to desktop GPU under inference load"
+
+[profiles."local:*"]
+# Models run in-process: the Qwen3 embedder and GLiNER2.
+site = "local_au"
+method = "device_power"
+device_watts = [30.0, 60.0, 120.0]
+source = "Assumption: laptop to desktop GPU under inference load"

@@ -1,3 +1,5 @@
+import { type AnswerImpact, isAnswerImpact } from "./footprint";
+
 export interface CompletionCitation {
   number: number;
   chunk_id: string;
@@ -75,6 +77,7 @@ export interface CompletionAnswer {
   abstention_reason: string | null;
   applied_filters: AppliedFilters;
   page_context_usage: PageContextUsage | null;
+  impact: AnswerImpact | null;
 }
 
 export interface CompletionClarification {
@@ -204,6 +207,7 @@ export function parseCompletionResponse(value: unknown): CompletionResponse {
     page_context_usage: isPageContextUsage(value.page_context_usage)
       ? value.page_context_usage
       : null,
+    impact: isAnswerImpact(value.impact) ? value.impact : null,
   };
 }
 

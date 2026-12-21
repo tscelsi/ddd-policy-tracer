@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
+from time import perf_counter
 from typing import Any, Protocol
 
 from ollama import ChatResponse, Client
@@ -20,6 +21,7 @@ from ddd_policy_tracer.completion.synthesis.models import (
     EvidenceChunk,
     LaneEvidenceChunk,
 )
+from ddd_policy_tracer.footprint.provider_usage import record_ollama_call
 
 
 class OllamaChatClient(Protocol):
@@ -95,6 +97,7 @@ class OllamaAnswerGenerator(AbstractAnswerGenerator):
                 for chunk in evidence
             ],
         }
+        started = perf_counter()
         response = self._client.chat(
             model=self.config.model,
             messages=[
@@ -107,6 +110,12 @@ class OllamaAnswerGenerator(AbstractAnswerGenerator):
             format=ANSWER_SCHEMA,
             options={"temperature": self.config.temperature},
             stream=False,
+        )
+        record_ollama_call(
+            stage="answer_synthesis",
+            model=self.config.model,
+            response=response,
+            duration_ms=(perf_counter() - started) * 1000,
         )
         if not isinstance(response, ChatResponse):
             raise TypeError("Ollama client returned a streaming response when stream=False")

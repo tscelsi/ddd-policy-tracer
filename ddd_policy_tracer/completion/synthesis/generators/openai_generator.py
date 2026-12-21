@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass
+from time import perf_counter
 from typing import Any
 
 from openai import OpenAI
@@ -20,6 +21,7 @@ from ddd_policy_tracer.completion.synthesis.models import (
     EvidenceChunk,
     LaneEvidenceChunk,
 )
+from ddd_policy_tracer.footprint.provider_usage import record_openai_call
 
 
 @dataclass(frozen=True)
@@ -73,6 +75,7 @@ class OpenAIAnswerGenerator(AbstractAnswerGenerator):
                 for chunk in evidence
             ],
         }
+        started = perf_counter()
         response = self._client.chat.completions.create(
             model=self.config.model,
             messages=[
@@ -91,6 +94,12 @@ class OpenAIAnswerGenerator(AbstractAnswerGenerator):
                 },
             },
             temperature=self.config.temperature,
+        )
+        record_openai_call(
+            stage="answer_synthesis",
+            model=self.config.model,
+            response=response,
+            duration_ms=(perf_counter() - started) * 1000,
         )
         if not response.choices:
             raise ValueError("OpenAI returned no answer choices")

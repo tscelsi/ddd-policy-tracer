@@ -52,6 +52,7 @@ describe("completion response", () => {
         abstention_reason: null,
         applied_filters: appliedFilters,
         page_context_usage: null,
+        impact: null,
       },
     );
   });

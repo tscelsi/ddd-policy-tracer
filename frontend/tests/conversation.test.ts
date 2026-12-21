@@ -40,6 +40,7 @@ function answer(overrides: Partial<CompletionAnswer> = {}): CompletionAnswer {
     abstained: false,
     abstention_reason: null,
     applied_filters: { date_from: null, date_to: null, speakers: [], bills: [] },
+    impact: null,
     page_context_usage: {
       label: speechPage.label,
       role: "scope",
