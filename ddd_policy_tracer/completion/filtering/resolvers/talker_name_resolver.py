@@ -63,6 +63,11 @@ class TalkerNameResolver(AbstractBaseResolver):
         return self._talkers
 
 
+def talker_matches(query: str, talker: Talker) -> bool:
+    """Report whether a written name refers to a talker, as the resolver decides it."""
+    return _matches_talker(query, talker)
+
+
 def _matches_talker(query: str, talker: Talker) -> bool:
     """Match exact canonical, first-last, or unique last-name forms."""
     query_tokens = _tokens(query)

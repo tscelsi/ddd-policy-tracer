@@ -12,6 +12,7 @@ Examples:
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
 import os
 import sys
@@ -34,10 +35,19 @@ from ddd_policy_tracer.completion._evaluation.filter_extraction import (
     format_comparison,
     load_cases,
 )
+from ddd_policy_tracer.completion.filtering.catalog_names import (
+    CatalogBillStrategy,
+    CatalogSpeakerStrategy,
+)
 from ddd_policy_tracer.completion.filtering.composite_extractor import (
     CompositeMetadataFilterExtractor,
     FieldExtractionStrategy,
     FirstAnswerStrategy,
+)
+from ddd_policy_tracer.completion.filtering.gliner_names import (
+    Gliner2BillStrategy,
+    Gliner2NameModel,
+    Gliner2SpeakerStrategy,
 )
 from ddd_policy_tracer.completion.filtering.metadata_filter_extractor import (
     AbstractMetadataFilterExtractor,
@@ -46,6 +56,9 @@ from ddd_policy_tracer.completion.filtering.metadata_filters import MetadataFilt
 from ddd_policy_tracer.completion.filtering.rule_based_dates import RuleBasedDateStrategy
 from ddd_policy_tracer.completion.filtering.small_model_dates import OllamaDateStrategy
 from ddd_policy_tracer.completion.page_context import PageContextPrompt
+from ddd_policy_tracer.ingestion.hansard.bill_repository import SQLiteBillRepository
+from ddd_policy_tracer.ingestion.hansard.models import Bill, Talker
+from ddd_policy_tracer.ingestion.hansard.talker_repository import SQLiteTalkerRepository
 
 DEFAULT_FIXTURE_PATH = REPOSITORY_ROOT / "scripts" / "metadata_filter_cases.json"
 DEFAULT_REPORT_DIR = REPOSITORY_ROOT / "logs" / "metadata_filter_eval"
@@ -69,6 +82,41 @@ def _llm() -> AbstractMetadataFilterExtractor:
     return create_metadata_filter_extractor()
 
 
+_CATALOG: dict[str, Any] = {}
+
+
+def _catalog() -> tuple[list[Talker], list[Bill]]:
+    """Load the talker and bill catalogs from --database or --catalog, once."""
+    if "talkers" not in _CATALOG:
+        source = _CATALOG.get("source")
+        if source is None:
+            raise SystemExit("catalog strategies need --database or --catalog")
+        if source.suffix == ".json":
+            raw = json.loads(source.read_text(encoding="utf-8"))
+            _CATALOG["talkers"] = [Talker.model_validate(row) for row in raw["talkers"]]
+            _CATALOG["bills"] = [Bill.model_validate(row) for row in raw["bills"]]
+        else:
+            _CATALOG["talkers"] = asyncio.run(SQLiteTalkerRepository(source).list_talkers())
+            _CATALOG["bills"] = asyncio.run(SQLiteBillRepository(source).list_bills())
+    return _CATALOG["talkers"], _CATALOG["bills"]
+
+
+def _catalog_names() -> list[FieldExtractionStrategy]:
+    """Build the gazetteer strategies for speakers and bills."""
+    talkers, bills = _catalog()
+    return [CatalogSpeakerStrategy(talkers), CatalogBillStrategy(bills)]
+
+
+def _gliner_names() -> list[FieldExtractionStrategy]:
+    """Build GLiNER2 strategies for speakers and bills that share one model."""
+    talkers, bills = _catalog()
+    model = Gliner2NameModel.load(os.environ.get("GLINER2_MODEL", "fastino/gliner2-base-v1"))
+    return [
+        Gliner2SpeakerStrategy(model, CatalogSpeakerStrategy(talkers)),
+        Gliner2BillStrategy(model, CatalogBillStrategy(bills)),
+    ]
+
+
 def _small_dates() -> OllamaDateStrategy:
     """Build the dates-only small model; OLLAMA_DATES_MODEL picks it (default qwen2.5:3b)."""
     return OllamaDateStrategy(
@@ -87,6 +135,23 @@ STRATEGIES: dict[str, Callable[[], AbstractMetadataFilterExtractor]] = {
     # Rule-based dates, with the language model for everything else and deferred dates.
     "llm+rule-dates": lambda: CompositeMetadataFilterExtractor(
         [_rule_dates()],
+        fallback=_llm(),
+    ),
+    # Speakers and bills from catalog matching, dates from rules; nothing else.
+    "catalog": lambda: CompositeMetadataFilterExtractor([*_catalog_names(), _rule_dates()]),
+    # Speakers and bills from GLiNER2 spans mapped onto the catalogs, dates from rules.
+    "gliner": lambda: CompositeMetadataFilterExtractor([*_gliner_names(), _rule_dates()]),
+    # Catalog matching first, GLiNER2 for the questions it defers on.
+    "catalog+gliner": lambda: CompositeMetadataFilterExtractor(
+        [
+            FirstAnswerStrategy([cat, gli])
+            for cat, gli in zip(_catalog_names(), _gliner_names(), strict=True)
+        ]
+        + [_rule_dates()],
+    ),
+    # Catalog speakers and bills plus rule dates, with the LLM for everything else.
+    "llm+catalog": lambda: CompositeMetadataFilterExtractor(
+        [*_catalog_names(), _rule_dates()],
         fallback=_llm(),
     ),
     # A small local model for dates only, through Ollama.
@@ -157,6 +222,16 @@ def main() -> int:
     parser.add_argument("--fixture", type=Path, default=DEFAULT_FIXTURE_PATH)
     parser.add_argument("--report-dir", type=Path, default=DEFAULT_REPORT_DIR)
     parser.add_argument(
+        "--database",
+        type=Path,
+        help="SQLite database holding the talker and bill catalogs (e.g. data/new4.db).",
+    )
+    parser.add_argument(
+        "--catalog",
+        type=Path,
+        help="JSON export of the catalogs: {'talkers': [...], 'bills': [...]}.",
+    )
+    parser.add_argument(
         "--replay",
         type=Path,
         help=(
@@ -183,6 +258,7 @@ def main() -> int:
         print("No cases match the given filters.")
         return 1
 
+    _CATALOG["source"] = args.database or args.catalog
     strategies = dict(STRATEGIES)
     counters: dict[str, _CountingStrategy] = {}
     if args.replay is not None:
@@ -190,6 +266,10 @@ def main() -> int:
         all_cases = load_cases(json.loads(args.fixture.read_text(encoding="utf-8")))
         replay = ReplayedDateExtractor(record, all_cases)
         counters["rules+replay"] = _CountingStrategy(_rule_dates())
+        strategies["catalog+replay"] = lambda: CompositeMetadataFilterExtractor(
+            [*_catalog_names(), _rule_dates()],
+            fallback=replay,
+        )
         strategies["replay"] = lambda: CompositeMetadataFilterExtractor([], fallback=replay)
         strategies["rules+replay"] = lambda: CompositeMetadataFilterExtractor(
             [counters["rules+replay"]],
