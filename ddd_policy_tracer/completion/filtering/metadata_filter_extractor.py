@@ -267,10 +267,7 @@ def _messages(
                         {"id": speaker.id, "name": speaker.name}
                         for speaker in applied_filters.speakers
                     ],
-                    "bills": [
-                        {"id": bill.id, "name": bill.name}
-                        for bill in applied_filters.bills
-                    ],
+                    "bills": [{"id": bill.id, "name": bill.name} for bill in applied_filters.bills],
                 }
                 if applied_filters is not None
                 else None

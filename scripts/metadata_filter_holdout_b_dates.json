@@ -1,0 +1,332 @@
+{
+  "version": 1,
+  "status": "holdout_draft",
+  "reference_date": "2026-11-26",
+  "annotation_notes": [
+    "Second holdout for date strategies, written after the first holdout had been used to fix rules. Only date_from/date_to are labelled, so score with --dimension dates.",
+    "Same conventions as metadata_filter_cases.json."
+  ],
+  "cases": [
+    {
+      "case_id": "b-month-comma",
+      "family": "holdout_b_dates",
+      "question": "Has Rick Wilson spoken about farm debt since April, 2026?",
+      "expected": {
+        "date_from": "2026-04-01"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "b-fy-range",
+      "family": "holdout_b_dates",
+      "question": "Debate on hospital funding in FY2025-26",
+      "expected": {
+        "date_from": "2025-07-01",
+        "date_to": "2026-06-30"
+      },
+      "review_status": "draft",
+      "note": "Financial year written with FY."
+    },
+    {
+      "case_id": "b-last-n-weeks-words",
+      "family": "holdout_b_dates",
+      "question": "Over the last two weeks, who raised the cost of insulin?",
+      "expected": {
+        "date_from": "2026-11-12",
+        "date_to": "2026-11-26"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "b-past-quarter",
+      "family": "holdout_b_dates",
+      "question": "Anything about tariffs in the past quarter?",
+      "expected": {
+        "date_from": "2026-08-26",
+        "date_to": "2026-11-26"
+      },
+      "review_status": "draft",
+      "note": "Rolling three months."
+    },
+    {
+      "case_id": "b-weekday-day",
+      "family": "holdout_b_dates",
+      "question": "What did Andrew Gee say on Thursday 12 March 2026?",
+      "expected": {
+        "date_from": "2026-03-12",
+        "date_to": "2026-03-12"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "b-to-range-months",
+      "family": "holdout_b_dates",
+      "question": "Show me what was said about water from March to May 2026.",
+      "expected": {
+        "date_from": "2026-03-01",
+        "date_to": "2026-05-31"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "b-hyphen-range",
+      "family": "holdout_b_dates",
+      "question": "Speeches on housing, January–March 2025",
+      "expected": {
+        "date_from": "2025-01-01",
+        "date_to": "2025-03-31"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "b-through",
+      "family": "holdout_b_dates",
+      "question": "What did members say about tax from June 2025 through August 2025?",
+      "expected": {
+        "date_from": "2025-06-01",
+        "date_to": "2025-08-31"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "b-earlier-this-year",
+      "family": "holdout_b_dates",
+      "question": "What has Larissa Waters said earlier this year about forests?",
+      "expected": {
+        "date_from": "2026-01-01",
+        "date_to": "2026-11-26"
+      },
+      "review_status": "draft",
+      "note": "Treat 'earlier this year' as this year."
+    },
+    {
+      "case_id": "b-latest-sitting-recent",
+      "family": "holdout_b_dates",
+      "question": "What has the debate on energy looked like recently?",
+      "expected": {
+        "date_from": "2026-08-28",
+        "date_to": "2026-11-26"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "b-since-year-only",
+      "family": "holdout_b_dates",
+      "question": "What has Zali Steggall said since 2025 about EVs?",
+      "expected": {
+        "date_from": "2025-01-01"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "b-end-of-year",
+      "family": "holdout_b_dates",
+      "question": "What was said about childcare at the end of 2025?",
+      "expected": {
+        "date_from": "2025-10-01",
+        "date_to": "2025-12-31"
+      },
+      "review_status": "draft",
+      "note": "Read 'the end of' a year like 'late': its last quarter. Decide."
+    },
+    {
+      "case_id": "b-capital-month-alone",
+      "family": "holdout_b_dates",
+      "question": "What did Sussan Ley say in July?",
+      "expected": {
+        "date_from": "2026-07-01",
+        "date_to": "2026-07-31"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "b-last-n-days-word",
+      "family": "holdout_b_dates",
+      "question": "What was said in the past seven days about gas?",
+      "expected": {
+        "date_from": "2026-11-19",
+        "date_to": "2026-11-26"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "b-last-year-question-end",
+      "family": "holdout_b_dates",
+      "question": "Did Helen Haines mention aged care at all last year?",
+      "expected": {
+        "date_from": "2025-01-01",
+        "date_to": "2025-12-31"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "b-during-month-of",
+      "family": "holdout_b_dates",
+      "question": "What did members say during the month of September 2025?",
+      "expected": {
+        "date_from": "2025-09-01",
+        "date_to": "2025-09-30"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "b-day-month-ordinal",
+      "family": "holdout_b_dates",
+      "question": "Pull Tony Pasin's speech from 14th August 2025.",
+      "expected": {
+        "date_from": "2025-08-14",
+        "date_to": "2025-08-14"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "b-two-years",
+      "family": "holdout_b_dates",
+      "question": "Has Kate Chaney's position on gambling ads been raised in the last 2 years?",
+      "expected": {
+        "date_from": "2024-11-26",
+        "date_to": "2026-11-26"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "b-this-week",
+      "family": "holdout_b_dates",
+      "question": "What's been said this week about the gas bill?",
+      "expected": {
+        "date_from": "2026-11-23",
+        "date_to": "2026-11-26"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "b-calendar-2024",
+      "family": "holdout_b_dates",
+      "question": "Give me 2024 speeches on nuclear power.",
+      "expected": {
+        "date_from": "2024-01-01",
+        "date_to": "2024-12-31"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "b-recently-start",
+      "family": "holdout_b_dates",
+      "question": "Recently, what has Matthew Canavan argued about coal?",
+      "expected": {
+        "date_from": "2026-08-28",
+        "date_to": "2026-11-26"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "bt-anniversary",
+      "family": "holdout_b_dates_trap",
+      "question": "What did members say about the 50th anniversary of the 1975 dismissal?",
+      "expected": {},
+      "review_status": "draft"
+    },
+    {
+      "case_id": "bt-target-range",
+      "family": "holdout_b_dates_trap",
+      "question": "Who backed a 2035 emissions target?",
+      "expected": {},
+      "review_status": "draft"
+    },
+    {
+      "case_id": "bt-covid",
+      "family": "holdout_b_dates_trap",
+      "question": "What did members say about COVID-era lockdowns in 2020?",
+      "expected": {},
+      "review_status": "draft",
+      "note": "2020 predates the corpus."
+    },
+    {
+      "case_id": "bt-plan-years",
+      "family": "holdout_b_dates_trap",
+      "question": "What did Ted O'Brien say about the next five years of energy prices?",
+      "expected": {},
+      "review_status": "draft"
+    },
+    {
+      "case_id": "bt-recent-history",
+      "family": "holdout_b_dates_trap",
+      "question": "What has been said about recent history of the Murray-Darling plan?",
+      "expected": {},
+      "review_status": "draft",
+      "note": "'recent history' is a topic."
+    },
+    {
+      "case_id": "bt-quoted-date",
+      "family": "holdout_b_dates_trap",
+      "question": "Who said \"by June 2025 we will have fixed it\"?",
+      "expected": {},
+      "review_status": "draft"
+    },
+    {
+      "case_id": "bt-may-modal",
+      "family": "holdout_b_dates_trap",
+      "question": "What may happen to gas prices according to David Pocock?",
+      "expected": {},
+      "review_status": "draft"
+    },
+    {
+      "case_id": "bt-march-verb",
+      "family": "holdout_b_dates_trap",
+      "question": "Did protesters march on Parliament House over net zero?",
+      "expected": {},
+      "review_status": "draft"
+    },
+    {
+      "case_id": "bt-1990-baseline",
+      "family": "holdout_b_dates_trap",
+      "question": "What did members say about emissions compared with 1990 levels?",
+      "expected": {},
+      "review_status": "draft"
+    },
+    {
+      "case_id": "bt-election-promise",
+      "family": "holdout_b_dates_trap",
+      "question": "What did members say about the 2025 election promises on housing?",
+      "expected": {},
+      "review_status": "draft",
+      "note": "Named election promises are a topic."
+    },
+    {
+      "case_id": "bt-years-old",
+      "family": "holdout_b_dates_trap",
+      "question": "What did members say about the 30-year-old water infrastructure?",
+      "expected": {},
+      "review_status": "draft"
+    },
+    {
+      "case_id": "bm-context-and-window",
+      "family": "holdout_b_dates_mixed",
+      "question": "The bill was introduced in 2025. What did Helen Haines say about it in 2026?",
+      "expected": {
+        "date_from": "2026-01-01",
+        "date_to": "2026-12-31"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "bm-negated-month",
+      "family": "holdout_b_dates_mixed",
+      "question": "What did Kevin Hogan say about nuclear, not in October 2025 but in November 2025?",
+      "expected": {
+        "date_from": "2025-11-01",
+        "date_to": "2025-11-30"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "bm-since-last-election",
+      "family": "holdout_b_dates_mixed",
+      "question": "What has Sussan Ley said since the last election about gas?",
+      "expected": {
+        "date_from": "2025-05-03"
+      },
+      "review_status": "draft"
+    }
+  ]
+}

@@ -65,3 +65,17 @@ example: it defers on chronology questions and follow-up corrections.
 
 Register the new combination in `STRATEGIES` in
 `scripts/evaluate_metadata_filters.py`.
+
+## Holdouts and replay
+
+- `scripts/metadata_filter_holdout_dates.json` and
+  `scripts/metadata_filter_holdout_b_dates.json` label dates only. Score them
+  with `--fixture <file> --dimension dates`. Both have been used to fix the
+  rules, so fresh questions are needed for an unbiased check.
+- `--replay <report.json>` replays the first strategy's dates from a saved
+  report (`replay`) and scores rule-based dates with that replay as fallback
+  (`rules+replay`), so a hybrid can be scored without calling the model again.
+- `small-dates` and `rules+small-dates` use a dates-only Ollama model, picked
+  by `OLLAMA_DATES_MODEL` (default `qwen2.5:3b`).
+
+See `.scratch/lightweight-metadata-filters/plan.md` for the plan and results.

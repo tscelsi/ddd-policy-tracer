@@ -13,11 +13,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
-from collections.abc import Callable
-from datetime import UTC, datetime
+from collections.abc import Callable, Mapping
+from datetime import UTC, date, datetime
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 if str(REPOSITORY_ROOT) not in sys.path:
@@ -27,6 +28,7 @@ from ddd_policy_tracer.completion._evaluation.filter_extraction import (
     FILTER_DIMENSIONS,
     ExtractionEvaluation,
     FilterDimension,
+    ReplayedDateExtractor,
     evaluate_extractor,
     evaluation_record,
     format_comparison,
@@ -34,14 +36,26 @@ from ddd_policy_tracer.completion._evaluation.filter_extraction import (
 )
 from ddd_policy_tracer.completion.filtering.composite_extractor import (
     CompositeMetadataFilterExtractor,
+    FieldExtractionStrategy,
+    FirstAnswerStrategy,
 )
 from ddd_policy_tracer.completion.filtering.metadata_filter_extractor import (
     AbstractMetadataFilterExtractor,
 )
+from ddd_policy_tracer.completion.filtering.metadata_filters import MetadataFilterContext
 from ddd_policy_tracer.completion.filtering.rule_based_dates import RuleBasedDateStrategy
+from ddd_policy_tracer.completion.filtering.small_model_dates import OllamaDateStrategy
+from ddd_policy_tracer.completion.page_context import PageContextPrompt
 
 DEFAULT_FIXTURE_PATH = REPOSITORY_ROOT / "scripts" / "metadata_filter_cases.json"
 DEFAULT_REPORT_DIR = REPOSITORY_ROOT / "logs" / "metadata_filter_eval"
+CORPUS_START = date(2024, 2, 6)
+"""First sitting day in the evaluation corpus (data/new4.db)."""
+
+
+def _rule_dates() -> RuleBasedDateStrategy:
+    """Build the rule-based date strategy with the evaluation corpus's coverage."""
+    return RuleBasedDateStrategy(corpus_start=CORPUS_START)
 
 
 def _llm() -> AbstractMetadataFilterExtractor:
@@ -55,19 +69,65 @@ def _llm() -> AbstractMetadataFilterExtractor:
     return create_metadata_filter_extractor()
 
 
+def _small_dates() -> OllamaDateStrategy:
+    """Build the dates-only small model; OLLAMA_DATES_MODEL picks it (default qwen2.5:3b)."""
+    return OllamaDateStrategy(
+        os.environ.get("OLLAMA_DATES_MODEL", "qwen2.5:3b"),
+        host=os.environ.get("OLLAMA_HOST"),
+    )
+
+
 STRATEGIES: dict[str, Callable[[], AbstractMetadataFilterExtractor]] = {
     # Nothing extracted: the floor every strategy should beat.
     "empty": lambda: CompositeMetadataFilterExtractor([]),
     # The configured Ollama or OpenAI extractor used in production.
     "llm": _llm,
     # Deterministic strategies only; dimensions without one stay empty.
-    "rules": lambda: CompositeMetadataFilterExtractor([RuleBasedDateStrategy()]),
+    "rules": lambda: CompositeMetadataFilterExtractor([_rule_dates()]),
     # Rule-based dates, with the language model for everything else and deferred dates.
     "llm+rule-dates": lambda: CompositeMetadataFilterExtractor(
-        [RuleBasedDateStrategy()],
+        [_rule_dates()],
         fallback=_llm(),
     ),
+    # A small local model for dates only, through Ollama.
+    "small-dates": lambda: CompositeMetadataFilterExtractor([_small_dates()]),
+    # Rule-based dates, handing only the questions they defer on to the small model.
+    "rules+small-dates": lambda: CompositeMetadataFilterExtractor(
+        [FirstAnswerStrategy([_rule_dates(), _small_dates()])],
+    ),
 }
+
+
+class _CountingStrategy:
+    """Count how often a field strategy defers, to show how often a fallback is needed."""
+
+    def __init__(self, strategy: FieldExtractionStrategy) -> None:
+        """Wrap a field strategy."""
+        self._strategy = strategy
+        self.name = strategy.name
+        self.fields = strategy.fields
+        self.calls = 0
+        self.deferrals = 0
+
+    def extract(
+        self,
+        question: str,
+        *,
+        reference_date: date,
+        context: MetadataFilterContext | None = None,
+        page_context: PageContextPrompt | None = None,
+    ) -> Mapping[str, Any] | None:
+        """Delegate and count deferrals."""
+        self.calls += 1
+        result = self._strategy.extract(
+            question,
+            reference_date=reference_date,
+            context=context,
+            page_context=page_context,
+        )
+        if result is None:
+            self.deferrals += 1
+        return result
 
 
 def main() -> int:
@@ -76,8 +136,10 @@ def main() -> int:
     parser.add_argument(
         "--strategy",
         action="append",
-        choices=sorted(STRATEGIES),
-        help="Strategy to evaluate; repeat to compare. Defaults to empty and rules.",
+        help=(
+            f"Strategy to evaluate; repeat to compare. One of {', '.join(sorted(STRATEGIES))}"
+            " (and replay, rules+replay with --replay). Defaults to empty and rules."
+        ),
     )
     parser.add_argument(
         "--dimension",
@@ -94,6 +156,14 @@ def main() -> int:
     )
     parser.add_argument("--fixture", type=Path, default=DEFAULT_FIXTURE_PATH)
     parser.add_argument("--report-dir", type=Path, default=DEFAULT_REPORT_DIR)
+    parser.add_argument(
+        "--replay",
+        type=Path,
+        help=(
+            "A saved report: adds 'replay' (its first strategy's dates, replayed) and "
+            "'rules+replay' (rule-based dates falling back to the replay) without model calls."
+        ),
+    )
     parser.add_argument(
         "--show-failures",
         action="store_true",
@@ -113,18 +183,41 @@ def main() -> int:
         print("No cases match the given filters.")
         return 1
 
+    strategies = dict(STRATEGIES)
+    counters: dict[str, _CountingStrategy] = {}
+    if args.replay is not None:
+        record = json.loads(args.replay.read_text(encoding="utf-8"))["strategies"][0]
+        all_cases = load_cases(json.loads(args.fixture.read_text(encoding="utf-8")))
+        replay = ReplayedDateExtractor(record, all_cases)
+        counters["rules+replay"] = _CountingStrategy(_rule_dates())
+        strategies["replay"] = lambda: CompositeMetadataFilterExtractor([], fallback=replay)
+        strategies["rules+replay"] = lambda: CompositeMetadataFilterExtractor(
+            [counters["rules+replay"]],
+            fallback=replay,
+        )
+    counters["rules"] = _CountingStrategy(_rule_dates())
+    strategies["rules"] = lambda: CompositeMetadataFilterExtractor([counters["rules"]])
+
     dimensions = cast(
         "tuple[FilterDimension, ...]",
         tuple(args.dimension or FILTER_DIMENSIONS),
     )
     evaluations: list[ExtractionEvaluation] = []
     for name in args.strategy or ["empty", "rules"]:
+        if name not in strategies:
+            parser.error(f"unknown strategy {name!r}; --replay adds replay strategies")
         print(f"Evaluating {name} on {len(cases)} cases...", file=sys.stderr)
         evaluations.append(
-            evaluate_extractor(name, STRATEGIES[name](), cases, dimensions=dimensions),
+            evaluate_extractor(name, strategies[name](), cases, dimensions=dimensions),
         )
 
     print(format_comparison(evaluations))
+    for name, counter in counters.items():
+        if counter.calls:
+            print(
+                f"{name}: rule-based dates deferred on {counter.deferrals} of"
+                f" {counter.calls} questions",
+            )
     if args.show_failures:
         for evaluation in evaluations:
             print(f"\n== {evaluation.strategy}: {len(evaluation.failures)} failing cases ==")

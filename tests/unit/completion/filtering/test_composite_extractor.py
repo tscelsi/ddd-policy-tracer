@@ -10,6 +10,7 @@ import pytest
 
 from ddd_policy_tracer.completion.filtering.composite_extractor import (
     CompositeMetadataFilterExtractor,
+    FirstAnswerStrategy,
 )
 from ddd_policy_tracer.completion.filtering.metadata_filters import (
     MetadataFilterContext,
@@ -109,3 +110,20 @@ def test_two_strategies_cannot_own_the_same_field() -> None:
         CompositeMetadataFilterExtractor(
             [_Strategy({"date_from"}, {}), _Strategy({"date_from"}, {})],
         )
+
+
+def test_a_chain_keeps_the_first_answer_and_skips_later_strategies() -> None:
+    """Ask the costlier strategy only when the cheaper one defers."""
+    later = _Strategy({"date_from", "date_to"}, {"date_from": date(2020, 1, 1), "date_to": None})
+    chain = FirstAnswerStrategy([_Strategy({"date_from", "date_to"}, None), later])
+
+    result = chain.extract("q", reference_date=REFERENCE)
+
+    assert result == {"date_from": date(2020, 1, 1), "date_to": None}
+
+
+def test_a_chain_defers_when_every_strategy_defers() -> None:
+    """Leave the field to the composite's fallback when no strategy answers."""
+    chain = FirstAnswerStrategy([_Strategy({"date_from", "date_to"}, None)])
+
+    assert chain.extract("q", reference_date=REFERENCE) is None

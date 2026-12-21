@@ -7,6 +7,7 @@ from datetime import date
 from pathlib import Path
 
 from ddd_policy_tracer.completion._evaluation.filter_extraction import (
+    ReplayedDateExtractor,
     evaluate_extractor,
     format_comparison,
     load_cases,
@@ -173,3 +174,35 @@ def test_the_summary_reports_edge_cases_and_families_separately() -> None:
     assert "== Core cases: 1 cases ==" in summary
     assert "== Edge cases (edge_* families): 1 cases ==" in summary
     assert "edge_dates" in summary
+
+
+def test_replay_reproduces_a_report_without_calling_the_strategy() -> None:
+    """Replay exact cases from the expectation and mismatches from what was produced."""
+    payload = {
+        "reference_date": "2026-11-26",
+        "cases": [
+            {
+                "case_id": "a",
+                "family": "f",
+                "question": "qa",
+                "expected": {"date_from": "2025-01-01"},
+            },
+            {"case_id": "b", "family": "f", "question": "qb", "expected": {}},
+        ],
+    }
+    cases = load_cases(payload)
+    record = {
+        "cases": [
+            {"case_id": "a", "error": None, "mismatches": {}},
+            {
+                "case_id": "b",
+                "error": None,
+                "mismatches": {"dates": {"expected": [], "predicted": ["from 2024-01-01"]}},
+            },
+        ],
+    }
+
+    replay = ReplayedDateExtractor(record, cases)
+
+    assert replay.extract("qa", reference_date=date(2026, 11, 26)).date_from == date(2025, 1, 1)
+    assert replay.extract("qb", reference_date=date(2026, 11, 26)).date_from == date(2024, 1, 1)
