@@ -8,6 +8,7 @@ extractor on dates alone.
 
 from __future__ import annotations
 
+import logging
 import re
 import statistics
 import unicodedata
@@ -28,6 +29,8 @@ from ddd_policy_tracer.completion.filtering.metadata_filters import (
     MetadataFilterExtraction,
 )
 from ddd_policy_tracer.completion.page_context import PageContextPrompt
+
+logger = logging.getLogger(__name__)
 
 FilterDimension = Literal[
     "dates",
@@ -293,7 +296,11 @@ def evaluate_extractor(
 ) -> ExtractionEvaluation:
     """Run one extraction strategy over every case and score each filter dimension."""
     results = []
-    for case in cases:
+    cases = tuple(cases)
+    total = len(cases)
+    width = len(str(total))
+    run_started = clock()
+    for number, case in enumerate(cases, start=1):
         started = clock()
         error: str | None = None
         extraction: MetadataFilterExtraction | None = None
@@ -307,21 +314,61 @@ def evaluate_extractor(
         except Exception as exc:
             error = f"{type(exc).__name__}: {exc}"
         seconds = clock() - started
-        results.append(
-            CaseResult(
-                case_id=case.case_id,
-                family=case.family,
-                question=case.question,
-                seconds=seconds,
-                scores=score_extraction(case, extraction),
-                error=error,
-            ),
+        result = CaseResult(
+            case_id=case.case_id,
+            family=case.family,
+            question=case.question,
+            seconds=seconds,
+            scores=score_extraction(case, extraction),
+            error=error,
         )
+        results.append(result)
+        _log_case_progress(
+            strategy, number, total, width, result, clock() - run_started, dimensions,
+        )
+    logger.info(
+        "[%s] done: %d cases in %.1fs, %d exact, %d errors",
+        strategy,
+        total,
+        clock() - run_started,
+        sum(1 for result in results if result.error is None and _is_exact(result, dimensions)),
+        sum(1 for result in results if result.error is not None),
+    )
     return ExtractionEvaluation(
         strategy=strategy,
         results=tuple(results),
         dimensions=tuple(dimensions),
     )
+
+
+def _is_exact(result: CaseResult, dimensions: Sequence[FilterDimension]) -> bool:
+    """Report whether every scored dimension of a case came out right."""
+    return all(score.exact for dimension, score in result.scores.items() if dimension in dimensions)
+
+
+def _log_case_progress(
+    strategy: str,
+    number: int,
+    total: int,
+    width: int,
+    result: CaseResult,
+    elapsed: float,
+    dimensions: Sequence[FilterDimension],
+) -> None:
+    """Log one finished case with its outcome, timing and an estimate of time left."""
+    remaining = elapsed / number * (total - number)
+    progress = f"[{strategy}] {number:>{width}}/{total}"
+    timing = f"{result.seconds:.2f}s, ~{remaining:.0f}s left"
+    if result.error is not None:
+        logger.warning("%s %s ERROR (%s): %s", progress, result.case_id, timing, result.error)
+        return
+    wrong = sorted(
+        dimension
+        for dimension, score in result.scores.items()
+        if dimension in dimensions and not score.exact
+    )
+    outcome = "ok" if not wrong else "miss " + ",".join(wrong)
+    logger.info("%s %s %s (%s)", progress, result.case_id, outcome, timing)
 
 
 def score_extraction(

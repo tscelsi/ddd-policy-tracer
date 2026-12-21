@@ -103,6 +103,11 @@ class BillNameResolver(AbstractBaseResolver):
         return self._bills
 
 
+def matching_bills(bill_name: str, bills: Sequence[Bill]) -> dict[str, str]:
+    """Map each bill a name could refer to by ID to its canonical name, preferring exact titles."""
+    return _narrow_matches(bill_name, _matching_bills(bill_name, bills))
+
+
 def _narrow_matches(bill_name: str, matches: dict[str, str]) -> dict[str, str]:
     """Prefer bills whose full title or ID is exactly the requested name."""
     query_tokens = _tokens(bill_name)
