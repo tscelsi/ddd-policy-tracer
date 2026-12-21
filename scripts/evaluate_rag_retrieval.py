@@ -20,6 +20,7 @@ from ddd_policy_tracer.app import (
     create_answer_generator,
     create_metadata_filter_extractor,
     load_app_environment,
+    load_name_catalogs,
 )
 from ddd_policy_tracer.completion._evaluation.main import (
     EvaluationReport,
@@ -54,16 +55,19 @@ async def _run(
     with fixture_path.open(encoding="utf-8") as fixture_file:
         cases: list[dict[str, Any]] = json.load(fixture_file)["cases"]
 
+    talker_repository = SQLiteTalkerRepository(database_path)
+    bill_repository = SQLiteBillRepository(database_path)
+    talkers, bills = await load_name_catalogs(talker_repository, bill_repository)
     with SQLiteHybridRetriever(database_path) as retriever:
         completion_service = RagCompletionService(
             retriever=retriever,
             embedding_service=EmbeddingService.get_instance(),
             synthesizer=AnswerSynthesizer(create_answer_generator()),
-            metadata_filter_extractor=create_metadata_filter_extractor(),
+            metadata_filter_extractor=create_metadata_filter_extractor(talkers, bills),
             resolver_manager=ResolverManager(
                 resolvers=[
-                    TalkerNameResolver(SQLiteTalkerRepository(database_path)),
-                    BillNameResolver(SQLiteBillRepository(database_path)),
+                    TalkerNameResolver(talker_repository),
+                    BillNameResolver(bill_repository),
                 ],
             ),
         )
@@ -92,8 +96,7 @@ async def _run(
         )
         for stage, energy in footprint.energy_wh_by_stage.items():
             print(
-                f"  {stage}: {energy:.2f} Wh, "
-                f"{footprint.water_ml_by_stage[stage]:.1f} mL",
+                f"  {stage}: {energy:.2f} Wh, {footprint.water_ml_by_stage[stage]:.1f} mL",
             )
     for section, section_cases in (("CORE", report.core_cases), ("GAP", report.gap_cases)):
         for case in section_cases:

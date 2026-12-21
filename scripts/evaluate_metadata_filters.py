@@ -76,12 +76,12 @@ def _rule_dates() -> RuleBasedDateStrategy:
 def _llm() -> AbstractMetadataFilterExtractor:
     """Build the production language-model extractor from the app's environment."""
     from ddd_policy_tracer.app import (
-        create_metadata_filter_extractor,
+        create_llm_metadata_filter_extractor,
         load_app_environment,
     )
 
     load_app_environment()
-    return create_metadata_filter_extractor()
+    return create_llm_metadata_filter_extractor()
 
 
 _CATALOG: dict[str, Any] = {}

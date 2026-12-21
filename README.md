@@ -53,7 +53,11 @@ is made.
 
 Speaker and bill names are resolved against the `hansard_talkers` and
 `hansard_bills` tables in the same SQLite database (`RAG_DATABASE_PATH`). The
-talker catalog is loaded only when a question requests a speaker filter. Date filters
+talker and bill catalogs are loaded at startup, and speaker and bill filters
+come from matching the question against them; the LLM extractor fills the other
+filters, and speakers or bills when catalog matching defers (comparisons, role
+references such as "the Opposition Leader", described bills, follow-ups). Set
+`RAG_METADATA_NAMES=llm` to take speakers and bills from the LLM again. Date filters
 use inclusive Australia/Canberra calendar dates; relative periods are resolved
 against the current Canberra date. Party, house, chamber, bill, and debate
 filters are not yet supported and trigger a clarification response when

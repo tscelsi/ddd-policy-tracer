@@ -4,13 +4,24 @@ from __future__ import annotations
 
 import pytest
 
-from ddd_policy_tracer.app import create_answer_generator, create_query_variant_drafter
+from ddd_policy_tracer.app import (
+    create_answer_generator,
+    create_metadata_filter_extractor,
+    create_query_variant_drafter,
+)
 from ddd_policy_tracer.completion._evaluation.query_variants import (
     OllamaQueryVariantDrafter,
     OpenAIQueryVariantDrafter,
 )
+from ddd_policy_tracer.completion.filtering.composite_extractor import (
+    CompositeMetadataFilterExtractor,
+)
+from ddd_policy_tracer.completion.filtering.metadata_filter_extractor import (
+    OllamaMetadataFilterExtractor,
+)
 from ddd_policy_tracer.completion.synthesis.generators.ollama_generator import OllamaAnswerGenerator
 from ddd_policy_tracer.completion.synthesis.generators.openai_generator import OpenAIAnswerGenerator
+from ddd_policy_tracer.ingestion.hansard.models import Bill, Talker
 
 
 def test_ollama_remains_the_default_answer_generator(
@@ -74,3 +85,42 @@ def test_query_drafter_uses_the_configured_openai_answer_model(
 
     assert isinstance(drafter, OpenAIQueryVariantDrafter)
     assert drafter.model == "review-model"
+
+
+def _talker() -> Talker:
+    return Talker(
+        id="1",
+        name="Haines, Helen",
+        first_name="Helen",
+        last_name="Haines",
+        electorate=None,
+        party=None,
+    )
+
+
+def test_metadata_filters_use_the_catalogs_for_speakers_and_bills(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """With catalogs loaded, speakers and bills come from catalog matching, the rest the LLM."""
+    monkeypatch.delenv("RAG_ANSWER_GENERATOR", raising=False)
+    monkeypatch.delenv("RAG_METADATA_NAMES", raising=False)
+
+    extractor = create_metadata_filter_extractor(
+        [_talker()],
+        [Bill(id="b1", name="Repeal Net Zero Bill 2025")],
+    )
+
+    assert isinstance(extractor, CompositeMetadataFilterExtractor)
+
+
+def test_metadata_filters_fall_back_to_the_llm_without_catalogs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An empty catalog, or RAG_METADATA_NAMES=llm, keeps the LLM extractor alone."""
+    monkeypatch.delenv("RAG_ANSWER_GENERATOR", raising=False)
+    monkeypatch.delenv("RAG_METADATA_NAMES", raising=False)
+    assert isinstance(create_metadata_filter_extractor(), OllamaMetadataFilterExtractor)
+
+    monkeypatch.setenv("RAG_METADATA_NAMES", "llm")
+    extractor = create_metadata_filter_extractor([_talker()], [])
+    assert isinstance(extractor, OllamaMetadataFilterExtractor)
