@@ -1275,6 +1275,1046 @@
       },
       "review_status": "draft",
       "note": "Outside the corpus, but the speaker filter still applies."
+    },
+    {
+      "case_id": "speaker-whole-record",
+      "family": "speaker",
+      "question": "Show me everything Allegra Spender has said about superannuation.",
+      "expected": {
+        "speakers": [
+          "Allegra Spender"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "speaker-hyphenated",
+      "family": "speaker",
+      "question": "What did Steph Hodgins-May say about gas exports?",
+      "expected": {
+        "speakers": [
+          "Steph Hodgins-May"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "speaker-two-with-month",
+      "family": "combined",
+      "question": "What did David Littleproud and Matthew Canavan say about gas in October 2025?",
+      "expected": {
+        "speakers": [
+          "David Littleproud",
+          "Matthew Canavan"
+        ],
+        "date_from": "2025-10-01",
+        "date_to": "2025-10-31"
+      },
+      "review_status": "draft",
+      "note": "No comparison wording, so one OR speaker filter rather than lanes."
+    },
+    {
+      "case_id": "combined-speaker-bill-range",
+      "family": "combined",
+      "question": "What did Zali Steggall say about the Environment Protection Reform Bill 2025 between September and November 2025?",
+      "expected": {
+        "speakers": [
+          "Zali Steggall"
+        ],
+        "bills": [
+          "Environment Protection Reform Bill 2025"
+        ],
+        "date_from": "2025-09-01",
+        "date_to": "2025-11-30"
+      },
+      "review_status": "draft",
+      "note": "The year after the second month applies to both months."
+    },
+    {
+      "case_id": "combined-honorific-bill",
+      "family": "combined",
+      "question": "Speeches about the Domestic Gas Reservation Bill 2026 from Senator Pocock",
+      "expected": {
+        "speakers": [
+          "David Pocock"
+        ],
+        "bills": [
+          "Domestic Gas Reservation Bill 2026"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "combined-bill-year",
+      "family": "combined",
+      "question": "Which members spoke on the Fair Work Amendment (Protecting Penalty and Overtime Rates) Bill 2025 in 2025?",
+      "expected": {
+        "bills": [
+          "Fair Work Amendment (Protecting Penalty and Overtime Rates) Bill 2025"
+        ],
+        "date_from": "2025-01-01",
+        "date_to": "2025-12-31"
+      },
+      "review_status": "draft",
+      "note": "The title's year is not the filter; the trailing 'in 2025' is."
+    },
+    {
+      "case_id": "combined-speaker-rolling",
+      "family": "combined",
+      "question": "Give me Tammy Tyrrell's speeches from the last three months.",
+      "expected": {
+        "speakers": [
+          "Tammy Tyrrell"
+        ],
+        "date_from": "2026-08-26",
+        "date_to": "2026-11-26"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "date-yesterday-ley",
+      "family": "date_relative",
+      "question": "What did Sussan Ley say yesterday?",
+      "expected": {
+        "speakers": [
+          "Sussan Ley"
+        ],
+        "date_from": "2026-11-25",
+        "date_to": "2026-11-25"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "bill-most-recent-speaker",
+      "family": "date_trap",
+      "question": "Who spoke most recently on the Domestic Gas Reservation Bill 2026?",
+      "expected": {
+        "bills": [
+          "Domestic Gas Reservation Bill 2026"
+        ]
+      },
+      "review_status": "draft",
+      "note": "Ordering, not a date range."
+    },
+    {
+      "case_id": "lanes-compare-with-shared-period",
+      "family": "lanes_comparison",
+      "question": "Compare Tony Pasin and Ted O'Brien on nuclear energy over the last 12 months.",
+      "expected": {
+        "date_from": "2025-11-26",
+        "date_to": "2026-11-26",
+        "evidence_lanes": [
+          {
+            "speakers": [
+              "Tony Pasin"
+            ],
+            "date_from": null,
+            "date_to": null
+          },
+          {
+            "speakers": [
+              "Ted O'Brien"
+            ],
+            "date_from": null,
+            "date_to": null
+          }
+        ]
+      },
+      "review_status": "draft",
+      "note": "The period constrains both lanes, so it sits at the top level."
+    },
+    {
+      "case_id": "lanes-bill-evolve-months",
+      "family": "lanes_chronology",
+      "question": "How did debate on the Scrap Net Zero (Cheaper Energy) Bill 2026 evolve over October and November 2026?",
+      "expected": {
+        "bills": [
+          "Scrap Net Zero (Cheaper Energy) Bill 2026"
+        ],
+        "evidence_lanes": [
+          {
+            "speakers": [],
+            "date_from": "2026-10-01",
+            "date_to": "2026-10-31"
+          },
+          {
+            "speakers": [],
+            "date_from": "2026-11-01",
+            "date_to": "2026-11-30"
+          }
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "unsupported-in-the-senate",
+      "family": "unsupported",
+      "question": "What did Kerrynne Liddle say in the Senate about Indigenous housing?",
+      "expected": {
+        "speakers": [
+          "Kerrynne Liddle"
+        ],
+        "unsupported": [
+          "house"
+        ]
+      },
+      "review_status": "draft",
+      "note": "Liddle is a senator, so the house filter is redundant but still explicit. Decide whether a redundant house filter should be flagged."
+    },
+    {
+      "case_id": "page-speech-summarise",
+      "family": "page_context",
+      "question": "Summarise this speech.",
+      "expected": {
+        "page_context_role": "scope"
+      },
+      "review_status": "draft",
+      "page_context": {
+        "kind": "speech",
+        "label": "Kate Chaney, Environment Protection Reform Bill 2025, second reading, 4 November 2025"
+      }
+    },
+    {
+      "case_id": "doc-seed-same-case",
+      "family": "seed_document",
+      "question": "Are there other speeches that make the same case as Helen Haines's speech opposing the Repeal Net Zero Bill 2025?",
+      "expected": {
+        "seed_documents": [
+          "Helen Haines's speech opposing the Repeal Net Zero Bill 2025"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "doc-source-from",
+      "family": "source_document",
+      "question": "From Zali Steggall's speech on the Domestic Gas Reservation Bill 2026, what did she say about exports?",
+      "expected": {
+        "source_documents": [
+          "Zali Steggall's speech on the Domestic Gas Reservation Bill 2026"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "followup-add-house",
+      "family": "followup",
+      "question": "What was said about this bill?",
+      "expected": {
+        "bills": [
+          "Repeal Net Zero Bill 2025"
+        ],
+        "unsupported": [
+          "house"
+        ]
+      },
+      "review_status": "draft",
+      "followup": {
+        "applied_filters": {
+          "bills": [
+            {
+              "id": "bill-placeholder-nz",
+              "name": "Repeal Net Zero Bill 2025"
+            }
+          ]
+        },
+        "correction": "Only Senate speeches please."
+      }
+    },
+    {
+      "case_id": "none-outside-corpus",
+      "family": "no_filter",
+      "question": "Has anyone mentioned a pink inflatable elephant?",
+      "expected": {},
+      "review_status": "draft"
+    },
+    {
+      "case_id": "edge-event-anchor-election",
+      "family": "edge_dates",
+      "question": "What has Helen Haines said about energy since the 2025 federal election?",
+      "expected": {
+        "speakers": [
+          "Helen Haines"
+        ],
+        "date_from": "2025-05-03",
+        "date_to": null
+      },
+      "review_status": "draft",
+      "note": "Needs the election date (3 May 2025)."
+    },
+    {
+      "case_id": "edge-negated-recency",
+      "family": "edge_dates",
+      "question": "Not just recently: across the whole record, what has Kevin Hogan said about net zero?",
+      "expected": {
+        "speakers": [
+          "Kevin Hogan"
+        ]
+      },
+      "review_status": "draft",
+      "note": "'recently' is negated, so no date filter."
+    },
+    {
+      "case_id": "edge-corrected-year-inline",
+      "family": "edge_dates",
+      "question": "Not 2024, what did Helen Haines say in 2025 about childcare?",
+      "expected": {
+        "speakers": [
+          "Helen Haines"
+        ],
+        "date_from": "2025-01-01",
+        "date_to": "2025-12-31"
+      },
+      "review_status": "draft",
+      "note": "The first year is rejected in the same sentence."
+    },
+    {
+      "case_id": "edge-spelled-out-day",
+      "family": "edge_dates",
+      "question": "What did Sussan Ley say on the twenty-fifth of November 2025?",
+      "expected": {
+        "speakers": [
+          "Sussan Ley"
+        ],
+        "date_from": "2025-11-25",
+        "date_to": "2025-11-25"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "edge-year-before-last",
+      "family": "edge_dates",
+      "question": "What was said about housing the year before last?",
+      "expected": {
+        "date_from": "2024-01-01",
+        "date_to": "2024-12-31"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "edge-half-year",
+      "family": "edge_dates",
+      "question": "What was said about gas prices in the second half of 2025?",
+      "expected": {
+        "date_from": "2025-07-01",
+        "date_to": "2025-12-31"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "edge-quarter",
+      "family": "edge_dates",
+      "question": "What did Matthew Canavan say about coal in Q3 2025?",
+      "expected": {
+        "speakers": [
+          "Matthew Canavan"
+        ],
+        "date_from": "2025-07-01",
+        "date_to": "2025-09-30"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "edge-season",
+      "family": "edge_dates",
+      "question": "What did members say about bushfire preparedness over the 2025-26 summer?",
+      "expected": {
+        "date_from": "2025-12-01",
+        "date_to": "2026-02-28"
+      },
+      "review_status": "draft",
+      "note": "Australian summer, December to February. Not a financial year."
+    },
+    {
+      "case_id": "edge-misspelled-month",
+      "family": "edge_dates",
+      "question": "What did Helen Haines say in Feburary 2025?",
+      "expected": {
+        "speakers": [
+          "Helen Haines"
+        ],
+        "date_from": "2025-02-01",
+        "date_to": "2025-02-28"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "edge-lowercase",
+      "family": "edge_dates",
+      "question": "what did helen haines say in march 2025 about water",
+      "expected": {
+        "speakers": [
+          "Helen Haines"
+        ],
+        "date_from": "2025-03-01",
+        "date_to": "2025-03-31"
+      },
+      "review_status": "draft",
+      "note": "All lowercase."
+    },
+    {
+      "case_id": "edge-recent-as-topic",
+      "family": "edge_dates",
+      "question": "What did members say about support for recently arrived migrants?",
+      "expected": {},
+      "review_status": "draft",
+      "note": "'recently arrived' describes the migrants, not the period."
+    },
+    {
+      "case_id": "edge-period-as-topic",
+      "family": "edge_dates",
+      "question": "What did Sarah Witty say about the past ten years of housing policy?",
+      "expected": {
+        "speakers": [
+          "Sarah Witty"
+        ]
+      },
+      "review_status": "draft",
+      "note": "The decade is the subject of the speech, not a search window."
+    },
+    {
+      "case_id": "edge-distractor-context-year",
+      "family": "edge_dates",
+      "question": "In 2024 there was a big fight over gas reservation. What has Matthew Canavan said about it recently?",
+      "expected": {
+        "speakers": [
+          "Matthew Canavan"
+        ],
+        "date_from": "2026-08-28",
+        "date_to": "2026-11-26"
+      },
+      "review_status": "draft",
+      "note": "The 2024 sentence is background."
+    },
+    {
+      "case_id": "edge-hypothetical-year",
+      "family": "edge_dates",
+      "question": "If the Repeal Net Zero Bill 2025 had passed in 2025, what did members predict would happen?",
+      "expected": {
+        "bills": [
+          "Repeal Net Zero Bill 2025"
+        ]
+      },
+      "review_status": "draft",
+      "note": "'had passed in 2025' is a hypothetical, not a search window."
+    },
+    {
+      "case_id": "edge-quoted-phrase",
+      "family": "edge_dates",
+      "question": "Who said \"the past twelve months have been brutal for families\"?",
+      "expected": {},
+      "review_status": "draft",
+      "note": "The period is inside a quotation being searched for."
+    },
+    {
+      "case_id": "edge-historical-year-topic",
+      "family": "edge_dates",
+      "question": "What did members say about the 1975 dismissal?",
+      "expected": {},
+      "review_status": "draft",
+      "note": "1975 names a historical event, before the corpus starts."
+    },
+    {
+      "case_id": "edge-named-budget",
+      "family": "edge_dates",
+      "question": "What did Ted O'Brien say about the 2024-25 Budget?",
+      "expected": {
+        "speakers": [
+          "Ted O'Brien"
+        ]
+      },
+      "review_status": "draft",
+      "note": "A named budget is a topic, unlike 'the budget in 2025-26'. Decide whether these two conventions should differ."
+    },
+    {
+      "case_id": "edge-date-in-other-clause",
+      "family": "edge_dates",
+      "question": "Which bill introduced in 2024 did Kate Chaney say she would amend this year?",
+      "expected": {
+        "speakers": [
+          "Kate Chaney"
+        ],
+        "date_from": "2026-01-01",
+        "date_to": "2026-11-26"
+      },
+      "review_status": "draft",
+      "note": "2024 describes the bill; 'this year' scopes the speeches."
+    },
+    {
+      "case_id": "edge-nickname",
+      "family": "edge_speakers",
+      "question": "What has Albo said about housing?",
+      "expected": {
+        "speakers": [
+          "Anthony Albanese"
+        ]
+      },
+      "review_status": "draft",
+      "note": "Nickname for the Prime Minister."
+    },
+    {
+      "case_id": "edge-role-reference",
+      "family": "edge_speakers",
+      "question": "What has the Opposition Leader said about energy prices lately?",
+      "expected": {
+        "speakers": [
+          "Sussan Ley"
+        ],
+        "date_from": "2026-08-28",
+        "date_to": "2026-11-26"
+      },
+      "review_status": "draft",
+      "note": "Needs to know who holds the role. Decide whether roles should resolve or ask."
+    },
+    {
+      "case_id": "edge-electorate-to-speaker",
+      "family": "edge_speakers",
+      "question": "What did the senator for the ACT who sits on the crossbench say about gas?",
+      "expected": {
+        "speakers": [
+          "David Pocock"
+        ]
+      },
+      "review_status": "draft",
+      "note": "Needs world knowledge. Decide whether descriptions should resolve or be flagged unsupported."
+    },
+    {
+      "case_id": "edge-speaker-exclusion",
+      "family": "edge_speakers",
+      "question": "What did crossbenchers other than Helen Haines say about the Repeal Net Zero Bill 2025?",
+      "expected": {
+        "bills": [
+          "Repeal Net Zero Bill 2025"
+        ],
+        "unsupported": [
+          "grouping",
+          "speaker_exclusion"
+        ]
+      },
+      "review_status": "draft",
+      "note": "Haines is excluded, not searched."
+    },
+    {
+      "case_id": "edge-apart-from",
+      "family": "edge_speakers",
+      "question": "Apart from Matthew Canavan, who argued for gas reservation?",
+      "expected": {
+        "unsupported": [
+          "speaker_exclusion"
+        ]
+      },
+      "review_status": "draft",
+      "note": "Excluding a speaker is not supported."
+    },
+    {
+      "case_id": "edge-name-as-modifier",
+      "family": "edge_speakers",
+      "question": "What did Kate Chaney say about the Pocock amendments?",
+      "expected": {
+        "speakers": [
+          "Kate Chaney"
+        ]
+      },
+      "review_status": "draft",
+      "note": "'Pocock amendments' names amendments, not a speaker."
+    },
+    {
+      "case_id": "edge-pronoun-in-question",
+      "family": "edge_speakers",
+      "question": "Kevin Hogan spoke on net zero in 2024. What did he say about it this year?",
+      "expected": {
+        "speakers": [
+          "Kevin Hogan"
+        ],
+        "date_from": "2026-01-01",
+        "date_to": "2026-11-26"
+      },
+      "review_status": "draft",
+      "note": "'he' refers back to Hogan; 2024 is background."
+    },
+    {
+      "case_id": "edge-reported-speech",
+      "family": "edge_speakers",
+      "question": "Did Zali Steggall respond to Peter Dutton's claims about nuclear costs?",
+      "expected": {
+        "speakers": [
+          "Zali Steggall"
+        ]
+      },
+      "review_status": "draft",
+      "note": "Dutton's claims are the subject."
+    },
+    {
+      "case_id": "edge-possessive-target",
+      "family": "edge_speakers",
+      "question": "What did Larissa Waters say about Sussan Ley's energy policy?",
+      "expected": {
+        "speakers": [
+          "Larissa Waters"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "edge-bill-by-description",
+      "family": "edge_bills",
+      "question": "What did members say about the bill guaranteeing three days of childcare?",
+      "expected": {
+        "bills": [
+          "Early Childhood Education and Care (Three Day Guarantee) Bill 2025"
+        ]
+      },
+      "review_status": "draft",
+      "note": "Described, not named. The scorer matches on words, so a paraphrased name may still miss."
+    },
+    {
+      "case_id": "edge-ambiguous-bill-description",
+      "family": "edge_bills",
+      "question": "What did members say about the bill to scrap net zero?",
+      "expected": {
+        "clarification": true
+      },
+      "review_status": "draft",
+      "note": "Fits both the Repeal Net Zero Bill 2025 and the Scrap Net Zero (Cheaper Energy) Bill 2026. Decide whether this should ask or return both."
+    },
+    {
+      "case_id": "edge-bill-pronoun",
+      "family": "edge_bills",
+      "question": "The Domestic Gas Reservation Bill 2026 passed the House. What did David Littleproud say about it?",
+      "expected": {
+        "speakers": [
+          "David Littleproud"
+        ],
+        "bills": [
+          "Domestic Gas Reservation Bill 2026"
+        ]
+      },
+      "review_status": "draft",
+      "note": "'it' refers to the bill; 'the House' is not a house filter."
+    },
+    {
+      "case_id": "edge-bill-negated",
+      "family": "edge_bills",
+      "question": "Not the Scrap Net Zero (Cheaper Energy) Bill 2026, the other one: what did Rick Wilson say about the Repeal Net Zero Bill 2025?",
+      "expected": {
+        "speakers": [
+          "Rick Wilson"
+        ],
+        "bills": [
+          "Repeal Net Zero Bill 2025"
+        ]
+      },
+      "review_status": "draft",
+      "note": "The first bill is rejected."
+    },
+    {
+      "case_id": "edge-lanes-implicit",
+      "family": "edge_lanes",
+      "question": "Haines on the Repeal Net Zero Bill 2025, and Wilson on the same bill: where do they part ways?",
+      "expected": {
+        "bills": [
+          "Repeal Net Zero Bill 2025"
+        ],
+        "evidence_lanes": [
+          {
+            "speakers": [
+              "Helen Haines"
+            ],
+            "date_from": null,
+            "date_to": null
+          },
+          {
+            "speakers": [
+              "Rick Wilson"
+            ],
+            "date_from": null,
+            "date_to": null
+          }
+        ]
+      },
+      "review_status": "draft",
+      "note": "Comparison with no comparison keyword."
+    },
+    {
+      "case_id": "edge-lanes-event-anchored",
+      "family": "edge_lanes",
+      "question": "How did Kevin Hogan talk about nuclear power before and after the 2025 federal election?",
+      "expected": {
+        "speakers": [
+          "Kevin Hogan"
+        ],
+        "evidence_lanes": [
+          {
+            "speakers": [],
+            "date_from": null,
+            "date_to": "2025-05-02"
+          },
+          {
+            "speakers": [],
+            "date_from": "2025-05-03",
+            "date_to": null
+          }
+        ]
+      },
+      "review_status": "draft",
+      "note": "Needs the election date."
+    },
+    {
+      "case_id": "edge-lanes-relative-periods",
+      "family": "edge_lanes",
+      "question": "Has Sussan Ley's tone on energy shifted between last year and this year?",
+      "expected": {
+        "speakers": [
+          "Sussan Ley"
+        ],
+        "evidence_lanes": [
+          {
+            "speakers": [],
+            "date_from": "2025-01-01",
+            "date_to": "2025-12-31"
+          },
+          {
+            "speakers": [],
+            "date_from": "2026-01-01",
+            "date_to": "2026-11-26"
+          }
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "edge-lanes-speaker-per-period",
+      "family": "edge_lanes",
+      "question": "What did Tony Pasin say about net zero in 2024, and what has Ted O'Brien said since?",
+      "expected": {
+        "evidence_lanes": [
+          {
+            "speakers": [
+              "Tony Pasin"
+            ],
+            "date_from": "2024-01-01",
+            "date_to": "2024-12-31"
+          },
+          {
+            "speakers": [
+              "Ted O'Brien"
+            ],
+            "date_from": "2025-01-01",
+            "date_to": null
+          }
+        ]
+      },
+      "review_status": "draft",
+      "note": "'since' is relative to the first lane's period."
+    },
+    {
+      "case_id": "edge-not-a-comparison",
+      "family": "edge_lanes",
+      "question": "Do Helen Haines and Kate Chaney agree on the Environment Protection Reform Bill 2025?",
+      "expected": {
+        "speakers": [],
+        "bills": [
+          "Environment Protection Reform Bill 2025"
+        ],
+        "evidence_lanes": [
+          {
+            "speakers": [
+              "Helen Haines"
+            ],
+            "date_from": null,
+            "date_to": null
+          },
+          {
+            "speakers": [
+              "Kate Chaney"
+            ],
+            "date_from": null,
+            "date_to": null
+          }
+        ]
+      },
+      "review_status": "draft",
+      "note": "'agree' asks for a comparison even without 'compare' or 'differ'."
+    },
+    {
+      "case_id": "edge-unsupported-teals",
+      "family": "edge_unsupported",
+      "question": "What did the Teals say about the Environment Protection Reform Bill 2025?",
+      "expected": {
+        "bills": [
+          "Environment Protection Reform Bill 2025"
+        ],
+        "unsupported": [
+          "grouping"
+        ]
+      },
+      "review_status": "draft",
+      "note": "Informal grouping name."
+    },
+    {
+      "case_id": "edge-unsupported-backbench",
+      "family": "edge_unsupported",
+      "question": "What did government backbenchers say about the Domestic Gas Reservation Bill 2026?",
+      "expected": {
+        "bills": [
+          "Domestic Gas Reservation Bill 2026"
+        ],
+        "unsupported": [
+          "party",
+          "role"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "edge-unsupported-upper-house",
+      "family": "edge_unsupported",
+      "question": "What was said in the upper house about the Repeal Net Zero Bill 2025?",
+      "expected": {
+        "bills": [
+          "Repeal Net Zero Bill 2025"
+        ],
+        "unsupported": [
+          "house"
+        ]
+      },
+      "review_status": "draft",
+      "note": "Senate named indirectly."
+    },
+    {
+      "case_id": "edge-unsupported-estimates",
+      "family": "edge_unsupported",
+      "question": "In Senate estimates, what did David Pocock ask about gas?",
+      "expected": {
+        "speakers": [
+          "David Pocock"
+        ],
+        "unsupported": [
+          "debate_category"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "edge-party-as-topic",
+      "family": "edge_unsupported",
+      "question": "What did Helen Haines say about the Liberal Party's net zero policy?",
+      "expected": {
+        "speakers": [
+          "Helen Haines"
+        ]
+      },
+      "review_status": "draft",
+      "note": "The party is the subject, not a filter."
+    },
+    {
+      "case_id": "edge-house-as-topic",
+      "family": "edge_unsupported",
+      "question": "What did Kate Chaney say about reforming the House of Representatives?",
+      "expected": {
+        "speakers": [
+          "Kate Chaney"
+        ]
+      },
+      "review_status": "draft",
+      "note": "The House is the subject, not a filter."
+    },
+    {
+      "case_id": "edge-clarify-no-referent",
+      "family": "edge_clarification",
+      "question": "Compare them on net zero.",
+      "expected": {
+        "clarification": true
+      },
+      "review_status": "draft",
+      "note": "No page context, so 'them' has no referent."
+    },
+    {
+      "case_id": "edge-clarify-contradiction",
+      "family": "edge_clarification",
+      "question": "What did Helen Haines say last week in 2024?",
+      "expected": {
+        "clarification": true,
+        "speakers": [
+          "Helen Haines"
+        ]
+      },
+      "review_status": "draft",
+      "note": "'last week' and 2024 contradict each other."
+    },
+    {
+      "case_id": "edge-page-pronoun-only",
+      "family": "edge_page_context",
+      "question": "Has she been consistent on net zero?",
+      "expected": {
+        "page_context_role": "scope"
+      },
+      "review_status": "draft",
+      "page_context": {
+        "kind": "member",
+        "label": "Helen Haines"
+      },
+      "note": "Only a pronoun points at the page."
+    },
+    {
+      "case_id": "edge-page-bill-who",
+      "family": "edge_page_context",
+      "question": "Who opposed it?",
+      "expected": {
+        "page_context_role": "scope"
+      },
+      "review_status": "draft",
+      "page_context": {
+        "kind": "bill",
+        "label": "Repeal Net Zero Bill 2025"
+      }
+    },
+    {
+      "case_id": "edge-page-other-member",
+      "family": "edge_page_context",
+      "question": "What has Rick Wilson said about the same issues?",
+      "expected": {
+        "page_context_role": "seed",
+        "speakers": [
+          "Rick Wilson"
+        ]
+      },
+      "review_status": "draft",
+      "page_context": {
+        "kind": "member",
+        "label": "Helen Haines"
+      },
+      "note": "The page sets the topics; Wilson is the speaker."
+    },
+    {
+      "case_id": "edge-passage-seed-with-house",
+      "family": "edge_passage",
+      "question": "Does anyone in the Senate echo this claim?",
+      "expected": {
+        "page_context_role": "seed",
+        "passage_role": "seed",
+        "unsupported": [
+          "house"
+        ]
+      },
+      "review_status": "draft",
+      "page_context": {
+        "kind": "speech",
+        "label": "Kate Chaney, Environment Protection Reform Bill 2025, second reading, 4 November 2025",
+        "selected_passage": "The bill would cost every household $1,200 a year in higher power bills."
+      }
+    },
+    {
+      "case_id": "edge-passage-subject-casual",
+      "family": "edge_passage",
+      "question": "Hang on, is that number right?",
+      "expected": {
+        "page_context_role": "scope",
+        "passage_role": "subject"
+      },
+      "review_status": "draft",
+      "page_context": {
+        "kind": "speech",
+        "label": "Kate Chaney, Environment Protection Reform Bill 2025, second reading, 4 November 2025",
+        "selected_passage": "The bill would cost every household $1,200 a year in higher power bills."
+      }
+    },
+    {
+      "case_id": "edge-followup-add-speaker",
+      "family": "edge_followup",
+      "question": "What did Helen Haines say about the Repeal Net Zero Bill 2025?",
+      "expected": {
+        "speakers": [
+          "Helen Haines",
+          "Rick Wilson"
+        ],
+        "bills": [
+          "Repeal Net Zero Bill 2025"
+        ]
+      },
+      "review_status": "draft",
+      "followup": {
+        "applied_filters": {
+          "speakers": [
+            {
+              "id": "282335",
+              "name": "Helen Haines"
+            }
+          ],
+          "bills": [
+            {
+              "id": "bill-placeholder-nz",
+              "name": "Repeal Net Zero Bill 2025"
+            }
+          ]
+        },
+        "correction": "And Rick Wilson too."
+      }
+    },
+    {
+      "case_id": "edge-followup-drop-dates",
+      "family": "edge_followup",
+      "question": "What has Helen Haines said lately about aged care?",
+      "expected": {
+        "speakers": [
+          "Helen Haines"
+        ]
+      },
+      "review_status": "draft",
+      "followup": {
+        "applied_filters": {
+          "speakers": [
+            {
+              "id": "282335",
+              "name": "Helen Haines"
+            }
+          ],
+          "date_from": "2026-08-28",
+          "date_to": "2026-11-26"
+        },
+        "correction": "Forget the dates."
+      }
+    },
+    {
+      "case_id": "edge-followup-descriptive",
+      "family": "edge_followup",
+      "question": "What did Matthew Canavan say about gas?",
+      "expected": {
+        "speakers": [
+          "David Pocock"
+        ]
+      },
+      "review_status": "draft",
+      "followup": {
+        "applied_filters": {
+          "speakers": [
+            {
+              "id": "245212",
+              "name": "Matthew Canavan"
+            }
+          ]
+        },
+        "correction": "Not him, I meant the independent senator from the ACT."
+      },
+      "note": "Needs world knowledge to replace the speaker."
+    },
+    {
+      "case_id": "edge-followup-relative-shift",
+      "family": "edge_followup",
+      "question": "What was said about housing last month?",
+      "expected": {
+        "date_from": "2026-09-01",
+        "date_to": "2026-10-31"
+      },
+      "review_status": "draft",
+      "followup": {
+        "applied_filters": {
+          "date_from": "2026-10-01",
+          "date_to": "2026-10-31"
+        },
+        "correction": "Go back one more month as well."
+      },
+      "note": "Extends the applied range rather than replacing it."
     }
   ]
 }

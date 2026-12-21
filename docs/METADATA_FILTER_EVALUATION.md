@@ -29,6 +29,13 @@ names written before catalog resolution. Omitted dimensions mean nothing should
 be extracted. Cases start as `draft`; run with `--approved-only` once they are
 reviewed. Notes marked "Decide" encode a judgement call to confirm.
 
+Families starting `edge_` are cases that need language understanding or world
+knowledge: negation, event-anchored dates ("since the 2025 election"), periods
+that are the topic rather than the search window, nicknames and roles,
+excluded speakers, bills described rather than named, and comparisons without
+comparison keywords. Use `--family` to score them on their own, so that both
+rule-friendly and language-heavy cases are visible.
+
 The default reference date is the latest saved Hansard speech (26 Nov 2026), so
 "recently" means the 90 days ending then, matching the retrieval cases.
 
