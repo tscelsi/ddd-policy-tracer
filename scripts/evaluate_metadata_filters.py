@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import logging
 import os
 import sys
 from collections.abc import Callable, Mapping
@@ -61,6 +62,7 @@ from ddd_policy_tracer.ingestion.hansard.models import Bill, Talker
 from ddd_policy_tracer.ingestion.hansard.talker_repository import SQLiteTalkerRepository
 
 DEFAULT_FIXTURE_PATH = REPOSITORY_ROOT / "scripts" / "metadata_filter_cases.json"
+logger = logging.getLogger("evaluate_metadata_filters")
 DEFAULT_REPORT_DIR = REPOSITORY_ROOT / "logs" / "metadata_filter_eval"
 CORPUS_START = date(2024, 2, 6)
 """First sitting day in the evaluation corpus (data/new4.db)."""
@@ -88,6 +90,7 @@ _CATALOG: dict[str, Any] = {}
 def _catalog() -> tuple[list[Talker], list[Bill]]:
     """Load the talker and bill catalogs from --database or --catalog, once."""
     if "talkers" not in _CATALOG:
+        logger.info("Loading talker and bill catalogs from %s", _CATALOG.get("source"))
         source = _CATALOG.get("source")
         if source is None:
             raise SystemExit("catalog strategies need --database or --catalog")
@@ -110,7 +113,9 @@ def _catalog_names() -> list[FieldExtractionStrategy]:
 def _gliner_names() -> list[FieldExtractionStrategy]:
     """Build GLiNER2 strategies for speakers and bills that share one model."""
     talkers, bills = _catalog()
-    model = Gliner2NameModel.load(os.environ.get("GLINER2_MODEL", "fastino/gliner2-base-v1"))
+    model_name = os.environ.get("GLINER2_MODEL", "fastino/gliner2-base-v1")
+    logger.info("Loading GLiNER2 model %s (downloads on first use)", model_name)
+    model = Gliner2NameModel.load(model_name)
     return [
         Gliner2SpeakerStrategy(model, CatalogSpeakerStrategy(talkers)),
         Gliner2BillStrategy(model, CatalogBillStrategy(bills)),
@@ -222,6 +227,12 @@ def main() -> int:
     parser.add_argument("--fixture", type=Path, default=DEFAULT_FIXTURE_PATH)
     parser.add_argument("--report-dir", type=Path, default=DEFAULT_REPORT_DIR)
     parser.add_argument(
+        "--log-level",
+        default="INFO",
+        choices=["DEBUG", "INFO", "WARNING", "ERROR"],
+        help="Progress logging on stderr: INFO logs each case, WARNING only errors.",
+    )
+    parser.add_argument(
         "--database",
         type=Path,
         help="SQLite database holding the talker and bill catalogs (e.g. data/new4.db).",
@@ -258,6 +269,14 @@ def main() -> int:
         print("No cases match the given filters.")
         return 1
 
+    logging.basicConfig(
+        level=args.log_level,
+        format="%(asctime)s %(levelname)s %(message)s",
+        datefmt="%H:%M:%S",
+        stream=sys.stderr,
+    )
+    for noisy in ("httpx", "httpcore", "urllib3", "huggingface_hub", "filelock"):
+        logging.getLogger(noisy).setLevel(max(logging.WARNING, logging.getLogger().level))
     _CATALOG["source"] = args.database or args.catalog
     strategies = dict(STRATEGIES)
     counters: dict[str, _CountingStrategy] = {}
@@ -286,7 +305,7 @@ def main() -> int:
     for name in args.strategy or ["empty", "rules"]:
         if name not in strategies:
             parser.error(f"unknown strategy {name!r}; --replay adds replay strategies")
-        print(f"Evaluating {name} on {len(cases)} cases...", file=sys.stderr)
+        logger.info("Evaluating %s on %d cases...", name, len(cases))
         evaluations.append(
             evaluate_extractor(name, strategies[name](), cases, dimensions=dimensions),
         )

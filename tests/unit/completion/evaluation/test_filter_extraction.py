@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import json
+import logging
 from datetime import date
 from pathlib import Path
+
+import pytest
 
 from ddd_policy_tracer.completion._evaluation.filter_extraction import (
     ReplayedDateExtractor,
@@ -105,6 +108,30 @@ def test_a_failing_strategy_misses_every_expected_value_and_is_reported() -> Non
     assert evaluation.errors == 1
     assert evaluation.summary("bills").recall == 0.0
     assert evaluation.pass_rate == 0.0
+
+
+def test_logs_progress_for_each_case(caplog: pytest.LogCaptureFixture) -> None:
+    """Each case logs its position, outcome and time, then the run logs a summary."""
+
+    class _Failing:
+        def extract(
+            self,
+            question: str,
+            *,
+            reference_date: date,
+            context: MetadataFilterContext | None = None,
+            page_context: PageContextPrompt | None = None,
+        ) -> MetadataFilterExtraction:
+            raise RuntimeError("provider down")
+
+    cases = load_cases(_case({"bills": ["Repeal Net Zero Bill 2025"]}))
+
+    with caplog.at_level(logging.INFO):
+        evaluate_extractor("failing", _Failing(), cases)
+
+    messages = [record.getMessage() for record in caplog.records]
+    assert any("[failing] 1/1" in message and "provider down" in message for message in messages)
+    assert any("[failing] done: 1 cases" in message for message in messages)
 
 
 def test_page_and_followup_context_reach_the_extractor() -> None:

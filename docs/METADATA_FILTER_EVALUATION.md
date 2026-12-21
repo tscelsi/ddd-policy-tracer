@@ -100,5 +100,8 @@ they need `--database data/new4.db` (or `--catalog` with a JSON export of
 - `llm+catalog`: catalog speakers and bills plus rule dates, LLM for the rest.
 - With `--replay`, `catalog+replay` uses a saved LLM report as the fallback.
 
+Progress is logged to stderr, one line per case with its outcome and the time
+left; `--log-level WARNING` shows only errors.
+
 `metadata_filter_holdout_names.json` (40 cases) labels only speakers and bills:
 score it with `--dimension speakers --dimension bills`.
