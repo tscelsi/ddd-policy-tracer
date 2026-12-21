@@ -11,6 +11,7 @@
   "include": [
     "tests/**/*.ts",
     "lib/completion.ts",
+    "lib/footprint.ts",
     "lib/conversation.ts",
     "lib/theme.ts",
     "lib/sorting.ts",

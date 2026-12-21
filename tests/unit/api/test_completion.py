@@ -213,7 +213,13 @@ def test_completion_runs_retrieval_and_returns_cited_answer() -> None:
         )
 
     assert response.status_code == 200
-    assert response.json() == {
+    body = response.json()
+    impact = body.pop("impact")
+    assert [stage["stage"] for stage in impact["stages"]] == ["answer_synthesis"]
+    assert impact["stages"][0]["methods"] == ["device_power"]
+    assert impact["energy_wh"]["low"] <= impact["energy_wh"]["central"]
+    assert impact["method_version"]
+    assert body == {
         "answer": (
             "Helen Haines says the bill helps children. [1]\n\n"
             "Sources:\n"
@@ -331,7 +337,11 @@ def test_completion_returns_clarification_without_retrieval() -> None:
         )
 
     assert response.status_code == 200
-    assert response.json() == {
+    body = response.json()
+    impact = body.pop("impact")
+    assert impact["stages"] == []
+    assert impact["energy_wh"] == {"low": 0.0, "central": 0.0, "high": 0.0}
+    assert body == {
         "answer": None,
         "citations": [],
         "abstained": False,

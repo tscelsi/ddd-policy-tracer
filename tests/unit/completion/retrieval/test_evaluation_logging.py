@@ -58,6 +58,7 @@ def test_evaluation_log_includes_retrieved_chunks_and_errors(tmp_path: Path) -> 
             "stale_chunk_ids": [],
             "error": "UnsupportedFilterError: Unsupported date constraint",
             "applied_plan": {},
+            "footprint": None,
             "retrieved_chunks": [
                 {
                     "rank": 1,

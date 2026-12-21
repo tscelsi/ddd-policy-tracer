@@ -56,6 +56,12 @@ from ddd_policy_tracer.completion.synthesis.models import (
     LaneEvidenceChunk,
     SynthesizedAnswer,
 )
+from ddd_policy_tracer.footprint import (
+    AbstractImpactEstimator,
+    FootprintReport,
+    ProfileImpactEstimator,
+    collect_model_calls,
+)
 from ddd_policy_tracer.utils.logger import get_logger
 
 logger = get_logger(__name__)
@@ -83,6 +89,7 @@ class CompletionRun:
     applied_filters: AppliedMetadataFilters | None = None
     stage_timings_ms: tuple[tuple[str, float], ...] = ()
     page_context_usage: PageContextUsage | None = None
+    footprint: FootprintReport | None = None
 
     @property
     def clarification_required(self) -> bool:
@@ -148,6 +155,7 @@ class RetrievalTrace:
     chunks: Sequence[EvidenceChunk]
     lanes: tuple[EvidenceLane, ...]
     applied_filters: AppliedMetadataFilters
+    footprint: FootprintReport | None = None
 
 
 class UnsupportedFilterError(ValueError):
@@ -168,6 +176,7 @@ class RagCompletionService:
         metadata_filter_extractor: AbstractMetadataFilterExtractor,
         resolver_manager: ResolverManager,
         page_context_catalog: PageContextCatalog | None = None,
+        impact_estimator: AbstractImpactEstimator | None = None,
     ) -> None:
         """Accept reusable ports for extraction, resolution, page context, retrieval, answers."""
         self._retriever = retriever
@@ -176,6 +185,7 @@ class RagCompletionService:
         self._metadata_filter_extractor = metadata_filter_extractor
         self._resolver_manager = resolver_manager
         self._page_context_catalog = page_context_catalog
+        self._impact_estimator = impact_estimator or ProfileImpactEstimator()
 
     async def retrieve(
         self,
@@ -200,15 +210,17 @@ class RagCompletionService:
         reference_date: date | None = None,
     ) -> RetrievalTrace:
         """Return ranked evidence with the scope and evidence lanes the question was given."""
-        evidence = await self._retrieve_with_lanes(
-            question,
-            limit=limit,
-            reference_date=reference_date,
-        )
+        with collect_model_calls() as model_calls:
+            evidence = await self._retrieve_with_lanes(
+                question,
+                limit=limit,
+                reference_date=reference_date,
+            )
         return RetrievalTrace(
             chunks=evidence.chunks,
             lanes=evidence.lanes,
             applied_filters=evidence.applied_filters,
+            footprint=self._impact_estimator.estimate(model_calls),
         )
 
     async def _retrieve_with_lanes(
@@ -708,6 +720,24 @@ class RagCompletionService:
         page_context: PageContext | None = None,
     ) -> CompletionRun:
         """Extract constraints, clarify unresolved intent, and answer from filtered evidence."""
+        with collect_model_calls() as model_calls:
+            run = await self._completion(
+                question,
+                limit=limit,
+                context=context,
+                page_context=page_context,
+            )
+        return replace(run, footprint=self._impact_estimator.estimate(model_calls))
+
+    async def _completion(
+        self,
+        question: str,
+        *,
+        limit: int,
+        context: MetadataFilterContext | None,
+        page_context: PageContext | None,
+    ) -> CompletionRun:
+        """Run the completion stages whose model calls the caller is collecting."""
         completion_started = perf_counter()
         logger.info(f"Generating completion for query '{question}'")
         try:

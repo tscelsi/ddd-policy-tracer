@@ -69,3 +69,37 @@ def test_report_marks_gold_hits_and_shows_missed_gold_text() -> None:
     assert "lane 2024" in page
     assert "&lt;b&gt;other&lt;/b&gt;" in page
     assert "Haines, Helen" in page
+
+
+def test_report_shows_round_and_case_footprint() -> None:
+    """Total the round's energy and water in the header and split each case by stage."""
+    footprint = {
+        "method_version": "test-1",
+        "proxy": False,
+        "energy_wh": {"low": 0.1, "central": 0.25, "high": 0.5},
+        "water_ml": {"low": 0.4, "central": 1.0, "high": 2.0},
+        "onsite_water_ml": {"low": 0.0, "central": 0.1, "high": 0.2},
+        "stages": [
+            {
+                "stage": "metadata_filter",
+                "calls": 1,
+                "input_tokens": 1500,
+                "output_tokens": 120,
+                "energy_wh": {"low": 0.1, "central": 0.25, "high": 0.5},
+                "water_ml": {"low": 0.4, "central": 1.0, "high": 2.0},
+                "methods": ["token_profile"],
+                "proxy": False,
+            },
+        ],
+    }
+    records = [
+        {"case_id": "a", "passed": True, "footprint": footprint},
+        {"case_id": "b", "passed": True, "footprint": footprint},
+        {"case_id": "old", "passed": True},
+    ]
+
+    html = report.render_report(records, {}, {})
+
+    assert "0.50 Wh, 2.0 mL water (0.250 Wh per case)" in html
+    assert "Footprint: 0.250 Wh (0.100-0.500), 1.00 mL water" in html
+    assert "<td>metadata_filter</td><td>1</td><td>1,500</td><td>120</td>" in html

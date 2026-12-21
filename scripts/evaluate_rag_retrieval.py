@@ -80,6 +80,21 @@ async def _run(
     print(
         f"Unanswerable cases (reported separately): {len(report.unanswerable_case_ids)}",
     )
+    footprint = report.footprint
+    if footprint.runs:
+        print(
+            f"Footprint ({', '.join(footprint.method_versions)}): "
+            f"{footprint.total_energy_wh.central:.2f} Wh "
+            f"(range {footprint.total_energy_wh.low:.2f}-{footprint.total_energy_wh.high:.2f}) "
+            f"and {footprint.total_water_ml.central:.1f} mL water over {footprint.runs} cases; "
+            f"median {footprint.median_energy_wh:.3f} Wh and "
+            f"{footprint.median_water_ml:.2f} mL per case.",
+        )
+        for stage, energy in footprint.energy_wh_by_stage.items():
+            print(
+                f"  {stage}: {energy:.2f} Wh, "
+                f"{footprint.water_ml_by_stage[stage]:.1f} mL",
+            )
     for section, section_cases in (("CORE", report.core_cases), ("GAP", report.gap_cases)):
         for case in section_cases:
             status = "PASS" if case.passed else "FAIL"

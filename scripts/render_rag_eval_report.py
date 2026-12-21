@@ -131,6 +131,39 @@ def _plan_html(expected: Mapping[str, Any] | None, applied: Mapping[str, Any] | 
     return f'<div class="plans">{plans}</div>'
 
 
+def footprint_text(footprint: Mapping[str, Any] | None) -> str:
+    """Describe one case's energy and water, or nothing for logs written before tracking."""
+    if not footprint:
+        return ""
+    energy = footprint["energy_wh"]
+    water = footprint["water_ml"]
+    return (
+        f"{energy['central']:.3f} Wh ({energy['low']:.3f}-{energy['high']:.3f}), "
+        f"{water['central']:.2f} mL water"
+    )
+
+
+def _footprint_html(footprint: Mapping[str, Any] | None) -> str:
+    """Render a case's footprint with its per-stage split."""
+    if not footprint:
+        return ""
+    rows = "".join(
+        f"<tr><td>{_e(stage['stage'])}</td><td>{stage['calls']}</td>"
+        f"<td>{stage['input_tokens']:,}</td><td>{stage['output_tokens']:,}</td>"
+        f"<td>{stage['energy_wh']['central']:.4f}</td><td>{stage['water_ml']['central']:.3f}</td>"
+        f"<td>{_e(', '.join(stage['methods']))}{' (proxy)' if stage['proxy'] else ''}</td></tr>"
+        for stage in footprint.get("stages") or []
+    )
+    return (
+        '<details class="plan-toggle"><summary>Footprint: '
+        f"{_e(footprint_text(footprint))}</summary>"
+        '<table class="impact"><tr><th>Stage</th><th>Calls</th><th>Input tokens</th>'
+        "<th>Output tokens</th><th>Wh</th><th>mL</th><th>Method</th></tr>"
+        f"{rows}</table><p class=\"muted\">Method {_e(footprint.get('method_version'))}</p>"
+        "</details>"
+    )
+
+
 def render_case(
     record: Mapping[str, Any],
     case: Mapping[str, Any],
@@ -214,6 +247,7 @@ def render_case(
   {f'<ul class="points">{points}</ul>' if points else ""}
   {"".join(notes)}
   <details class="plan-toggle"><summary>Plan</summary>{plan_html}</details>
+  {_footprint_html(record.get("footprint"))}
   <div class="columns">
     <div><h4>Gold evidence</h4>{"".join(gold_html)}</div>
     <div><h4>Surfaced chunks (top {retrieved_count})</h4>{"".join(retrieved_html)}</div>
@@ -256,6 +290,9 @@ details[open] .preview,details:not([open]) .less{display:none}
 .plans{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 pre{background:#f4f4f4;padding:8px;font-size:12px;overflow:auto;margin:0}
 .points{margin:4px 0 8px;color:#333}
+.impact{border-collapse:collapse;font-size:12px;margin:6px 0}
+.impact td,.impact th{border:1px solid #e3e3e3;padding:2px 8px;text-align:right}
+.impact td:first-child,.impact th:first-child,.impact td:last-child{text-align:left}
 """
 
 SCRIPT = """
@@ -277,6 +314,15 @@ def render_report(
 ) -> str:
     """Render the whole page with summary counts and client-side filters."""
     passed = sum(1 for record in records if record.get("passed"))
+    footprints = [record["footprint"] for record in records if record.get("footprint")]
+    footprint_summary = ""
+    if footprints:
+        energy = sum(item["energy_wh"]["central"] for item in footprints)
+        water = sum(item["water_ml"]["central"] for item in footprints)
+        footprint_summary = (
+            f"<span>{energy:.2f} Wh, {water:.1f} mL water "
+            f"({energy / len(footprints):.3f} Wh per case)</span>"
+        )
     sections = "".join(
         render_case(record, cases.get(record["case_id"], {}), db_chunks) for record in records
     )
@@ -284,6 +330,7 @@ def render_report(
 <html lang="en"><head><meta charset="utf-8"><title>Retrieval evaluation</title>
 <style>{STYLE}</style></head><body>
 <div class="bar"><b>Retrieval evaluation</b><span>{passed}/{len(records)} passed</span>
+{footprint_summary}
 <input id="q" placeholder="Search case, family or question">
 <select id="status"><option value="">All results</option>
 <option value="fail">Failed</option><option value="pass">Passed</option></select>

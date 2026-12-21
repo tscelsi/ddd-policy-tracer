@@ -1,10 +1,15 @@
 """Utility functions for generating text embeddings using a sentence transformer model."""
 
 import logging
+from time import perf_counter
 from typing import Literal, Protocol
 
 from sentence_transformers import SentenceTransformer
 from torch import Tensor
+
+from ddd_policy_tracer.footprint.provider_usage import record_local_call
+
+EMBEDDING_MODEL = "Qwen/Qwen3-Embedding-0.6B"
 
 logger = logging.getLogger(__name__)
 
@@ -63,7 +68,7 @@ class EmbeddingService(AbstractEmbeddingService):
     def __init__(self) -> None:
         """Initialize the embedding model for catalog entity representation."""
         self.model = SentenceTransformer(
-            "Qwen/Qwen3-Embedding-0.6B",
+            EMBEDDING_MODEL,
             # model_kwargs={"attn_implementation": "flash_attention_2", "device_map": "auto"},
             # tokenizer_kwargs={"padding_side": "left"},
         )
@@ -75,7 +80,13 @@ class EmbeddingService(AbstractEmbeddingService):
         return_tensor: bool = False,
     ) -> list[float] | Tensor:
         """Generate embeddings for a single document."""
+        started = perf_counter()
         embs = self.model.encode(text, prompt_name=prompt_name)  # type: ignore
+        record_local_call(
+            stage=f"{prompt_name}_embedding",
+            model=EMBEDDING_MODEL,
+            duration_ms=(perf_counter() - started) * 1000,
+        )
         if return_tensor:
             return embs
         return embs.tolist()  # type: ignore
@@ -87,9 +98,15 @@ class EmbeddingService(AbstractEmbeddingService):
         return_tensor: bool = False,
     ) -> list[list[float]] | Tensor:
         """Generate embeddings for many documents."""
+        started = perf_counter()
         emb_tens = self.model.encode(  # type: ignore
             texts,
             prompt_name=prompt_name,
+        )
+        record_local_call(
+            stage=f"{prompt_name}_embedding",
+            model=EMBEDDING_MODEL,
+            duration_ms=(perf_counter() - started) * 1000,
         )
         if return_tensor:
             return emb_tens

@@ -11,6 +11,13 @@ import {
   answerParts,
 } from "@/lib/completion";
 import { type SearchThread, roleLabel } from "@/lib/conversation";
+import {
+  type AnswerImpact,
+  bulbComparison,
+  impactSummary,
+  roughNumber,
+  stageLabel,
+} from "@/lib/footprint";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -511,6 +518,8 @@ function AssistantMessage({
         )}
       </section>
 
+      {result.impact && <AnswerFootprint impact={result.impact} />}
+
       {citations.length > 0 && (
         <section aria-label="Sources" className="mt-5 border-t-2 border-rule">
           <button
@@ -575,6 +584,43 @@ function AssistantMessage({
         </section>
       )}
     </article>
+  );
+}
+
+/** Show the estimated energy and water behind one answer, with its per-stage split. */
+function AnswerFootprint({ impact }: { impact: AnswerImpact }) {
+  const usedModels = impact.stages.filter((stage) => stage.energy_wh.central > 0);
+  return (
+    <details
+      aria-label="Energy and water used"
+      className="mt-3 font-sans text-xs text-muted-foreground"
+    >
+      <summary className="cursor-pointer hover:text-foreground">{impactSummary(impact)}</summary>
+      <div className="mt-1.5 space-y-1.5 border-l-2 border-border pl-3">
+        <p>
+          That is {bulbComparison(impact.energy_wh.central)}.{" "}
+          {roughNumber(impact.onsite_water_ml.central)} mL of the water cools the data centre;
+          the rest is used generating its electricity.
+        </p>
+        {usedModels.length > 0 && (
+          <ul className="space-y-0.5">
+            {usedModels.map((stage) => (
+              <li key={stage.stage}>
+                {stageLabel(stage.stage)}: {roughNumber(stage.energy_wh.central)} Wh,{" "}
+                {roughNumber(stage.water_ml.central)} mL
+                {stage.input_tokens + stage.output_tokens > 0 &&
+                  ` · ${(stage.input_tokens + stage.output_tokens).toLocaleString()} tokens`}
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="italic">
+          Estimated from token counts and published per-model figures
+          {impact.proxy ? ", borrowing a similar model's figures where ours has none" : ""}.
+          Method {impact.method_version}.
+        </p>
+      </div>
+    </details>
   );
 }
 

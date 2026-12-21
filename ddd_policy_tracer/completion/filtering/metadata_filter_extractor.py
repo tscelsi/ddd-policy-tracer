@@ -6,6 +6,7 @@ import json
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
+from time import perf_counter
 from typing import Any, Protocol
 
 from ollama import ChatResponse, Client
@@ -19,6 +20,7 @@ from ddd_policy_tracer.completion.filtering.metadata_filters import (
     MetadataFilterExtractionError,
 )
 from ddd_policy_tracer.completion.page_context import PageContextPrompt
+from ddd_policy_tracer.footprint.provider_usage import record_ollama_call, record_openai_call
 
 _SYSTEM_PROMPT = """Extract only metadata constraints the user requests for narrowing
 parliamentary speech retrieval. Never rewrite the question.
@@ -161,12 +163,19 @@ class OllamaMetadataFilterExtractor(AbstractMetadataFilterExtractor):
         page_context: PageContextPrompt | None = None,
     ) -> MetadataFilterExtraction:
         """Extract supported and unsupported retrieval constraints from a question."""
+        started = perf_counter()
         response = self._client.chat(
             model=self.config.model,
             messages=_messages(question, reference_date, context, page_context),
             format=METADATA_FILTER_SCHEMA,
             options={"temperature": self.config.temperature},
             stream=False,
+        )
+        record_ollama_call(
+            stage="metadata_filter",
+            model=self.config.model,
+            response=response,
+            duration_ms=(perf_counter() - started) * 1000,
         )
         if not isinstance(response, ChatResponse):
             raise MetadataFilterExtractionError(
@@ -201,6 +210,7 @@ class OpenAIMetadataFilterExtractor(AbstractMetadataFilterExtractor):
         page_context: PageContextPrompt | None = None,
     ) -> MetadataFilterExtraction:
         """Extract supported and unsupported retrieval constraints from a question."""
+        started = perf_counter()
         response = self._client.chat.completions.create(  # type: ignore[call-overload]
             model=self.config.model,
             messages=_messages(question, reference_date, context, page_context),
@@ -213,6 +223,12 @@ class OpenAIMetadataFilterExtractor(AbstractMetadataFilterExtractor):
                 },
             },
             temperature=self.config.temperature,
+        )
+        record_openai_call(
+            stage="metadata_filter",
+            model=self.config.model,
+            response=response,
+            duration_ms=(perf_counter() - started) * 1000,
         )
         if not response.choices:
             raise MetadataFilterExtractionError(

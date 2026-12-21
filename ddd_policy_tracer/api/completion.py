@@ -33,6 +33,7 @@ from ddd_policy_tracer.completion.page_context import (
     StatedPageContextRole,
 )
 from ddd_policy_tracer.completion.service_layer import CompletionRun, RagCompletionService
+from ddd_policy_tracer.footprint import EstimateRange, FootprintReport
 
 logger = logging.getLogger(__name__)
 
@@ -213,6 +214,71 @@ class CitationResponse(BaseModel):
     chamber: str | None
 
 
+class EstimateRangeResponse(BaseModel):
+    """Expose a central estimate with its published low and high bounds."""
+
+    low: float
+    central: float
+    high: float
+
+    @classmethod
+    def from_range(cls, estimate: EstimateRange) -> EstimateRangeResponse:
+        """Round an estimate for display without losing small values."""
+        return cls(
+            low=round(estimate.low, 6),
+            central=round(estimate.central, 6),
+            high=round(estimate.high, 6),
+        )
+
+
+class StageImpactResponse(BaseModel):
+    """Expose the energy and water of one completion stage."""
+
+    stage: str
+    calls: int
+    input_tokens: int
+    output_tokens: int
+    energy_wh: EstimateRangeResponse
+    water_ml: EstimateRangeResponse
+    methods: list[str]
+    proxy: bool
+
+
+class ImpactResponse(BaseModel):
+    """Expose the estimated energy and water behind one answer, and how it was estimated."""
+
+    energy_wh: EstimateRangeResponse
+    water_ml: EstimateRangeResponse
+    onsite_water_ml: EstimateRangeResponse
+    method_version: str
+    proxy: bool
+    stages: list[StageImpactResponse]
+
+    @classmethod
+    def from_report(cls, report: FootprintReport) -> ImpactResponse:
+        """Convert a footprint report into its HTTP representation."""
+        return cls(
+            energy_wh=EstimateRangeResponse.from_range(report.energy_wh),
+            water_ml=EstimateRangeResponse.from_range(report.water_ml),
+            onsite_water_ml=EstimateRangeResponse.from_range(report.onsite_water_ml),
+            method_version=report.method_version,
+            proxy=report.proxy,
+            stages=[
+                StageImpactResponse(
+                    stage=stage.stage,
+                    calls=stage.calls,
+                    input_tokens=stage.input_tokens,
+                    output_tokens=stage.output_tokens,
+                    energy_wh=EstimateRangeResponse.from_range(stage.energy_wh),
+                    water_ml=EstimateRangeResponse.from_range(stage.water_ml),
+                    methods=list(stage.methods),
+                    proxy=stage.proxy,
+                )
+                for stage in report.by_stage()
+            ],
+        )
+
+
 class CompletionResponse(BaseModel):
     """Return an answer or clarification, citations, and abstention state."""
 
@@ -224,10 +290,12 @@ class CompletionResponse(BaseModel):
     clarification_question: str | None = None
     applied_filters: AppliedFiltersResponse | None = None
     page_context_usage: PageContextUsageResponse | None = None
+    impact: ImpactResponse | None = None
 
     @classmethod
     def from_run(cls, run: CompletionRun) -> CompletionResponse:
         """Convert an answer or clarification result into its HTTP representation."""
+        impact = ImpactResponse.from_report(run.footprint) if run.footprint is not None else None
         if run.answer is None:
             if run.clarification_question is None:
                 raise ValueError("Completion run must contain an answer or clarification")
@@ -239,6 +307,7 @@ class CompletionResponse(BaseModel):
                 clarification_required=True,
                 clarification_question=run.clarification_question,
                 applied_filters=None,
+                impact=impact,
             )
         if run.applied_filters is None:
             raise ValueError("Completed run must include the filters used for retrieval")
@@ -268,6 +337,7 @@ class CompletionResponse(BaseModel):
                 if run.page_context_usage is not None
                 else None
             ),
+            impact=impact,
         )
 
 
@@ -340,6 +410,8 @@ async def create_completion(
             "page_context_role": (
                 run.page_context_usage.role if run.page_context_usage is not None else None
             ),
+            "energy_wh": run.footprint.energy_wh.central if run.footprint is not None else None,
+            "water_ml": run.footprint.water_ml.central if run.footprint is not None else None,
         },
     )
     return completion_response
