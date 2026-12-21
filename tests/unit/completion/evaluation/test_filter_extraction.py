@@ -8,6 +8,7 @@ from pathlib import Path
 
 from ddd_policy_tracer.completion._evaluation.filter_extraction import (
     evaluate_extractor,
+    format_comparison,
     load_cases,
     score_extraction,
 )
@@ -142,3 +143,33 @@ def test_the_committed_case_set_loads() -> None:
         cases = load_cases(json.load(fixture_file))
 
     assert len(cases) >= 80
+
+
+def test_the_summary_reports_edge_cases_and_families_separately() -> None:
+    """Show edge_* families in their own table so their scores are not pooled away."""
+    payload = {
+        "reference_date": "2026-11-26",
+        "cases": [
+            {"case_id": "core", "family": "date_relative", "question": "q", "expected": {}},
+            {"case_id": "edge", "family": "edge_dates", "question": "q", "expected": {}},
+        ],
+    }
+
+    class _Empty:
+        def extract(
+            self,
+            question: str,
+            *,
+            reference_date: date,
+            context: MetadataFilterContext | None = None,
+            page_context: PageContextPrompt | None = None,
+        ) -> MetadataFilterExtraction:
+            return MetadataFilterExtraction()
+
+    evaluation = evaluate_extractor("empty", _Empty(), load_cases(payload))
+
+    summary = format_comparison([evaluation])
+
+    assert "== Core cases: 1 cases ==" in summary
+    assert "== Edge cases (edge_* families): 1 cases ==" in summary
+    assert "edge_dates" in summary

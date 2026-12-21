@@ -54,6 +54,9 @@ FILTER_DIMENSIONS: tuple[FilterDimension, ...] = (
     "passage_role",
 )
 
+EDGE_FAMILY_PREFIX = "edge_"
+"""Families with this prefix hold cases that need language understanding or world knowledge."""
+
 _WORD = re.compile(r"[^\W_]+", flags=re.UNICODE)
 _NAME_NOISE = {
     "mr",
@@ -208,6 +211,14 @@ class ExtractionEvaluation:
             false_positives=sum(score.false_positives for score in scores),
             false_negatives=sum(score.false_negatives for score in scores),
             cases_with_values=sum(bool(score.expected) for score in scores),
+        )
+
+    def subset(self, include: Callable[[CaseResult], bool]) -> ExtractionEvaluation:
+        """Return the same strategy's evaluation restricted to some of its cases."""
+        return ExtractionEvaluation(
+            strategy=self.strategy,
+            results=tuple(result for result in self.results if include(result)),
+            dimensions=self.dimensions,
         )
 
     @property
@@ -545,20 +556,46 @@ def _optional_date(value: str | None) -> date | None:
 
 
 def format_comparison(evaluations: Sequence[ExtractionEvaluation]) -> str:
-    """Render strategies side by side: accuracy, precision, and recall per dimension."""
+    """Render strategies side by side: all cases, core and edge cases, and each family."""
     if not evaluations:
         return "No strategies evaluated."
-    dimensions = evaluations[0].dimensions
     width = max(18, *(len(evaluation.strategy) for evaluation in evaluations))
-    header = f"{'dimension':<18} {'n':>3} " + " ".join(
-        f"{evaluation.strategy:>{width}}" for evaluation in evaluations
-    )
+    sections = [_dimension_table("All cases", evaluations, width)]
+    for title, predicate in (
+        ("Core cases", lambda result: not is_edge_family(result.family)),
+        ("Edge cases (edge_* families)", lambda result: is_edge_family(result.family)),
+    ):
+        subsets = [evaluation.subset(predicate) for evaluation in evaluations]
+        if subsets[0].results:
+            sections.append(_dimension_table(title, subsets, width, skip_empty=True))
+    sections.append(_family_table(evaluations, width))
+    return "\n\n".join(sections)
+
+
+def is_edge_family(family: str) -> bool:
+    """Report whether a case family holds edge cases that need language understanding."""
+    return family.startswith(EDGE_FAMILY_PREFIX)
+
+
+def _dimension_table(
+    title: str,
+    evaluations: Sequence[ExtractionEvaluation],
+    width: int,
+    *,
+    skip_empty: bool = False,
+) -> str:
+    """Render accuracy, precision, and recall per dimension, then pass rate and latency."""
+    case_count = len(evaluations[0].results)
     lines = [
-        header,
+        f"== {title}: {case_count} cases ==",
+        f"{'dimension':<18} {'n':>3} "
+        + " ".join(f"{evaluation.strategy:>{width}}" for evaluation in evaluations),
         f"{'':<18} {'':>3} " + " ".join(f"{'acc   P    R':>{width}}" for _ in evaluations),
     ]
-    for dimension in dimensions:
+    for dimension in evaluations[0].dimensions:
         summaries = [evaluation.summary(dimension) for evaluation in evaluations]
+        if skip_empty and summaries[0].cases_with_values == 0:
+            continue
         cells = " ".join(
             f"{_cell(summary.accuracy)} {_cell(summary.precision)} {_cell(summary.recall)}".rjust(
                 width,
@@ -585,6 +622,31 @@ def format_comparison(evaluations: Sequence[ExtractionEvaluation]) -> str:
     return "\n".join(lines)
 
 
+def _in_family(family: str) -> Callable[[CaseResult], bool]:
+    """Select the results of one case family."""
+    return lambda result: result.family == family
+
+
+def _family_table(evaluations: Sequence[ExtractionEvaluation], width: int) -> str:
+    """Render the all-scored-exact pass rate of each case family, edge families last."""
+    families = sorted(
+        {result.family for result in evaluations[0].results},
+        key=lambda family: (is_edge_family(family), family),
+    )
+    lines = [
+        "== Pass rate by family (all scored dimensions exact) ==",
+        f"{'family':<22} {'n':>3} "
+        + " ".join(f"{evaluation.strategy:>{width}}" for evaluation in evaluations),
+    ]
+    for family in families:
+        subsets = [evaluation.subset(_in_family(family)) for evaluation in evaluations]
+        lines.append(
+            f"{family:<22} {len(subsets[0].results):>3} "
+            + " ".join(f"{_cell(subset.pass_rate):>{width}}" for subset in subsets),
+        )
+    return "\n".join(lines)
+
+
 def evaluation_record(evaluation: ExtractionEvaluation) -> dict[str, Any]:
     """Serialise one strategy's summaries and per-case scores for a JSON report."""
     return {
@@ -594,6 +656,12 @@ def evaluation_record(evaluation: ExtractionEvaluation) -> dict[str, Any]:
         "latency_seconds": dict(
             zip(("mean", "median", "p95"), evaluation.latency_seconds, strict=True),
         ),
+        "pass_rate_by_family": {
+            family: evaluation.subset(_in_family(family)).pass_rate
+            for family in sorted({result.family for result in evaluation.results})
+        },
+        "pass_rate_core": evaluation.subset(lambda r: not is_edge_family(r.family)).pass_rate,
+        "pass_rate_edge": evaluation.subset(lambda r: is_edge_family(r.family)).pass_rate,
         "dimensions": {
             dimension: {
                 "accuracy": summary.accuracy,

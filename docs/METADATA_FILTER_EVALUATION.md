@@ -19,7 +19,7 @@ uv run python scripts/evaluate_metadata_filters.py --strategy llm --strategy llm
 uv run python scripts/evaluate_metadata_filters.py --strategy rules --dimension dates --show-failures
 ```
 
-Each run prints a table and writes a JSON report under `logs/metadata_filter_eval/`.
+Each run prints the dimension table for all cases, then for core and edge (`edge_*`) cases separately, then the pass rate of each family, and writes a JSON report under `logs/metadata_filter_eval/`.
 
 ## Cases
 
