@@ -679,6 +679,9 @@ def evaluation_record(evaluation: ExtractionEvaluation) -> dict[str, Any]:
                 "question": result.question,
                 "seconds": result.seconds,
                 "error": result.error,
+                "output": {
+                    dimension: list(score.predicted) for dimension, score in result.scores.items()
+                },
                 "mismatches": {
                     dimension: {
                         "expected": list(score.expected),
@@ -696,3 +699,69 @@ def evaluation_record(evaluation: ExtractionEvaluation) -> dict[str, Any]:
 def _cell(value: float | None) -> str:
     """Show a ratio as a short decimal, or a dash when it is undefined."""
     return " -- " if value is None else f"{value:.2f}"
+
+
+class ReplayedDateExtractor:
+    """Replay the dates a strategy produced in an earlier report, without calling it again.
+
+    Lets a hybrid that falls back to an expensive extractor be scored offline: a case
+    the report scored exact replays the expected dates, a mismatch replays what was
+    produced, and a case that errored replays the error.
+    """
+
+    def __init__(
+        self,
+        record: Mapping[str, Any],
+        cases: Iterable[FilterExtractionCase],
+    ) -> None:
+        """Index the report's per-case date output by question."""
+        expected = {case.case_id: case for case in cases}
+        self._by_question: dict[str, tuple[date | None, date | None] | str] = {}
+        for case_record in record["cases"]:
+            case = expected.get(case_record["case_id"])
+            if case is None:
+                continue
+            if case_record.get("error"):
+                self._by_question[case.question] = case_record["error"]
+                continue
+            output = case_record.get("output", {}).get("dates")
+            mismatch = case_record.get("mismatches", {}).get("dates")
+            if output is not None:
+                items = output
+            elif mismatch is None:
+                items = _date_items(
+                    case.expected.date_from,
+                    case.expected.date_to,
+                    case.reference_date,
+                )
+            else:
+                items = mismatch["predicted"]
+            self._by_question[case.question] = _dates_from_items(items)
+
+    def extract(
+        self,
+        question: str,
+        *,
+        reference_date: date,
+        context: MetadataFilterContext | None = None,
+        page_context: PageContextPrompt | None = None,
+    ) -> MetadataFilterExtraction:
+        """Return the replayed dates for a question the report covers."""
+        replayed = self._by_question.get(question)
+        if replayed is None:
+            raise KeyError(f"no replayed result for question: {question}")
+        if isinstance(replayed, str):
+            raise RuntimeError(f"replayed error: {replayed}")
+        return MetadataFilterExtraction(date_from=replayed[0], date_to=replayed[1])
+
+
+def _dates_from_items(items: Sequence[str]) -> tuple[date | None, date | None]:
+    """Turn scored date bounds back into a range."""
+    date_from = date_to = None
+    for item in items:
+        bound, value = item.split(" ", 1)
+        if bound == "from":
+            date_from = date.fromisoformat(value)
+        else:
+            date_to = date.fromisoformat(value)
+    return date_from, date_to

@@ -110,3 +110,42 @@ class CompositeMetadataFilterExtractor(AbstractMetadataFilterExtractor):
             raise MetadataFilterExtractionError(
                 "Field strategies produced an invalid combined extraction.",
             ) from exc
+
+
+class FirstAnswerStrategy:
+    """Try field strategies in order and keep the first that answers.
+
+    Lets a cheap strategy hand only the questions it defers on to a costlier one,
+    such as rule-based dates falling back to a small local model.
+    """
+
+    def __init__(self, strategies: Sequence[FieldExtractionStrategy]) -> None:
+        """Require at least one strategy, all owning the same fields."""
+        if not strategies:
+            raise ValueError("at least one strategy is required")
+        fields = strategies[0].fields
+        if any(strategy.fields != fields for strategy in strategies):
+            raise ValueError("chained strategies must own the same fields")
+        self._strategies = tuple(strategies)
+        self.fields = fields
+        self.name = " > ".join(strategy.name for strategy in strategies)
+
+    def extract(
+        self,
+        question: str,
+        *,
+        reference_date: date,
+        context: MetadataFilterContext | None = None,
+        page_context: PageContextPrompt | None = None,
+    ) -> Mapping[str, Any] | None:
+        """Return the first answer in order, or None when every strategy defers."""
+        for strategy in self._strategies:
+            result = strategy.extract(
+                question,
+                reference_date=reference_date,
+                context=context,
+                page_context=page_context,
+            )
+            if result is not None:
+                return result
+        return None

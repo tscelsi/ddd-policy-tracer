@@ -1,0 +1,442 @@
+{
+  "version": 1,
+  "status": "holdout_draft",
+  "reference_date": "2026-11-26",
+  "annotation_notes": [
+    "Holdout for date strategies: written before any date strategy was tuned on it. Only date_from/date_to are labelled, so score with --dimension dates.",
+    "Do not tune strategies on these cases; use them once to check a strategy tuned on the main set.",
+    "Same conventions as metadata_filter_cases.json: 'recently' is the 90 days ending on the reference date."
+  ],
+  "cases": [
+    {
+      "case_id": "h-month-explicit",
+      "family": "holdout_dates",
+      "question": "Pull up anything Sussan Ley said during August 2026 on electricity.",
+      "expected": {
+        "date_from": "2026-08-01",
+        "date_to": "2026-08-31"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "h-final-quarter",
+      "family": "holdout_dates",
+      "question": "Speeches from the final quarter of 2025 about water policy",
+      "expected": {
+        "date_from": "2025-10-01",
+        "date_to": "2025-12-31"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "h-fortnight",
+      "family": "holdout_dates",
+      "question": "What did Rick Wilson say over the last fortnight?",
+      "expected": {
+        "date_from": "2026-11-12",
+        "date_to": "2026-11-26"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "h-three-weeks",
+      "family": "holdout_dates",
+      "question": "What's been said on aged care in the past 3 weeks?",
+      "expected": {
+        "date_from": "2026-11-05",
+        "date_to": "2026-11-26"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "h-start-onward",
+      "family": "holdout_dates",
+      "question": "Anything on defence procurement from the start of 2026 onward?",
+      "expected": {
+        "date_from": "2026-01-01"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "h-up-until",
+      "family": "holdout_dates",
+      "question": "What did Helen Haines say about telehealth up until the end of June 2025?",
+      "expected": {
+        "date_to": "2025-06-30"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "h-day-range",
+      "family": "holdout_dates",
+      "question": "Between 3 March 2025 and 14 April 2025, what was said about tariffs?",
+      "expected": {
+        "date_from": "2025-03-03",
+        "date_to": "2025-04-14"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "h-iso-day",
+      "family": "holdout_dates",
+      "question": "What was debated on 2026-02-10 about housing?",
+      "expected": {
+        "date_from": "2026-02-10",
+        "date_to": "2026-02-10"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "h-first-half",
+      "family": "holdout_dates",
+      "question": "Did Kate Chaney speak about integrity in the first half of 2026?",
+      "expected": {
+        "date_from": "2026-01-01",
+        "date_to": "2026-06-30"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "h-this-past-month",
+      "family": "holdout_dates",
+      "question": "What did members say this past month about cost of living?",
+      "expected": {
+        "date_from": "2026-10-26",
+        "date_to": "2026-11-26"
+      },
+      "review_status": "draft",
+      "note": "Rolling month."
+    },
+    {
+      "case_id": "h-recent-weeks",
+      "family": "holdout_dates",
+      "question": "What has Zali Steggall said in recent weeks about climate?",
+      "expected": {
+        "date_from": "2026-08-28",
+        "date_to": "2026-11-26"
+      },
+      "review_status": "draft",
+      "note": "'recent' uses the 90-day convention."
+    },
+    {
+      "case_id": "h-so-far-this-year",
+      "family": "holdout_dates",
+      "question": "So far this year, what has David Pocock said on gas?",
+      "expected": {
+        "date_from": "2026-01-01",
+        "date_to": "2026-11-26"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "h-throughout-year",
+      "family": "holdout_dates",
+      "question": "What was said about the NDIS throughout 2025?",
+      "expected": {
+        "date_from": "2025-01-01",
+        "date_to": "2025-12-31"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "h-dated-abbrev",
+      "family": "holdout_dates",
+      "question": "Show me speeches on housing dated Sept 2025.",
+      "expected": {
+        "date_from": "2025-09-01",
+        "date_to": "2025-09-30"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "h-ordinal-of",
+      "family": "holdout_dates",
+      "question": "What did Matthew Canavan say on the 3rd of December 2025?",
+      "expected": {
+        "date_from": "2025-12-03",
+        "date_to": "2025-12-03"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "h-after-election",
+      "family": "holdout_dates",
+      "question": "What did Allegra Spender say about tax after the May 2025 election?",
+      "expected": {
+        "date_from": "2025-05-04"
+      },
+      "review_status": "draft",
+      "note": "Election held 3 May 2025."
+    },
+    {
+      "case_id": "h-winter",
+      "family": "holdout_dates",
+      "question": "Coverage of energy prices in winter 2025",
+      "expected": {
+        "date_from": "2025-06-01",
+        "date_to": "2025-08-31"
+      },
+      "review_status": "draft",
+      "note": "Australian winter, June to August."
+    },
+    {
+      "case_id": "h-first-week",
+      "family": "holdout_dates",
+      "question": "What did members say about bushfires in the first week of January 2026?",
+      "expected": {
+        "date_from": "2026-01-01",
+        "date_to": "2026-01-07"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "h-six-months-digit",
+      "family": "holdout_dates",
+      "question": "Has Larissa Waters said anything about koalas in the last 6 months?",
+      "expected": {
+        "date_from": "2026-05-26",
+        "date_to": "2026-11-26"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "h-abbrev-dot",
+      "family": "holdout_dates",
+      "question": "What did Ted O'Brien say in Nov. 2025?",
+      "expected": {
+        "date_from": "2025-11-01",
+        "date_to": "2025-11-30"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "h-month-range-of-year",
+      "family": "holdout_dates",
+      "question": "What was said in parliament between July and September of 2025 about childcare?",
+      "expected": {
+        "date_from": "2025-07-01",
+        "date_to": "2025-09-30"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "h-lowercase-since",
+      "family": "holdout_dates",
+      "question": "what has kevin hogan said since january about net zero",
+      "expected": {
+        "date_from": "2026-01-01"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "h-previous-year",
+      "family": "holdout_dates",
+      "question": "What did Andrew Gee say during the previous year about hospitals?",
+      "expected": {
+        "date_from": "2025-01-01",
+        "date_to": "2025-12-31"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "h-couple-days",
+      "family": "holdout_dates",
+      "question": "Anything from the last couple of days on the gas bill?",
+      "expected": {
+        "date_from": "2026-11-24",
+        "date_to": "2026-11-26"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "h-us-date",
+      "family": "holdout_dates",
+      "question": "What did Kate Chaney say on March 4, 2026?",
+      "expected": {
+        "date_from": "2026-03-04",
+        "date_to": "2026-03-04"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "h-month-no-year-past",
+      "family": "holdout_dates",
+      "question": "What did members say about schools in October?",
+      "expected": {
+        "date_from": "2026-10-01",
+        "date_to": "2026-10-31"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "h-late-2025",
+      "family": "holdout_dates",
+      "question": "What did Tony Pasin say about roads in late 2025?",
+      "expected": {
+        "date_from": "2025-10-01",
+        "date_to": "2025-12-31"
+      },
+      "review_status": "draft",
+      "note": "Late year: last quarter. Decide the convention."
+    },
+    {
+      "case_id": "t-bushfire-season",
+      "family": "holdout_dates_trap",
+      "question": "What did Helen Haines say about the 2019-20 bushfires?",
+      "expected": {},
+      "review_status": "draft",
+      "note": "Named event."
+    },
+    {
+      "case_id": "t-future-olympics",
+      "family": "holdout_dates_trap",
+      "question": "What arguments were made about the 2032 Olympics?",
+      "expected": {},
+      "review_status": "draft"
+    },
+    {
+      "case_id": "t-nine-eleven",
+      "family": "holdout_dates_trap",
+      "question": "Who talked about the events of 9/11?",
+      "expected": {},
+      "review_status": "draft"
+    },
+    {
+      "case_id": "t-year-12",
+      "family": "holdout_dates_trap",
+      "question": "What did members say about the Year 12 exams?",
+      "expected": {},
+      "review_status": "draft"
+    },
+    {
+      "case_id": "t-recent-floods",
+      "family": "holdout_dates_trap",
+      "question": "What did Kate Chaney say about the recent floods?",
+      "expected": {},
+      "review_status": "draft",
+      "note": "'recent' describes the floods."
+    },
+    {
+      "case_id": "t-royal-commission",
+      "family": "holdout_dates_trap",
+      "question": "What has Rick Wilson said about the 2020 Black Summer royal commission?",
+      "expected": {},
+      "review_status": "draft"
+    },
+    {
+      "case_id": "t-baseline-year",
+      "family": "holdout_dates_trap",
+      "question": "What did members say about Australia's emissions falling since 2005?",
+      "expected": {},
+      "review_status": "draft",
+      "note": "2005 is an emissions baseline before the corpus."
+    },
+    {
+      "case_id": "t-last-decade",
+      "family": "holdout_dates_trap",
+      "question": "Who argued that the last decade of energy policy has failed?",
+      "expected": {},
+      "review_status": "draft"
+    },
+    {
+      "case_id": "t-ten-year-plan",
+      "family": "holdout_dates_trap",
+      "question": "What did Sussan Ley say about a 10-year plan for housing?",
+      "expected": {},
+      "review_status": "draft"
+    },
+    {
+      "case_id": "t-named-budget",
+      "family": "holdout_dates_trap",
+      "question": "What did members say about the 2025-26 budget measures for childcare?",
+      "expected": {},
+      "review_status": "draft",
+      "note": "Named budget, a topic."
+    },
+    {
+      "case_id": "t-maiden-speech",
+      "family": "holdout_dates_trap",
+      "question": "What did Andrew Gee say in his maiden speech?",
+      "expected": {},
+      "review_status": "draft"
+    },
+    {
+      "case_id": "t-australia-day",
+      "family": "holdout_dates_trap",
+      "question": "What has been said about the 26 January date debate?",
+      "expected": {},
+      "review_status": "draft",
+      "note": "Australia Day, a topic."
+    },
+    {
+      "case_id": "t-may-budget",
+      "family": "holdout_dates_trap",
+      "question": "What was said about the May budget?",
+      "expected": {},
+      "review_status": "draft"
+    },
+    {
+      "case_id": "t-1967",
+      "family": "holdout_dates_trap",
+      "question": "What did members say about the 1967 referendum?",
+      "expected": {},
+      "review_status": "draft"
+    },
+    {
+      "case_id": "t-twenty-years",
+      "family": "holdout_dates_trap",
+      "question": "Who has said housing has become less affordable over the past 20 years?",
+      "expected": {},
+      "review_status": "draft",
+      "note": "The period is the claim's subject."
+    },
+    {
+      "case_id": "t-quote",
+      "family": "holdout_dates_trap",
+      "question": "Find speeches quoting 'in the last three months alone, prices rose'.",
+      "expected": {},
+      "review_status": "draft"
+    },
+    {
+      "case_id": "m-ignoring-year",
+      "family": "holdout_dates_mixed",
+      "question": "Ignoring 2024, what did Zali Steggall say about EVs in 2025?",
+      "expected": {
+        "date_from": "2025-01-01",
+        "date_to": "2025-12-31"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "m-context-sentence",
+      "family": "holdout_dates_mixed",
+      "question": "In 2025, Labor promised cheaper power. What has Ted O'Brien said about that in the past month?",
+      "expected": {
+        "date_from": "2026-10-26",
+        "date_to": "2026-11-26"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "m-topic-year-and-window",
+      "family": "holdout_dates_mixed",
+      "question": "What did David Pocock say about the 2024 gas review last year?",
+      "expected": {
+        "date_from": "2025-01-01",
+        "date_to": "2025-12-31"
+      },
+      "review_status": "draft",
+      "note": "2024 names the review; 'last year' scopes speeches."
+    },
+    {
+      "case_id": "m-both-filter",
+      "family": "holdout_dates_mixed",
+      "question": "What did Helen Haines say in 2024 about the 2030 target?",
+      "expected": {
+        "date_from": "2024-01-01",
+        "date_to": "2024-12-31"
+      },
+      "review_status": "draft"
+    }
+  ]
+}
