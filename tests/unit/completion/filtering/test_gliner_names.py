@@ -91,7 +91,8 @@ def test_drops_mentions_and_names_outside_the_catalog() -> None:
         },
     )
     result = speakers.extract(
-        "What did Penny Wong say about Rick Wilson?", reference_date=REFERENCE,
+        "What did Penny Wong say about Rick Wilson?",
+        reference_date=REFERENCE,
     )
     assert result == {"speaker_names": ()}
 

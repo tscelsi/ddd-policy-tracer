@@ -233,3 +233,36 @@ def test_replay_reproduces_a_report_without_calling_the_strategy() -> None:
 
     assert replay.extract("qa", reference_date=date(2026, 11, 26)).date_from == date(2025, 1, 1)
     assert replay.extract("qb", reference_date=date(2026, 11, 26)).date_from == date(2024, 1, 1)
+
+
+def test_parallel_workers_keep_case_order_and_scores() -> None:
+    """Running cases on several threads gives the same results, in case order."""
+
+    class _Echo:
+        def extract(
+            self,
+            question: str,
+            *,
+            reference_date: date,
+            context: MetadataFilterContext | None = None,
+            page_context: PageContextPrompt | None = None,
+        ) -> MetadataFilterExtraction:
+            return MetadataFilterExtraction()
+
+    cases = load_cases(
+        {
+            "reference_date": "2026-11-26",
+            "cases": [
+                {"case_id": f"case-{index}", "family": "f", "question": "q", "expected": {}}
+                for index in range(12)
+            ],
+        },
+    )
+
+    serial = evaluate_extractor("echo", _Echo(), cases)
+    parallel = evaluate_extractor("echo", _Echo(), cases, workers=4)
+
+    assert [result.case_id for result in parallel.results] == [
+        result.case_id for result in serial.results
+    ]
+    assert parallel.pass_rate == serial.pass_rate

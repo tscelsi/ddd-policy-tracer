@@ -32,6 +32,9 @@ ENTITY_SCHEMA = {
 }
 
 
+_CACHE_SIZE = 64
+
+
 class EntityExtractor(Protocol):
     """Port for a GLiNER2-style model that labels spans with described entity types."""
 
@@ -52,7 +55,9 @@ class Gliner2NameModel:
         """Accept a loaded GLiNER2 model, or any extractor with the same method."""
         self._extractor = extractor
         self._threshold = threshold
-        self._last: tuple[str, dict[str, list[str]]] | None = None
+        # Keyed by question so both field strategies share one call, even with cases
+        # running on several threads.
+        self._recent: dict[str, dict[str, list[str]]] = {}
 
     @classmethod
     def load(cls, model_name: str, *, threshold: float = 0.5) -> Gliner2NameModel:
@@ -63,8 +68,9 @@ class Gliner2NameModel:
 
     def spans(self, question: str) -> dict[str, list[str]]:
         """Return the labelled spans for a question, reusing the last call's result."""
-        if self._last is not None and self._last[0] == question:
-            return self._last[1]
+        cached = self._recent.get(question)
+        if cached is not None:
+            return cached
         result = self._extractor.extract_entities(
             question,
             ENTITY_SCHEMA,
@@ -72,7 +78,9 @@ class Gliner2NameModel:
         )
         entities = result.get("entities", result)
         spans = {label: [str(span) for span in entities.get(label, [])] for label in ENTITY_SCHEMA}
-        self._last = (question, spans)
+        if len(self._recent) >= _CACHE_SIZE:
+            self._recent.pop(next(iter(self._recent)), None)
+        self._recent[question] = spans
         return spans
 
 

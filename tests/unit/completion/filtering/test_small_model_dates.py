@@ -18,6 +18,7 @@ class _Client:
     def __init__(self, content: str) -> None:
         self.content = content
         self.messages: Sequence[Mapping[str, Any]] = ()
+        self.options: Mapping[str, float] = {}
 
     def chat(
         self,
@@ -29,6 +30,7 @@ class _Client:
         stream: bool,
     ) -> ChatResponse | Iterator[ChatResponse]:
         self.messages = messages
+        self.options = options
         return ChatResponse(message=Message(role="assistant", content=self.content))
 
 
@@ -41,6 +43,16 @@ def test_returns_the_model_range_and_sends_the_reference_date() -> None:
 
     assert result == {"date_from": date(2026, 8, 28), "date_to": date(2026, 11, 26)}
     assert "2026-11-26" in client.messages[-1]["content"]
+
+
+def test_caps_the_answer_length_and_context_window() -> None:
+    """Stop generating after a short JSON answer and keep the context window small."""
+    client = _Client('{"date_from": null, "date_to": null}')
+    OllamaDateStrategy("qwen2.5:1.5b", client=client).extract("q", reference_date=REFERENCE)
+
+    assert client.options["num_predict"] <= 64
+    assert client.options["num_ctx"] == 2048
+    assert client.options["temperature"] == 0.0
 
 
 @pytest.mark.parametrize(

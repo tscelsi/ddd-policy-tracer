@@ -17,6 +17,7 @@ import json
 import logging
 import os
 import sys
+import threading
 from collections.abc import Callable, Mapping
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -178,6 +179,7 @@ class _CountingStrategy:
         self.fields = strategy.fields
         self.calls = 0
         self.deferrals = 0
+        self._lock = threading.Lock()
 
     def extract(
         self,
@@ -188,7 +190,8 @@ class _CountingStrategy:
         page_context: PageContextPrompt | None = None,
     ) -> Mapping[str, Any] | None:
         """Delegate and count deferrals."""
-        self.calls += 1
+        with self._lock:
+            self.calls += 1
         result = self._strategy.extract(
             question,
             reference_date=reference_date,
@@ -196,7 +199,8 @@ class _CountingStrategy:
             page_context=page_context,
         )
         if result is None:
-            self.deferrals += 1
+            with self._lock:
+                self.deferrals += 1
         return result
 
 
@@ -226,6 +230,15 @@ def main() -> int:
     )
     parser.add_argument("--fixture", type=Path, default=DEFAULT_FIXTURE_PATH)
     parser.add_argument("--report-dir", type=Path, default=DEFAULT_REPORT_DIR)
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=1,
+        help=(
+            "Cases to run at once. Above 1 helps model-backed strategies when the server"
+            " answers in parallel (for Ollama, start it with OLLAMA_NUM_PARALLEL=4)."
+        ),
+    )
     parser.add_argument(
         "--log-level",
         default="INFO",
@@ -307,7 +320,13 @@ def main() -> int:
             parser.error(f"unknown strategy {name!r}; --replay adds replay strategies")
         logger.info("Evaluating %s on %d cases...", name, len(cases))
         evaluations.append(
-            evaluate_extractor(name, strategies[name](), cases, dimensions=dimensions),
+            evaluate_extractor(
+                name,
+                strategies[name](),
+                cases,
+                dimensions=dimensions,
+                workers=args.workers,
+            ),
         )
 
     print(format_comparison(evaluations))

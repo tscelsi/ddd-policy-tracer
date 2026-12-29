@@ -39,6 +39,12 @@ Rules, relative to the supplied current_date:
 - If follow-up context is supplied, return the full corrected range.
 Return only the JSON object."""
 
+# {"date_from": "2026-01-01", "date_to": "2026-12-31"} is about 30 tokens.
+MAX_ANSWER_TOKENS = 64
+# The system prompt and a question fit in well under 1,000 tokens; Ollama's default
+# window is larger and costs memory and time to allocate.
+DEFAULT_CONTEXT_TOKENS = 2048
+
 _SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
@@ -75,11 +81,21 @@ class OllamaDateStrategy:
         *,
         host: str | None = None,
         client: OllamaMetadataChatClient | None = None,
+        context_tokens: int = DEFAULT_CONTEXT_TOKENS,
     ) -> None:
-        """Accept the model name and an injected Ollama client or the local default."""
+        """Accept the model name and an injected Ollama client or the local default.
+
+        The answer is a short JSON object, so generation stops after
+        MAX_ANSWER_TOKENS, and the context window only needs to hold the prompt.
+        """
         if not model.strip():
             raise ValueError("model must not be empty")
         self._model = model
+        self._options = {
+            "temperature": 0.0,
+            "num_predict": MAX_ANSWER_TOKENS,
+            "num_ctx": context_tokens,
+        }
         self._client = client or Client(host=host)
 
     def extract(
@@ -116,7 +132,7 @@ class OllamaDateStrategy:
                 {"role": "user", "content": json.dumps(request)},
             ],
             format=_SCHEMA,
-            options={"temperature": 0.0},
+            options=self._options,
             stream=False,
         )
         if not isinstance(response, ChatResponse) or response.message.content is None:

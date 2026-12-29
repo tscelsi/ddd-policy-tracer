@@ -11,8 +11,10 @@ from __future__ import annotations
 import logging
 import re
 import statistics
+import threading
 import unicodedata
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import date
 from time import perf_counter
@@ -293,39 +295,37 @@ def evaluate_extractor(
     *,
     dimensions: Sequence[FilterDimension] = FILTER_DIMENSIONS,
     clock: Callable[[], float] = perf_counter,
+    workers: int = 1,
 ) -> ExtractionEvaluation:
-    """Run one extraction strategy over every case and score each filter dimension."""
-    results = []
+    """Run one extraction strategy over every case and score each filter dimension.
+
+    With workers above 1, cases run on that many threads, for strategies that wait
+    on a model server able to answer requests in parallel. Results keep case order.
+    """
+    if workers < 1:
+        raise ValueError("workers must be at least 1")
     cases = tuple(cases)
     total = len(cases)
     width = len(str(total))
     run_started = clock()
-    for number, case in enumerate(cases, start=1):
-        started = clock()
-        error: str | None = None
-        extraction: MetadataFilterExtraction | None = None
-        try:
-            extraction = extractor.extract(
-                case.question,
-                reference_date=case.reference_date,
-                context=case.followup,
-                page_context=case.page_context,
+    finished = 0
+    lock = threading.Lock()
+
+    def run(case: FilterExtractionCase) -> CaseResult:
+        nonlocal finished
+        result = _run_case(extractor, case, clock)
+        with lock:
+            finished += 1
+            _log_case_progress(
+                strategy, finished, total, width, result, clock() - run_started, dimensions,
             )
-        except Exception as exc:
-            error = f"{type(exc).__name__}: {exc}"
-        seconds = clock() - started
-        result = CaseResult(
-            case_id=case.case_id,
-            family=case.family,
-            question=case.question,
-            seconds=seconds,
-            scores=score_extraction(case, extraction),
-            error=error,
-        )
-        results.append(result)
-        _log_case_progress(
-            strategy, number, total, width, result, clock() - run_started, dimensions,
-        )
+        return result
+
+    if workers == 1:
+        results = [run(case) for case in cases]
+    else:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            results = list(pool.map(run, cases))
     logger.info(
         "[%s] done: %d cases in %.1fs, %d exact, %d errors",
         strategy,
@@ -338,6 +338,34 @@ def evaluate_extractor(
         strategy=strategy,
         results=tuple(results),
         dimensions=tuple(dimensions),
+    )
+
+
+def _run_case(
+    extractor: AbstractMetadataFilterExtractor,
+    case: FilterExtractionCase,
+    clock: Callable[[], float],
+) -> CaseResult:
+    """Extract filters for one case, timing it and recording any error."""
+    started = clock()
+    error: str | None = None
+    extraction: MetadataFilterExtraction | None = None
+    try:
+        extraction = extractor.extract(
+            case.question,
+            reference_date=case.reference_date,
+            context=case.followup,
+            page_context=case.page_context,
+        )
+    except Exception as exc:
+        error = f"{type(exc).__name__}: {exc}"
+    return CaseResult(
+        case_id=case.case_id,
+        family=case.family,
+        question=case.question,
+        seconds=clock() - started,
+        scores=score_extraction(case, extraction),
+        error=error,
     )
 
 

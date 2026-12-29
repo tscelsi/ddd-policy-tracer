@@ -100,6 +100,9 @@ they need `--database data/new4.db` (or `--catalog` with a JSON export of
 - `llm+catalog`: catalog speakers and bills plus rule dates, LLM for the rest.
 - With `--replay`, `catalog+replay` uses a saved LLM report as the fallback.
 
+`--workers N` runs N cases at once, which speeds up model-backed strategies when
+the server answers in parallel (start Ollama with `OLLAMA_NUM_PARALLEL=4`).
+
 Progress is logged to stderr, one line per case with its outcome and the time
 left; `--log-level WARNING` shows only errors.
 
