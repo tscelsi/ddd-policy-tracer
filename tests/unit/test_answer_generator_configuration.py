@@ -119,10 +119,11 @@ def test_metadata_filters_use_the_catalogs_for_speakers_and_bills(
 def test_metadata_filters_fall_back_to_the_llm_without_catalogs(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """With dates on the LLM, no catalog or RAG_METADATA_NAMES=llm keeps the LLM alone."""
+    """With dates and roles on the LLM, no catalog or names on the LLM keeps the LLM alone."""
     monkeypatch.delenv("RAG_ANSWER_GENERATOR", raising=False)
     monkeypatch.delenv("RAG_METADATA_NAMES", raising=False)
     monkeypatch.setenv("RAG_METADATA_DATES", "llm")
+    monkeypatch.setenv("RAG_METADATA_ROLES", "llm")
     assert isinstance(create_metadata_filter_extractor(), OllamaMetadataFilterExtractor)
 
     monkeypatch.setenv("RAG_METADATA_NAMES", "llm")

@@ -108,3 +108,12 @@ left; `--log-level WARNING` shows only errors.
 
 `metadata_filter_holdout_names.json` (40 cases) labels only speakers and bills:
 score it with `--dimension speakers --dimension bills`.
+
+## Other filters without the LLM
+
+`rule_based_roles.py` covers unsupported filters, source and seed speeches, and
+page and passage roles. `no-llm` runs every rule strategy (names, dates and
+these) with no model; `llm+no-llm` adds the LLM for what they leave or defer.
+`metadata_filter_holdout_roles.json` (45 cases) labels only these filters: score
+it with `--dimension unsupported --dimension source_documents --dimension
+seed_documents --dimension page_context_role --dimension passage_role`.

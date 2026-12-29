@@ -40,6 +40,11 @@ from ddd_policy_tracer.completion.filtering.resolvers import (
 )
 from ddd_policy_tracer.completion.filtering.resolvers.resolver_manager import ResolverManager
 from ddd_policy_tracer.completion.filtering.rule_based_dates import RuleBasedDateStrategy
+from ddd_policy_tracer.completion.filtering.rule_based_roles import (
+    DocumentReferenceStrategy,
+    PageRoleStrategy,
+    UnsupportedFilterStrategy,
+)
 from ddd_policy_tracer.completion.filtering.small_model_dates import OllamaDateStrategy
 from ddd_policy_tracer.completion.retrieval.sqlite_explorer import (
     SQLitePageContextCatalog,
@@ -126,6 +131,8 @@ def create_metadata_filter_extractor(
     - Dates: rules, then a small Ollama model for the questions the rules defer on
       (RAG_METADATA_DATES=rules+small, the default; "rules" for rules alone, "llm"
       to turn it off). OLLAMA_DATES_MODEL picks the model (default qwen2.5:3b).
+    - Unsupported filters, source and seed speeches, and page and passage roles:
+      rules (RAG_METADATA_ROLES=rules, the default; "llm" turns them off).
 
     The LLM fills every other field, and any of these whenever their strategies
     defer (comparisons, role references, described bills, follow-ups, or the small
@@ -141,6 +148,10 @@ def create_metadata_filter_extractor(
     dates = create_date_strategy(corpus_start)
     if dates is not None:
         strategies.append(dates)
+    if os.environ.get("RAG_METADATA_ROLES", "rules").strip().lower() != "llm":
+        strategies.extend(
+            [UnsupportedFilterStrategy(), DocumentReferenceStrategy(), PageRoleStrategy()],
+        )
     if not strategies:
         return llm
     logger.info(

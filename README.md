@@ -61,7 +61,10 @@ references such as "the Opposition Leader", described bills, follow-ups). Set
 filters come from rules first, then a small Ollama model (`OLLAMA_DATES_MODEL`,
 default `qwen2.5:3b`; pull it with `ollama pull`) for the questions the rules
 defer on, then the LLM if the small model is unreachable or unsure. Set
-`RAG_METADATA_DATES=rules` for rules alone or `llm` for the LLM. Date filters
+`RAG_METADATA_DATES=rules` for rules alone or `llm` for the LLM. Unsupported
+filters (party, house, debate type, roles, groupings, exclusions), source and seed
+speeches, and page and passage roles also come from rules
+(`RAG_METADATA_ROLES=llm` turns them off). Date filters
 use inclusive Australia/Canberra calendar dates; relative periods are resolved
 against the current Canberra date. Party, house, chamber, bill, and debate
 filters are not yet supported and trigger a clarification response when

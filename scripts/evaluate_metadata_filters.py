@@ -56,6 +56,11 @@ from ddd_policy_tracer.completion.filtering.metadata_filter_extractor import (
 )
 from ddd_policy_tracer.completion.filtering.metadata_filters import MetadataFilterContext
 from ddd_policy_tracer.completion.filtering.rule_based_dates import RuleBasedDateStrategy
+from ddd_policy_tracer.completion.filtering.rule_based_roles import (
+    DocumentReferenceStrategy,
+    PageRoleStrategy,
+    UnsupportedFilterStrategy,
+)
 from ddd_policy_tracer.completion.filtering.small_model_dates import OllamaDateStrategy
 from ddd_policy_tracer.completion.page_context import PageContextPrompt
 from ddd_policy_tracer.ingestion.hansard.bill_repository import SQLiteBillRepository
@@ -123,6 +128,17 @@ def _gliner_names() -> list[FieldExtractionStrategy]:
     ]
 
 
+def _no_llm_strategies() -> list[FieldExtractionStrategy]:
+    """Build every strategy that replaces part of the LLM, without a model."""
+    return [
+        *_catalog_names(),
+        _rule_dates(),
+        UnsupportedFilterStrategy(),
+        DocumentReferenceStrategy(),
+        PageRoleStrategy(),
+    ]
+
+
 def _small_dates() -> OllamaDateStrategy:
     """Build the dates-only small model; OLLAMA_DATES_MODEL picks it (default qwen2.5:3b)."""
     return OllamaDateStrategy(
@@ -158,6 +174,13 @@ STRATEGIES: dict[str, Callable[[], AbstractMetadataFilterExtractor]] = {
     # Catalog speakers and bills plus rule dates, with the LLM for everything else.
     "llm+catalog": lambda: CompositeMetadataFilterExtractor(
         [*_catalog_names(), _rule_dates()],
+        fallback=_llm(),
+    ),
+    # Every rule strategy so far (names, dates, unsupported, documents, page roles); no LLM.
+    "no-llm": lambda: CompositeMetadataFilterExtractor(_no_llm_strategies()),
+    # The same strategies with the LLM for whatever they leave or defer.
+    "llm+no-llm": lambda: CompositeMetadataFilterExtractor(
+        _no_llm_strategies(),
         fallback=_llm(),
     ),
     # A small local model for dates only, through Ollama.
@@ -298,6 +321,10 @@ def main() -> int:
         all_cases = load_cases(json.loads(args.fixture.read_text(encoding="utf-8")))
         replay = ReplayedDateExtractor(record, all_cases)
         counters["rules+replay"] = _CountingStrategy(_rule_dates())
+        strategies["no-llm+replay"] = lambda: CompositeMetadataFilterExtractor(
+            _no_llm_strategies(),
+            fallback=replay,
+        )
         strategies["catalog+replay"] = lambda: CompositeMetadataFilterExtractor(
             [*_catalog_names(), _rule_dates()],
             fallback=replay,
