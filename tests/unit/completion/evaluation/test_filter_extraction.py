@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import json
+import logging
 from datetime import date
 from pathlib import Path
+
+import pytest
 
 from ddd_policy_tracer.completion._evaluation.filter_extraction import (
     ReplayedDateExtractor,
@@ -107,6 +110,30 @@ def test_a_failing_strategy_misses_every_expected_value_and_is_reported() -> Non
     assert evaluation.pass_rate == 0.0
 
 
+def test_logs_progress_for_each_case(caplog: pytest.LogCaptureFixture) -> None:
+    """Each case logs its position, outcome and time, then the run logs a summary."""
+
+    class _Failing:
+        def extract(
+            self,
+            question: str,
+            *,
+            reference_date: date,
+            context: MetadataFilterContext | None = None,
+            page_context: PageContextPrompt | None = None,
+        ) -> MetadataFilterExtraction:
+            raise RuntimeError("provider down")
+
+    cases = load_cases(_case({"bills": ["Repeal Net Zero Bill 2025"]}))
+
+    with caplog.at_level(logging.INFO):
+        evaluate_extractor("failing", _Failing(), cases)
+
+    messages = [record.getMessage() for record in caplog.records]
+    assert any("[failing] 1/1" in message and "provider down" in message for message in messages)
+    assert any("[failing] done: 1 cases" in message for message in messages)
+
+
 def test_page_and_followup_context_reach_the_extractor() -> None:
     """Pass a case's page context and follow-up correction to the strategy under test."""
     seen: dict[str, object] = {}
@@ -206,3 +233,36 @@ def test_replay_reproduces_a_report_without_calling_the_strategy() -> None:
 
     assert replay.extract("qa", reference_date=date(2026, 11, 26)).date_from == date(2025, 1, 1)
     assert replay.extract("qb", reference_date=date(2026, 11, 26)).date_from == date(2024, 1, 1)
+
+
+def test_parallel_workers_keep_case_order_and_scores() -> None:
+    """Running cases on several threads gives the same results, in case order."""
+
+    class _Echo:
+        def extract(
+            self,
+            question: str,
+            *,
+            reference_date: date,
+            context: MetadataFilterContext | None = None,
+            page_context: PageContextPrompt | None = None,
+        ) -> MetadataFilterExtraction:
+            return MetadataFilterExtraction()
+
+    cases = load_cases(
+        {
+            "reference_date": "2026-11-26",
+            "cases": [
+                {"case_id": f"case-{index}", "family": "f", "question": "q", "expected": {}}
+                for index in range(12)
+            ],
+        },
+    )
+
+    serial = evaluate_extractor("echo", _Echo(), cases)
+    parallel = evaluate_extractor("echo", _Echo(), cases, workers=4)
+
+    assert [result.case_id for result in parallel.results] == [
+        result.case_id for result in serial.results
+    ]
+    assert parallel.pass_rate == serial.pass_rate

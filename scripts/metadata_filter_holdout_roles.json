@@ -1,0 +1,483 @@
+{
+  "version": 1,
+  "status": "holdout_draft",
+  "reference_date": "2026-11-26",
+  "annotation_notes": [
+    "Holdout for unsupported filters, source and seed speeches, and page and passage roles, written before the rule strategies were run on it. Score with --dimension unsupported --dimension source_documents --dimension seed_documents --dimension page_context_role --dimension passage_role."
+  ],
+  "cases": [
+    {
+      "case_id": "hr-party-liberal",
+      "family": "holdout_roles",
+      "question": "What have Liberal senators said about nuclear power?",
+      "expected": {
+        "unsupported": [
+          "party",
+          "house"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hr-party-onenation",
+      "family": "holdout_roles",
+      "question": "How did One Nation speakers argue against the Voice?",
+      "expected": {
+        "unsupported": [
+          "party"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hr-party-which",
+      "family": "holdout_roles",
+      "question": "Which Greens members raised forest logging?",
+      "expected": {
+        "unsupported": [
+          "party"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hr-party-by",
+      "family": "holdout_roles",
+      "question": "Show me speeches by Coalition members on childcare.",
+      "expected": {
+        "unsupported": [
+          "party"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hr-house-in",
+      "family": "holdout_roles",
+      "question": "What was said in the House of Representatives about the NDIS?",
+      "expected": {
+        "unsupported": [
+          "house"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hr-house-senators",
+      "family": "holdout_roles",
+      "question": "What did senators argue about the AI kill switch bill?",
+      "expected": {
+        "unsupported": [
+          "house"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hr-house-chamber",
+      "family": "holdout_roles",
+      "question": "Find speeches in the Federation Chamber about local roads.",
+      "expected": {
+        "unsupported": [
+          "house"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hr-debate-qt",
+      "family": "holdout_roles",
+      "question": "What came up during Question Time about cost of living?",
+      "expected": {
+        "unsupported": [
+          "debate_category"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hr-debate-adjournment",
+      "family": "holdout_roles",
+      "question": "What did members raise in adjournment debates about floods?",
+      "expected": {
+        "unsupported": [
+          "debate_category"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hr-debate-mpi",
+      "family": "holdout_roles",
+      "question": "Find matters of public importance on housing.",
+      "expected": {
+        "unsupported": [
+          "debate_category"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hr-role-ministers",
+      "family": "holdout_roles",
+      "question": "What have ministers said about the gender super gap?",
+      "expected": {
+        "unsupported": [
+          "role"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hr-role-shadow",
+      "family": "holdout_roles",
+      "question": "What did shadow ministers say about the budget?",
+      "expected": {
+        "unsupported": [
+          "role"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hr-grouping-independents",
+      "family": "holdout_roles",
+      "question": "What did independents say about the lobbying bill?",
+      "expected": {
+        "unsupported": [
+          "grouping"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hr-grouping-crossbenchers",
+      "family": "holdout_roles",
+      "question": "How have crossbenchers voted on poker machine reform?",
+      "expected": {
+        "unsupported": [
+          "grouping"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hr-electorate",
+      "family": "holdout_roles",
+      "question": "What has the member for Warringah said about climate?",
+      "expected": {
+        "unsupported": [
+          "electorate"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hr-exclusion-except",
+      "family": "holdout_roles",
+      "question": "Who spoke on the NDIS except Andrew Wilkie?",
+      "expected": {
+        "unsupported": [
+          "speaker_exclusion"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hr-exclusion-other-than",
+      "family": "holdout_roles",
+      "question": "Other than Pauline Hanson, who talked about immigration?",
+      "expected": {
+        "unsupported": [
+          "speaker_exclusion"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hr-trap-party-topic",
+      "family": "holdout_roles",
+      "question": "What did Andrew Wilkie say about Labor's poker machine policy?",
+      "expected": {},
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hr-trap-coalition-topic",
+      "family": "holdout_roles",
+      "question": "How did Allegra Spender respond to the Coalition's nuclear plan?",
+      "expected": {},
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hr-trap-senate-inquiry",
+      "family": "holdout_roles",
+      "question": "What did Perin Davey say about the Senate committee report on water?",
+      "expected": {},
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hr-trap-qt-reform",
+      "family": "holdout_roles",
+      "question": "What did Kate Chaney say about Question Time reform?",
+      "expected": {},
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hr-trap-greens-topic",
+      "family": "holdout_roles",
+      "question": "What criticisms of the Greens did Angus Taylor make?",
+      "expected": {},
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hr-trap-government-topic",
+      "family": "holdout_roles",
+      "question": "What has Sarah Witty said about government housing targets?",
+      "expected": {},
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hr-trap-senator-title",
+      "family": "holdout_roles",
+      "question": "What did Senator Hanson-Young say about forests?",
+      "expected": {},
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hr-trap-minister-title",
+      "family": "holdout_roles",
+      "question": "What did Minister Jones say about superannuation?",
+      "expected": {},
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hr-trap-plain",
+      "family": "holdout_roles",
+      "question": "What did members say about the news journalism payments bill?",
+      "expected": {},
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hr-trap-independent-topic",
+      "family": "holdout_roles",
+      "question": "What did Helen Haines say about independent candidates' funding?",
+      "expected": {},
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hr-trap-opposition-leader",
+      "family": "holdout_roles",
+      "question": "What has the Leader of the Opposition said about migration?",
+      "expected": {},
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hr-doc-source-in",
+      "family": "holdout_roles",
+      "question": "In Allegra Spender's speech on tax reform, what did she say about bracket creep?",
+      "expected": {
+        "source_documents": [
+          "Allegra Spender's speech on tax reform"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hr-doc-source-from",
+      "family": "holdout_roles",
+      "question": "From Andrew Wilkie's second reading speech on the Stopping Wind Farms in State Forests Bill 2025, what did he say about Tasmania?",
+      "expected": {
+        "source_documents": [
+          "Andrew Wilkie's second reading speech on the Stopping Wind Farms in State Forests Bill 2025"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hr-doc-seed-similar",
+      "family": "holdout_roles",
+      "question": "Find speeches similar to Josh Burns's speech on antisemitism.",
+      "expected": {
+        "seed_documents": [
+          "Josh Burns's speech on antisemitism"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hr-doc-seed-same",
+      "family": "holdout_roles",
+      "question": "Who made the same arguments as Pauline Hanson's speech on immigration?",
+      "expected": {
+        "seed_documents": [
+          "Pauline Hanson's speech on immigration"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hr-doc-none-mention",
+      "family": "holdout_roles",
+      "question": "What did Angus Taylor say about Jim Chalmers's budget speech?",
+      "expected": {},
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hr-doc-none-plain",
+      "family": "holdout_roles",
+      "question": "What has Tammy Tyrrell said about gambling ads?",
+      "expected": {},
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hr-page-member-scope",
+      "family": "holdout_roles",
+      "question": "What has this member said about tax?",
+      "expected": {
+        "page_context_role": "scope"
+      },
+      "review_status": "draft",
+      "page_context": {
+        "kind": "member",
+        "label": "Allegra Spender"
+      }
+    },
+    {
+      "case_id": "hr-page-member-pronoun",
+      "family": "holdout_roles",
+      "question": "Has she changed her position on climate targets?",
+      "expected": {
+        "page_context_role": "scope"
+      },
+      "review_status": "draft",
+      "page_context": {
+        "kind": "member",
+        "label": "Allegra Spender"
+      }
+    },
+    {
+      "case_id": "hr-page-member-seed",
+      "family": "holdout_roles",
+      "question": "Who else argues like this member on integrity?",
+      "expected": {
+        "page_context_role": "seed"
+      },
+      "review_status": "draft",
+      "page_context": {
+        "kind": "member",
+        "label": "Allegra Spender"
+      }
+    },
+    {
+      "case_id": "hr-page-speech-scope",
+      "family": "holdout_roles",
+      "question": "What does this speech say about Tasmania?",
+      "expected": {
+        "page_context_role": "scope"
+      },
+      "review_status": "draft",
+      "page_context": {
+        "kind": "speech",
+        "label": "Andrew Wilkie, Stopping Wind Farms in State Forests Bill 2025, second reading, 12 March 2026"
+      }
+    },
+    {
+      "case_id": "hr-page-speech-seed",
+      "family": "holdout_roles",
+      "question": "Show me other speeches like this one.",
+      "expected": {
+        "page_context_role": "seed"
+      },
+      "review_status": "draft",
+      "page_context": {
+        "kind": "speech",
+        "label": "Andrew Wilkie, Stopping Wind Farms in State Forests Bill 2025, second reading, 12 March 2026"
+      }
+    },
+    {
+      "case_id": "hr-page-bill-scope",
+      "family": "holdout_roles",
+      "question": "Who supported this bill?",
+      "expected": {
+        "page_context_role": "scope"
+      },
+      "review_status": "draft",
+      "page_context": {
+        "kind": "bill",
+        "label": "News Journalism Payments Bill 2026"
+      }
+    },
+    {
+      "case_id": "hr-page-bill-unused",
+      "family": "holdout_roles",
+      "question": "What did Josh Burns say about antisemitism last month?",
+      "expected": {
+        "page_context_role": "unused"
+      },
+      "review_status": "draft",
+      "page_context": {
+        "kind": "bill",
+        "label": "News Journalism Payments Bill 2026"
+      }
+    },
+    {
+      "case_id": "hr-page-stated",
+      "family": "holdout_roles",
+      "question": "Find more on housing.",
+      "expected": {
+        "page_context_role": "seed"
+      },
+      "review_status": "draft",
+      "page_context": {
+        "kind": "member",
+        "label": "Allegra Spender",
+        "stated_role": "seed"
+      }
+    },
+    {
+      "case_id": "hr-page-passage-subject",
+      "family": "holdout_roles",
+      "question": "Is that figure correct?",
+      "expected": {
+        "page_context_role": "scope",
+        "passage_role": "subject"
+      },
+      "review_status": "draft",
+      "page_context": {
+        "kind": "speech",
+        "label": "Andrew Wilkie, Stopping Wind Farms in State Forests Bill 2025, second reading, 12 March 2026",
+        "selected_passage": "Poker machine losses in Tasmania topped $200 million last year."
+      }
+    },
+    {
+      "case_id": "hr-page-passage-seed",
+      "family": "holdout_roles",
+      "question": "Has anyone else made this point?",
+      "expected": {
+        "page_context_role": "seed",
+        "passage_role": "seed"
+      },
+      "review_status": "draft",
+      "page_context": {
+        "kind": "speech",
+        "label": "Andrew Wilkie, Stopping Wind Farms in State Forests Bill 2025, second reading, 12 March 2026",
+        "selected_passage": "Poker machine losses in Tasmania topped $200 million last year."
+      }
+    },
+    {
+      "case_id": "hr-page-passage-explain",
+      "family": "holdout_roles",
+      "question": "What does this mean?",
+      "expected": {
+        "page_context_role": "scope",
+        "passage_role": "subject"
+      },
+      "review_status": "draft",
+      "page_context": {
+        "kind": "speech",
+        "label": "Andrew Wilkie, Stopping Wind Farms in State Forests Bill 2025, second reading, 12 March 2026",
+        "selected_passage": "Poker machine losses in Tasmania topped $200 million last year."
+      }
+    }
+  ]
+}

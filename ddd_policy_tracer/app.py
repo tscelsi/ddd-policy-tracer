@@ -3,8 +3,10 @@
 import asyncio
 import logging
 import os
-from collections.abc import AsyncGenerator
+import sqlite3
+from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
+from datetime import date
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -17,7 +19,17 @@ from ddd_policy_tracer.completion._evaluation.query_variants import (
     OpenAIQueryVariantDrafter,
     QueryVariantDrafter,
 )
+from ddd_policy_tracer.completion.filtering.catalog_names import (
+    CatalogBillStrategy,
+    CatalogSpeakerStrategy,
+)
+from ddd_policy_tracer.completion.filtering.composite_extractor import (
+    CompositeMetadataFilterExtractor,
+    FieldExtractionStrategy,
+    FirstAnswerStrategy,
+)
 from ddd_policy_tracer.completion.filtering.metadata_filter_extractor import (
+    AbstractMetadataFilterExtractor,
     MetadataFilterExtractorConfig,
     OllamaMetadataFilterExtractor,
     OpenAIMetadataFilterExtractor,
@@ -27,6 +39,13 @@ from ddd_policy_tracer.completion.filtering.resolvers import (
     TalkerNameResolver,
 )
 from ddd_policy_tracer.completion.filtering.resolvers.resolver_manager import ResolverManager
+from ddd_policy_tracer.completion.filtering.rule_based_dates import RuleBasedDateStrategy
+from ddd_policy_tracer.completion.filtering.rule_based_roles import (
+    DocumentReferenceStrategy,
+    PageRoleStrategy,
+    UnsupportedFilterStrategy,
+)
+from ddd_policy_tracer.completion.filtering.small_model_dates import OllamaDateStrategy
 from ddd_policy_tracer.completion.retrieval.sqlite_explorer import (
     SQLitePageContextCatalog,
     SQLiteSpeechExplorer,
@@ -48,11 +67,13 @@ from ddd_policy_tracer.completion.synthesis.generators.openai_generator import (
 from ddd_policy_tracer.enrichment.chunking.adapters import SQLiteDocumentChunkRepository
 from ddd_policy_tracer.enrichment.embedding import EmbeddingService
 from ddd_policy_tracer.ingestion.hansard.bill_repository import SQLiteBillRepository
+from ddd_policy_tracer.ingestion.hansard.models import Bill, Talker
 from ddd_policy_tracer.ingestion.hansard.talker_repository import SQLiteTalkerRepository
 from ddd_policy_tracer.paths import DATA_DIR
 from ddd_policy_tracer.utils.db_manager import DbManager, get_db_async
 
 logging.basicConfig(level=logging.DEBUG)
+logger = logging.getLogger(__name__)
 
 ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
 
@@ -96,10 +117,85 @@ def create_query_variant_drafter() -> QueryVariantDrafter:
     raise ValueError("RAG_ANSWER_GENERATOR must be either 'ollama' or 'openai'")
 
 
-def create_metadata_filter_extractor() -> (
+def create_metadata_filter_extractor(
+    talkers: Sequence[Talker] = (),
+    bills: Sequence[Bill] = (),
+    *,
+    corpus_start: date | None = None,
+) -> AbstractMetadataFilterExtractor:
+    """Build the metadata extractor from per-filter strategies, with the LLM for the rest.
+
+    - Speakers and bills: matching against the talker and bill catalogs
+      (RAG_METADATA_NAMES=catalog, the default; "llm" turns it off). An empty
+      catalog leaves that field to the LLM.
+    - Dates: rules, then a small Ollama model for the questions the rules defer on
+      (RAG_METADATA_DATES=rules+small, the default; "rules" for rules alone, "llm"
+      to turn it off). OLLAMA_DATES_MODEL picks the model (default qwen2.5:3b).
+    - Unsupported filters, source and seed speeches, and page and passage roles:
+      rules (RAG_METADATA_ROLES=rules, the default; "llm" turns them off).
+
+    The LLM fills every other field, and any of these whenever their strategies
+    defer (comparisons, role references, described bills, follow-ups, or the small
+    model being unreachable).
+    """
+    llm = create_llm_metadata_filter_extractor()
+    strategies: list[FieldExtractionStrategy] = []
+    if os.environ.get("RAG_METADATA_NAMES", "catalog").strip().lower() != "llm":
+        if talkers:
+            strategies.append(CatalogSpeakerStrategy(talkers))
+        if bills:
+            strategies.append(CatalogBillStrategy(bills))
+    dates = create_date_strategy(corpus_start)
+    if dates is not None:
+        strategies.append(dates)
+    if os.environ.get("RAG_METADATA_ROLES", "rules").strip().lower() != "llm":
+        strategies.extend(
+            [UnsupportedFilterStrategy(), DocumentReferenceStrategy(), PageRoleStrategy()],
+        )
+    if not strategies:
+        return llm
+    logger.info(
+        "Metadata filters from %s, LLM for the rest",
+        ", ".join(strategy.name for strategy in strategies),
+    )
+    return CompositeMetadataFilterExtractor(strategies, fallback=llm)
+
+
+def create_date_strategy(corpus_start: date | None = None) -> FieldExtractionStrategy | None:
+    """Build the configured date strategy, or None to leave dates to the LLM."""
+    mode = os.environ.get("RAG_METADATA_DATES", "rules+small").strip().lower()
+    if mode == "llm":
+        return None
+    rules = RuleBasedDateStrategy(corpus_start=corpus_start)
+    if mode == "rules":
+        return rules
+    if mode != "rules+small":
+        raise ValueError("RAG_METADATA_DATES must be 'rules+small', 'rules' or 'llm'")
+    small = OllamaDateStrategy(
+        os.environ.get("OLLAMA_DATES_MODEL", "qwen2.5:3b"),
+        host=os.environ.get("OLLAMA_HOST"),
+        defer_on_error=True,
+    )
+    return FirstAnswerStrategy([rules, small])
+
+
+def load_corpus_start(database_path: Path) -> date | None:
+    """Return the first sitting date with speeches, or None if it cannot be read."""
+    try:
+        with sqlite3.connect(f"file:{database_path}?mode=ro", uri=True) as connection:
+            row = connection.execute(
+                "SELECT MIN(date) FROM hansard_speech_parts WHERE type = 'speech'",
+            ).fetchone()
+        return date.fromisoformat(str(row[0])[:10]) if row and row[0] else None
+    except (sqlite3.Error, ValueError):
+        logger.warning("Could not read the corpus start date from %s", database_path)
+        return None
+
+
+def create_llm_metadata_filter_extractor() -> (
     OllamaMetadataFilterExtractor | OpenAIMetadataFilterExtractor
 ):
-    """Build the metadata extractor with the configured answer-generation provider."""
+    """Build the LLM metadata extractor with the configured answer-generation provider."""
     provider = os.environ.get("RAG_ANSWER_GENERATOR", "ollama").strip().lower()
     if provider == "ollama":
         config = MetadataFilterExtractorConfig(
@@ -114,6 +210,18 @@ def create_metadata_filter_extractor() -> (
         )
         return OpenAIMetadataFilterExtractor(config)
     raise ValueError("RAG_ANSWER_GENERATOR must be either 'ollama' or 'openai'")
+
+
+async def load_name_catalogs(
+    talker_repository: SQLiteTalkerRepository,
+    bill_repository: SQLiteBillRepository,
+) -> tuple[list[Talker], list[Bill]]:
+    """Load the talker and bill catalogs, or empty ones if the database lacks them."""
+    try:
+        return await talker_repository.list_talkers(), await bill_repository.list_bills()
+    except Exception:
+        logger.exception("Could not load talker and bill catalogs; using the LLM for names")
+        return [], []
 
 
 @asynccontextmanager
@@ -136,6 +244,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[dict[str, object], None]:
         # Bills come from the SQLite database the Hansard pipeline writes, so bills
         # ingested by `hansard run` (or backfilled by `hansard save-parts`) resolve.
         bill_repository = SQLiteBillRepository(database_path)
+        talkers, bills = await load_name_catalogs(talker_repository, bill_repository)
+        corpus_start = await asyncio.to_thread(load_corpus_start, database_path)
         resolver_manager = ResolverManager(
             resolvers=[
                 TalkerNameResolver(talker_repository),
@@ -146,7 +256,11 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[dict[str, object], None]:
             retriever=retriever,
             embedding_service=embed_service,
             synthesizer=AnswerSynthesizer(create_answer_generator()),
-            metadata_filter_extractor=create_metadata_filter_extractor(),
+            metadata_filter_extractor=create_metadata_filter_extractor(
+                talkers,
+                bills,
+                corpus_start=corpus_start,
+            ),
             resolver_manager=resolver_manager,
             page_context_catalog=SQLitePageContextCatalog(database_path),
         )

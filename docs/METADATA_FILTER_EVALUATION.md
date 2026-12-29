@@ -79,3 +79,41 @@ Register the new combination in `STRATEGIES` in
   by `OLLAMA_DATES_MODEL` (default `qwen2.5:3b`).
 
 See `.scratch/lightweight-metadata-filters/plan.md` for the plan and results.
+
+## Speakers and bills without the LLM
+
+Speaker and bill strategies match the question against the Hansard catalogs, so
+they need `--database data/new4.db` (or `--catalog` with a JSON export of
+`{"talkers": [...], "bills": [...]}`).
+
+- `catalog`: gazetteer matching (`catalog_names.py`) for speakers and bills,
+  rule-based dates. Names are matched by surname with an optional first name or
+  honorific, and pass role gates so that people the question is only about
+  ("what did Haines say about Dutton", "Dutton's nuclear plan") are not searched.
+  Comparisons, role references ("the Opposition Leader"), described bills, named
+  source speeches and follow-ups defer.
+- `gliner`: GLiNER2 (`gliner_names.py`) labels spans as speaker, mentioned
+  person or bill; spans are mapped onto the catalogs so only real members and
+  bills come out. Set `GLINER2_MODEL` to change the checkpoint
+  (default `fastino/gliner2-base-v1`); it downloads from Hugging Face.
+- `catalog+gliner`: catalog matching first, GLiNER2 where it defers.
+- `llm+catalog`: catalog speakers and bills plus rule dates, LLM for the rest.
+- With `--replay`, `catalog+replay` uses a saved LLM report as the fallback.
+
+`--workers N` runs N cases at once, which speeds up model-backed strategies when
+the server answers in parallel (start Ollama with `OLLAMA_NUM_PARALLEL=4`).
+
+Progress is logged to stderr, one line per case with its outcome and the time
+left; `--log-level WARNING` shows only errors.
+
+`metadata_filter_holdout_names.json` (40 cases) labels only speakers and bills:
+score it with `--dimension speakers --dimension bills`.
+
+## Other filters without the LLM
+
+`rule_based_roles.py` covers unsupported filters, source and seed speeches, and
+page and passage roles. `no-llm` runs every rule strategy (names, dates and
+these) with no model; `llm+no-llm` adds the LLM for what they leave or defer.
+`metadata_filter_holdout_roles.json` (45 cases) labels only these filters: score
+it with `--dimension unsupported --dimension source_documents --dimension
+seed_documents --dimension page_context_role --dimension passage_role`.

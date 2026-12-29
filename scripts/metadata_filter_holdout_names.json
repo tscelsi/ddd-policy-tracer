@@ -1,0 +1,491 @@
+{
+  "version": 1,
+  "status": "holdout_draft",
+  "reference_date": "2026-11-26",
+  "annotation_notes": [
+    "Holdout for speaker and bill strategies, written after the catalog strategies were tuned on the main set and before running them on these cases. Only speaker_names and bill_names are labelled: score with --dimension speakers --dimension bills.",
+    "An ambiguous surname is labelled with the surname alone, for the resolver to clarify.",
+    "Comparisons that name each speaker are labelled with the speakers, since lanes are not scored here."
+  ],
+  "cases": [
+    {
+      "case_id": "hn-plain",
+      "family": "holdout_names",
+      "question": "What has Angus Taylor said about the budget deficit?",
+      "expected": {
+        "speakers": [
+          "Angus Taylor"
+        ],
+        "bills": []
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hn-honorific",
+      "family": "holdout_names",
+      "question": "What did Senator Hanson say about immigration numbers?",
+      "expected": {
+        "speakers": [
+          "Pauline Hanson"
+        ],
+        "bills": []
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hn-surname-only",
+      "family": "holdout_names",
+      "question": "How has Wilkie spoken about poker machine reform?",
+      "expected": {
+        "speakers": [
+          "Andrew Wilkie"
+        ],
+        "bills": []
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hn-hyphen",
+      "family": "holdout_names",
+      "question": "Find Sarah Hanson-Young's speeches on the environment.",
+      "expected": {
+        "speakers": [
+          "Sarah Hanson-Young"
+        ],
+        "bills": []
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hn-hyphen-surname",
+      "family": "holdout_names",
+      "question": "What did Steele-John argue about disability support?",
+      "expected": {
+        "speakers": [
+          "Jordon Steele-John"
+        ],
+        "bills": []
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hn-lowercase",
+      "family": "holdout_names",
+      "question": "what did allegra spender say about tax reform",
+      "expected": {
+        "speakers": [
+          "Allegra Spender"
+        ],
+        "bills": []
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hn-ambiguous-surname",
+      "family": "holdout_names",
+      "question": "What did Smith say about defence procurement?",
+      "expected": {
+        "speakers": [
+          "Smith"
+        ],
+        "bills": []
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hn-first-disambiguates",
+      "family": "holdout_names",
+      "question": "What has Marielle Smith said about cost of living?",
+      "expected": {
+        "speakers": [
+          "Marielle Smith"
+        ],
+        "bills": []
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hn-two-speakers",
+      "family": "holdout_names",
+      "question": "Show me what Andrew Gee and Andrew Wilkie said about regional health.",
+      "expected": {
+        "speakers": [
+          "Andrew Gee",
+          "Andrew Wilkie"
+        ],
+        "bills": []
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hn-mention-about",
+      "family": "holdout_names",
+      "question": "What did Claire Chandler say about Penny Wong?",
+      "expected": {
+        "speakers": [
+          "Claire Chandler"
+        ],
+        "bills": []
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hn-mention-criticise",
+      "family": "holdout_names",
+      "question": "Which members criticised Pauline Hanson's comments on migration?",
+      "expected": {
+        "speakers": [],
+        "bills": []
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hn-topic-possessive",
+      "family": "holdout_names",
+      "question": "What has been said in parliament about Angus Taylor's tax plan?",
+      "expected": {
+        "speakers": [],
+        "bills": []
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hn-own-possessive",
+      "family": "holdout_names",
+      "question": "Summarise Perin Davey's remarks on water buybacks.",
+      "expected": {
+        "speakers": [
+          "Perin Davey"
+        ],
+        "bills": []
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hn-mention-response",
+      "family": "holdout_names",
+      "question": "How did Ross Vasta respond to Stephen Jones on super?",
+      "expected": {
+        "speakers": [
+          "Ross Vasta"
+        ],
+        "bills": []
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hn-no-speaker",
+      "family": "holdout_names",
+      "question": "What has been said about housing affordability?",
+      "expected": {
+        "speakers": [],
+        "bills": []
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hn-place-not-person",
+      "family": "holdout_names",
+      "question": "What was said about the Murray-Darling Basin plan in debates?",
+      "expected": {
+        "speakers": [],
+        "bills": []
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hn-jacinta",
+      "family": "holdout_names",
+      "question": "What has Jacinta Price said about the Voice?",
+      "expected": {
+        "speakers": [
+          "Jacinta Nampijinpa Price"
+        ],
+        "bills": []
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hn-ms-honorific",
+      "family": "holdout_names",
+      "question": "What did Ms Spender say about the gender super gap?",
+      "expected": {
+        "speakers": [
+          "Allegra Spender"
+        ],
+        "bills": []
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hn-by-member",
+      "family": "holdout_names",
+      "question": "Find speeches by Louise Miller-Frost on homelessness.",
+      "expected": {
+        "speakers": [
+          "Louise Miller-Frost"
+        ],
+        "bills": []
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hn-from-member",
+      "family": "holdout_names",
+      "question": "Anything from Tammy Tyrrell on gambling ads?",
+      "expected": {
+        "speakers": [
+          "Tammy Tyrrell"
+        ],
+        "bills": []
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hn-bill-full",
+      "family": "holdout_names",
+      "question": "What did members say about the Stopping Wind Farms in State Forests Bill 2025?",
+      "expected": {
+        "speakers": [],
+        "bills": [
+          "Stopping Wind Farms in State Forests Bill 2025"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hn-bill-no-year",
+      "family": "holdout_names",
+      "question": "Summarise debate on the Australian Naval Nuclear Power Safety Bill.",
+      "expected": {
+        "speakers": [],
+        "bills": [
+          "Australian Naval Nuclear Power Safety Bill 2024"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hn-bill-short",
+      "family": "holdout_names",
+      "question": "What did senators say about the news journalism payments bill?",
+      "expected": {
+        "speakers": [],
+        "bills": [
+          "News Journalism Payments Bill 2026"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hn-bill-short-kill",
+      "family": "holdout_names",
+      "question": "Who spoke on the AI kill switch bill?",
+      "expected": {
+        "speakers": [],
+        "bills": [
+          "AI Kill Switch and Data Centre Control Bill 2026"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hn-bill-speaker",
+      "family": "holdout_names",
+      "question": "What did Andrew Wilkie say about the Divestiture Powers Bill?",
+      "expected": {
+        "speakers": [
+          "Andrew Wilkie"
+        ],
+        "bills": [
+          "Competition and Consumer Amendment (Divestiture Powers) Bill 2024"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hn-bill-two",
+      "family": "holdout_names",
+      "question": "What was said about the Repeal Net Zero Bill 2025 and the Stopping Wind Farms in State Forests Bill 2025?",
+      "expected": {
+        "speakers": [],
+        "bills": [
+          "Repeal Net Zero Bill 2025",
+          "Stopping Wind Farms in State Forests Bill 2025"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hn-bill-generic",
+      "family": "holdout_names",
+      "question": "What did Sarah Witty say about the government's housing bill?",
+      "expected": {
+        "speakers": [
+          "Sarah Witty"
+        ],
+        "bills": []
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hn-bill-none",
+      "family": "holdout_names",
+      "question": "What did Josh Burns say about antisemitism?",
+      "expected": {
+        "speakers": [
+          "Josh Burns"
+        ],
+        "bills": []
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hn-bill-lowercase",
+      "family": "holdout_names",
+      "question": "what was said about the repeal net zero bill 2025",
+      "expected": {
+        "speakers": [],
+        "bills": [
+          "Repeal Net Zero Bill 2025"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hn-bill-strip-search",
+      "family": "holdout_names",
+      "question": "How did members debate the strip searching of children bill?",
+      "expected": {
+        "speakers": [],
+        "bills": [
+          "Crimes Amendment (Prohibiting the Strip Searching of Children) Bill 2026"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hn-bill-no-jab",
+      "family": "holdout_names",
+      "question": "What did Angie Bell say on the No Jab No Pay Repeal Bill?",
+      "expected": {
+        "speakers": [
+          "Angie Bell"
+        ],
+        "bills": [
+          "A New Tax System (Family Assistance) Amendment (No Jab No Pay Repeal) Bill 2025"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hn-bill-super-gap",
+      "family": "holdout_names",
+      "question": "Summarise the debate on the Tackling the Gender Super Gap Bill.",
+      "expected": {
+        "speakers": [],
+        "bills": [
+          "Superannuation Legislation Amendment (Tackling the Gender Super Gap) Bill 2025"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hn-speaker-on-bill-mention",
+      "family": "holdout_names",
+      "question": "What did Madonna Jarrett say about Karen Andrews' position on the Repeal Net Zero Bill 2025?",
+      "expected": {
+        "speakers": [
+          "Madonna Jarrett"
+        ],
+        "bills": [
+          "Repeal Net Zero Bill 2025"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hn-bill-not-catalog",
+      "family": "holdout_names",
+      "question": "What was said about the Imaginary Widgets Bill 2025?",
+      "expected": {
+        "speakers": [],
+        "bills": []
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hn-lone-name-start",
+      "family": "holdout_names",
+      "question": "Chandler's views on gender and sport?",
+      "expected": {
+        "speakers": [
+          "Claire Chandler"
+        ],
+        "bills": []
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hn-apart-from",
+      "family": "holdout_names",
+      "question": "Apart from Pauline Hanson, who has talked about immigration?",
+      "expected": {
+        "speakers": [],
+        "bills": []
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hn-mr-honorific",
+      "family": "holdout_names",
+      "question": "What did Mr Georganas say about Medicare?",
+      "expected": {
+        "speakers": [
+          "Steve Georganas"
+        ],
+        "bills": []
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hn-dr-and-pair",
+      "family": "holdout_names",
+      "question": "What did Mary Doyle and Maria Kovacic each say about the Repeal Net Zero Bill 2025?",
+      "expected": {
+        "speakers": [
+          "Mary Doyle",
+          "Maria Kovacic"
+        ],
+        "bills": [
+          "Repeal Net Zero Bill 2025"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hn-tracey",
+      "family": "holdout_names",
+      "question": "Tracey Roberts on the NDIS?",
+      "expected": {
+        "speakers": [
+          "Tracey Roberts"
+        ],
+        "bills": []
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hn-chisholm-vs-mention",
+      "family": "holdout_names",
+      "question": "Did Anthony Chisholm agree with Slade Brockman on biosecurity levies?",
+      "expected": {
+        "speakers": [
+          "Anthony Chisholm"
+        ],
+        "bills": []
+      },
+      "review_status": "draft"
+    }
+  ]
+}
