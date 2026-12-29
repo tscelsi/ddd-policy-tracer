@@ -64,7 +64,10 @@ defer on, then the LLM if the small model is unreachable or unsure. Set
 `RAG_METADATA_DATES=rules` for rules alone or `llm` for the LLM. Unsupported
 filters (party, house, debate type, roles, groupings, exclusions), source and seed
 speeches, and page and passage roles also come from rules
-(`RAG_METADATA_ROLES=llm` turns them off). Date filters
+(`RAG_METADATA_ROLES=llm` turns them off). Comparisons and chronologies become
+evidence lanes, clarification questions are asked by rules, and follow-up
+corrections are applied to the earlier filters. The LLM is called only for what
+these defer on; `RAG_METADATA_FALLBACK=none` turns it off entirely. Date filters
 use inclusive Australia/Canberra calendar dates; relative periods are resolved
 against the current Canberra date. Party, house, chamber, bill, and debate
 filters are not yet supported and trigger a clarification response when

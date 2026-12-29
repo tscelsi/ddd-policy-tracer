@@ -1,0 +1,752 @@
+{
+  "version": 1,
+  "status": "holdout_draft",
+  "reference_date": "2026-11-26",
+  "annotation_notes": [
+    "Holdout for evidence lanes, period lanes, clarification questions, role references, described bills and follow-ups, written before the strategies were run on it. Score with every dimension."
+  ],
+  "cases": [
+    {
+      "case_id": "hl-lanes-compare",
+      "family": "holdout_lanes",
+      "question": "Compare Angus Taylor and Jim Chalmers on the budget deficit.",
+      "expected": {
+        "evidence_lanes": [
+          {
+            "speakers": [
+              "Angus Taylor"
+            ],
+            "date_from": null,
+            "date_to": null
+          },
+          {
+            "speakers": [
+              "Jim Chalmers"
+            ],
+            "date_from": null,
+            "date_to": null
+          }
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hl-lanes-versus",
+      "family": "holdout_lanes",
+      "question": "Allegra Spender versus Angus Taylor on tax reform: where do they differ?",
+      "expected": {
+        "evidence_lanes": [
+          {
+            "speakers": [
+              "Allegra Spender"
+            ],
+            "date_from": null,
+            "date_to": null
+          },
+          {
+            "speakers": [
+              "Angus Taylor"
+            ],
+            "date_from": null,
+            "date_to": null
+          }
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hl-lanes-contrast-possessive",
+      "family": "holdout_lanes",
+      "question": "Contrast Pauline Hanson's position on immigration with Penny Wong's.",
+      "expected": {
+        "evidence_lanes": [
+          {
+            "speakers": [
+              "Pauline Hanson"
+            ],
+            "date_from": null,
+            "date_to": null
+          },
+          {
+            "speakers": [
+              "Penny Wong"
+            ],
+            "date_from": null,
+            "date_to": null
+          }
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hl-lanes-each-three",
+      "family": "holdout_lanes",
+      "question": "How did Andrew Wilkie, Tammy Tyrrell and Josh Burns each talk about gambling ads?",
+      "expected": {
+        "evidence_lanes": [
+          {
+            "speakers": [
+              "Andrew Wilkie"
+            ],
+            "date_from": null,
+            "date_to": null
+          },
+          {
+            "speakers": [
+              "Tammy Tyrrell"
+            ],
+            "date_from": null,
+            "date_to": null
+          },
+          {
+            "speakers": [
+              "Josh Burns"
+            ],
+            "date_from": null,
+            "date_to": null
+          }
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hl-lanes-agree-bill",
+      "family": "holdout_lanes",
+      "question": "Do Allegra Spender and Kate Chaney agree on the Lobbying (Improving Government Honesty and Trust) Bill 2024?",
+      "expected": {
+        "bills": [
+          "Lobbying (Improving Government Honesty and Trust) Bill 2024"
+        ],
+        "evidence_lanes": [
+          {
+            "speakers": [
+              "Allegra Spender"
+            ],
+            "date_from": null,
+            "date_to": null
+          },
+          {
+            "speakers": [
+              "Kate Chaney"
+            ],
+            "date_from": null,
+            "date_to": null
+          }
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hl-lanes-shared-period",
+      "family": "holdout_lanes",
+      "question": "Compare Sussan Ley and Anthony Albanese on housing over the past six months.",
+      "expected": {
+        "date_from": "2026-05-26",
+        "date_to": "2026-11-26",
+        "evidence_lanes": [
+          {
+            "speakers": [
+              "Sussan Ley"
+            ],
+            "date_from": null,
+            "date_to": null
+          },
+          {
+            "speakers": [
+              "Anthony Albanese"
+            ],
+            "date_from": null,
+            "date_to": null
+          }
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hl-lanes-speaker-years",
+      "family": "holdout_lanes",
+      "question": "Compare what Penny Wong said about China in 2024 with what she said in 2026.",
+      "expected": {
+        "speakers": [
+          "Penny Wong"
+        ],
+        "evidence_lanes": [
+          {
+            "speakers": [],
+            "date_from": "2024-01-01",
+            "date_to": "2024-12-31"
+          },
+          {
+            "speakers": [],
+            "date_from": "2026-01-01",
+            "date_to": "2026-12-31"
+          }
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hl-lanes-per-speaker-dates",
+      "family": "holdout_lanes",
+      "question": "Compare what Angus Taylor said about energy in 2025 with what Jim Chalmers said in 2026.",
+      "expected": {
+        "evidence_lanes": [
+          {
+            "speakers": [
+              "Angus Taylor"
+            ],
+            "date_from": "2025-01-01",
+            "date_to": "2025-12-31"
+          },
+          {
+            "speakers": [
+              "Jim Chalmers"
+            ],
+            "date_from": "2026-01-01",
+            "date_to": "2026-12-31"
+          }
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hl-lanes-not-comparison",
+      "family": "holdout_lanes",
+      "question": "What did Angus Taylor and Jim Chalmers say about the budget?",
+      "expected": {
+        "speakers": [
+          "Angus Taylor",
+          "Jim Chalmers"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hl-lanes-mention-not-lane",
+      "family": "holdout_lanes",
+      "question": "Did Jim Chalmers respond to Angus Taylor's criticism of the budget?",
+      "expected": {
+        "speakers": [
+          "Jim Chalmers"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hl-periods-changed",
+      "family": "holdout_periods",
+      "question": "How has Allegra Spender's view on nuclear power changed between 2024 and 2026?",
+      "expected": {
+        "speakers": [
+          "Allegra Spender"
+        ],
+        "evidence_lanes": [
+          {
+            "speakers": [],
+            "date_from": "2024-01-01",
+            "date_to": "2024-12-31"
+          },
+          {
+            "speakers": [],
+            "date_from": "2026-01-01",
+            "date_to": "2026-12-31"
+          }
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hl-periods-two-months",
+      "family": "holdout_periods",
+      "question": "What did Josh Burns say about antisemitism in March and later in September 2025?",
+      "expected": {
+        "speakers": [
+          "Josh Burns"
+        ],
+        "evidence_lanes": [
+          {
+            "speakers": [],
+            "date_from": "2025-03-01",
+            "date_to": "2025-03-31"
+          },
+          {
+            "speakers": [],
+            "date_from": "2025-09-01",
+            "date_to": "2025-09-30"
+          }
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hl-periods-evolve",
+      "family": "holdout_periods",
+      "question": "How did debate on the News Journalism Payments Bill 2026 evolve over August and September 2026?",
+      "expected": {
+        "bills": [
+          "News Journalism Payments Bill 2026"
+        ],
+        "evidence_lanes": [
+          {
+            "speakers": [],
+            "date_from": "2026-08-01",
+            "date_to": "2026-08-31"
+          },
+          {
+            "speakers": [],
+            "date_from": "2026-09-01",
+            "date_to": "2026-09-30"
+          }
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hl-periods-election",
+      "family": "holdout_periods",
+      "question": "How did Angus Taylor talk about energy prices before and after the 2025 election?",
+      "expected": {
+        "speakers": [
+          "Angus Taylor"
+        ],
+        "evidence_lanes": [
+          {
+            "speakers": [],
+            "date_from": null,
+            "date_to": "2025-05-02"
+          },
+          {
+            "speakers": [],
+            "date_from": "2025-05-03",
+            "date_to": null
+          }
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hl-periods-last-this-year",
+      "family": "holdout_periods",
+      "question": "Has Jim Chalmers' message on inflation shifted between last year and this year?",
+      "expected": {
+        "speakers": [
+          "Jim Chalmers"
+        ],
+        "evidence_lanes": [
+          {
+            "speakers": [],
+            "date_from": "2025-01-01",
+            "date_to": "2025-12-31"
+          },
+          {
+            "speakers": [],
+            "date_from": "2026-01-01",
+            "date_to": "2026-11-26"
+          }
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hl-periods-range-not-lanes",
+      "family": "holdout_periods",
+      "question": "What did Penny Wong say about the Pacific between March and May 2025?",
+      "expected": {
+        "speakers": [
+          "Penny Wong"
+        ],
+        "date_from": "2025-03-01",
+        "date_to": "2025-05-31"
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hl-periods-two-days",
+      "family": "holdout_periods",
+      "question": "What did Andrew Wilkie raise on 10 and 12 February 2026?",
+      "expected": {
+        "speakers": [
+          "Andrew Wilkie"
+        ],
+        "evidence_lanes": [
+          {
+            "speakers": [],
+            "date_from": "2026-02-10",
+            "date_to": "2026-02-10"
+          },
+          {
+            "speakers": [],
+            "date_from": "2026-02-12",
+            "date_to": "2026-02-12"
+          }
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hl-clarify-he",
+      "family": "holdout_clarify",
+      "question": "What did he say about the budget?",
+      "expected": {
+        "clarification": true
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hl-clarify-they",
+      "family": "holdout_clarify",
+      "question": "Compare their views on tax.",
+      "expected": {
+        "clarification": true
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hl-clarify-her-no-page",
+      "family": "holdout_clarify",
+      "question": "Has her position on immigration changed?",
+      "expected": {
+        "clarification": true
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hl-clarify-not-with-name",
+      "family": "holdout_clarify",
+      "question": "What did Josh Burns say about his own electorate?",
+      "expected": {
+        "speakers": [
+          "Josh Burns"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hl-clarify-not-with-group",
+      "family": "holdout_clarify",
+      "question": "Which senators said they opposed the bill?",
+      "expected": {
+        "unsupported": [
+          "house"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hl-clarify-not-with-page",
+      "family": "holdout_clarify",
+      "question": "What did she say about tax?",
+      "expected": {
+        "page_context_role": "scope"
+      },
+      "review_status": "draft",
+      "page_context": {
+        "kind": "member",
+        "label": "Allegra Spender"
+      }
+    },
+    {
+      "case_id": "hl-clarify-contradiction",
+      "family": "holdout_clarify",
+      "question": "What did Angus Taylor say last month in 2025?",
+      "expected": {
+        "clarification": true,
+        "speakers": [
+          "Angus Taylor"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hl-clarify-described-bill",
+      "family": "holdout_clarify",
+      "question": "What did members say about the bill to repeal net zero?",
+      "expected": {
+        "clarification": true
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hl-described-bill-unique",
+      "family": "holdout_described",
+      "question": "What was said about the bill to stop wind farms in state forests?",
+      "expected": {
+        "bills": [
+          "Stopping Wind Farms in State Forests Bill 2025"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hl-role-pm",
+      "family": "holdout_role",
+      "question": "What has the Prime Minister said about housing?",
+      "expected": {
+        "speakers": [
+          "Anthony Albanese"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hl-role-treasurer",
+      "family": "holdout_role",
+      "question": "What did the Treasurer say about inflation?",
+      "expected": {
+        "speakers": [
+          "Jim Chalmers"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hl-role-mention",
+      "family": "holdout_role",
+      "question": "What did Angus Taylor say about the Treasurer's budget?",
+      "expected": {
+        "speakers": [
+          "Angus Taylor"
+        ]
+      },
+      "review_status": "draft"
+    },
+    {
+      "case_id": "hl-followup-replace",
+      "family": "holdout_followup",
+      "question": "What did she say about tax?",
+      "expected": {
+        "speakers": [
+          "Kate Chaney"
+        ]
+      },
+      "review_status": "draft",
+      "followup": {
+        "applied_filters": {
+          "speakers": [
+            {
+              "id": "id-spender",
+              "name": "Allegra Spender"
+            }
+          ]
+        },
+        "correction": "Sorry, I meant Kate Chaney."
+      }
+    },
+    {
+      "case_id": "hl-followup-add",
+      "family": "holdout_followup",
+      "question": "What did Andrew Wilkie say about poker machines?",
+      "expected": {
+        "speakers": [
+          "Andrew Wilkie",
+          "Tammy Tyrrell"
+        ]
+      },
+      "review_status": "draft",
+      "followup": {
+        "applied_filters": {
+          "speakers": [
+            {
+              "id": "id-wilkie",
+              "name": "Andrew Wilkie"
+            }
+          ]
+        },
+        "correction": "Add Tammy Tyrrell as well."
+      }
+    },
+    {
+      "case_id": "hl-followup-drop-dates",
+      "family": "holdout_followup",
+      "question": "What has Josh Burns said recently about antisemitism?",
+      "expected": {
+        "speakers": [
+          "Josh Burns"
+        ]
+      },
+      "review_status": "draft",
+      "followup": {
+        "applied_filters": {
+          "speakers": [
+            {
+              "id": "id-burns",
+              "name": "Josh Burns"
+            }
+          ],
+          "date_from": "2026-08-28",
+          "date_to": "2026-11-26"
+        },
+        "correction": "Drop the date range."
+      }
+    },
+    {
+      "case_id": "hl-followup-replace-dates",
+      "family": "holdout_followup",
+      "question": "What did Penny Wong say about China in 2025?",
+      "expected": {
+        "speakers": [
+          "Penny Wong"
+        ],
+        "date_from": "2024-01-01",
+        "date_to": "2024-12-31"
+      },
+      "review_status": "draft",
+      "followup": {
+        "applied_filters": {
+          "speakers": [
+            {
+              "id": "id-wong",
+              "name": "Penny Wong"
+            }
+          ],
+          "date_from": "2025-01-01",
+          "date_to": "2025-12-31"
+        },
+        "correction": "Make it 2024 instead."
+      }
+    },
+    {
+      "case_id": "hl-followup-extend",
+      "family": "holdout_followup",
+      "question": "What was said about housing in October 2026?",
+      "expected": {
+        "date_from": "2026-08-01",
+        "date_to": "2026-10-31"
+      },
+      "review_status": "draft",
+      "followup": {
+        "applied_filters": {
+          "date_from": "2026-10-01",
+          "date_to": "2026-10-31"
+        },
+        "correction": "Go back two more months."
+      }
+    },
+    {
+      "case_id": "hl-followup-drop-speaker",
+      "family": "holdout_followup",
+      "question": "What did Andrew Wilkie say about the Stopping Wind Farms in State Forests Bill 2025?",
+      "expected": {
+        "bills": [
+          "Stopping Wind Farms in State Forests Bill 2025"
+        ]
+      },
+      "review_status": "draft",
+      "followup": {
+        "applied_filters": {
+          "speakers": [
+            {
+              "id": "id-wilkie",
+              "name": "Andrew Wilkie"
+            }
+          ],
+          "bills": [
+            {
+              "id": "b-wind",
+              "name": "Stopping Wind Farms in State Forests Bill 2025"
+            }
+          ]
+        },
+        "correction": "Remove the speaker."
+      }
+    },
+    {
+      "case_id": "hl-followup-add-bill",
+      "family": "holdout_followup",
+      "question": "What did Allegra Spender say about the Lobbying (Improving Government Honesty and Trust) Bill 2024?",
+      "expected": {
+        "speakers": [
+          "Allegra Spender"
+        ],
+        "bills": [
+          "Lobbying (Improving Government Honesty and Trust) Bill 2024",
+          "National Lobbying Bill 2026"
+        ]
+      },
+      "review_status": "draft",
+      "followup": {
+        "applied_filters": {
+          "speakers": [
+            {
+              "id": "id-spender",
+              "name": "Allegra Spender"
+            }
+          ],
+          "bills": [
+            {
+              "id": "b-lob",
+              "name": "Lobbying (Improving Government Honesty and Trust) Bill 2024"
+            }
+          ]
+        },
+        "correction": "Also include the National Lobbying Bill 2026."
+      }
+    },
+    {
+      "case_id": "hl-followup-clarified",
+      "family": "holdout_followup",
+      "question": "What did Smith say about defence?",
+      "expected": {
+        "speakers": [
+          "Marielle Smith"
+        ]
+      },
+      "review_status": "draft",
+      "followup": {
+        "clarification_history": [
+          {
+            "question": "I found multiple matches for the Hansard speaker Smith. Could you provide a more specific name?",
+            "answer": "Marielle Smith"
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "hl-followup-described",
+      "family": "holdout_followup",
+      "question": "What did Andrew Wilkie say about gambling?",
+      "expected": {
+        "speakers": [
+          "David Pocock"
+        ]
+      },
+      "review_status": "draft",
+      "followup": {
+        "applied_filters": {
+          "speakers": [
+            {
+              "id": "id-wilkie",
+              "name": "Andrew Wilkie"
+            }
+          ]
+        },
+        "correction": "No, I meant the independent senator from the ACT."
+      }
+    },
+    {
+      "case_id": "hl-followup-house",
+      "family": "holdout_followup",
+      "question": "What was said about the News Journalism Payments Bill 2026?",
+      "expected": {
+        "bills": [
+          "News Journalism Payments Bill 2026"
+        ],
+        "unsupported": [
+          "house"
+        ]
+      },
+      "review_status": "draft",
+      "followup": {
+        "applied_filters": {
+          "bills": [
+            {
+              "id": "b-news",
+              "name": "News Journalism Payments Bill 2026"
+            }
+          ]
+        },
+        "correction": "Just House of Representatives speeches."
+      }
+    }
+  ]
+}

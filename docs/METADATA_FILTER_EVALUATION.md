@@ -117,3 +117,22 @@ these) with no model; `llm+no-llm` adds the LLM for what they leave or defer.
 `metadata_filter_holdout_roles.json` (45 cases) labels only these filters: score
 it with `--dimension unsupported --dimension source_documents --dimension
 seed_documents --dimension page_context_role --dimension passage_role`.
+
+## Lanes, follow-ups and clarifications
+
+- `lanes.py`: comparisons of members become one lane per member (with each
+  member's own period when one is named); chronologies ("changed between 2024
+  and 2026", "before and after the 2025 election") become one lane per period.
+- `clarification.py`: asks about a pronoun with nothing to refer to, a relative
+  period that contradicts a stated year, and a described bill that fits several
+  titles.
+- `followups.py`: applies a correction or clarification answer to the earlier
+  filters (replace, add, drop, extend back), and hands an unreadable correction
+  to the fallback.
+- `catalog_names.py` also resolves offices (`OFFICE_HOLDERS`, by date) and
+  descriptions like "the independent senator from the ACT", and matches
+  described bills to titles by shared words.
+
+`no-llm` now runs all of these. `metadata_filter_holdout_lanes.json` (39 cases)
+covers lanes, clarifications, offices, described bills and follow-ups; score it
+with every dimension.

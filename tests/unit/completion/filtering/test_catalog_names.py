@@ -95,13 +95,19 @@ def test_mentioned_people_are_not_speakers(question: str, expected: tuple[str, .
     "question",
     [
         "Compare what Helen Haines and Rick Wilson said about net zero.",
-        "What has the Opposition Leader said about energy prices?",
-        "In Helen Haines's speech on the Repeal Net Zero Bill 2025, what did she say?",
+        "What has the Minister for Housing said about rents?",
     ],
 )
-def test_defers_comparisons_roles_and_source_documents(question: str) -> None:
-    """Questions that need a fuller reading go to the fallback."""
+def test_defers_comparisons_and_unknown_roles(question: str) -> None:
+    """Comparisons (evidence lanes) and offices without a known holder go to the fallback."""
     assert _speakers(question) is None
+
+
+def test_a_named_source_speech_is_not_a_speaker_filter() -> None:
+    """A question scoped to a named speech searches that document, not that speaker."""
+    question = "In Helen Haines's speech on the Repeal Net Zero Bill 2025, what did she say?"
+    assert _speakers(question) == ()
+    assert _bills(question) == ()
 
 
 def test_defers_follow_ups() -> None:
@@ -137,13 +143,7 @@ def test_finds_named_bills(question: str, expected: tuple[str, ...]) -> None:
     assert _bills(question) == expected
 
 
-@pytest.mark.parametrize(
-    "question",
-    [
-        "What did members say about the bill to scrap net zero?",
-        "What was said about the widget bill?",
-    ],
-)
-def test_defers_described_or_unknown_bills(question: str) -> None:
-    """A described bill, or a named one not in the catalog, goes to the fallback."""
-    assert _bills(question) is None
+def test_defers_unknown_bills_and_leaves_ambiguous_descriptions_to_a_question() -> None:
+    """An unknown bill goes to the fallback; a description fitting two titles names none."""
+    assert _bills("What was said about the widget bill?") is None
+    assert _bills("What did members say about the bill to scrap net zero?") == ()

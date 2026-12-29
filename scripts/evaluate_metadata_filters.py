@@ -41,16 +41,19 @@ from ddd_policy_tracer.completion.filtering.catalog_names import (
     CatalogBillStrategy,
     CatalogSpeakerStrategy,
 )
+from ddd_policy_tracer.completion.filtering.clarification import ClarificationStrategy
 from ddd_policy_tracer.completion.filtering.composite_extractor import (
     CompositeMetadataFilterExtractor,
     FieldExtractionStrategy,
     FirstAnswerStrategy,
 )
+from ddd_policy_tracer.completion.filtering.followups import FollowUpExtractor
 from ddd_policy_tracer.completion.filtering.gliner_names import (
     Gliner2BillStrategy,
     Gliner2NameModel,
     Gliner2SpeakerStrategy,
 )
+from ddd_policy_tracer.completion.filtering.lanes import EvidenceLaneStrategy
 from ddd_policy_tracer.completion.filtering.metadata_filter_extractor import (
     AbstractMetadataFilterExtractor,
 )
@@ -128,11 +131,27 @@ def _gliner_names() -> list[FieldExtractionStrategy]:
     ]
 
 
+def _no_llm(fallback: AbstractMetadataFilterExtractor | None = None) -> FollowUpExtractor:
+    """Build the full rule pipeline, with an optional fallback for what it defers."""
+    talkers, bills = _catalog()
+    return FollowUpExtractor(
+        CompositeMetadataFilterExtractor(_no_llm_strategies(), fallback=fallback),
+        CatalogSpeakerStrategy(talkers),
+        CatalogBillStrategy(bills),
+        dates=_rule_dates(),
+        fallback=fallback,
+    )
+
+
 def _no_llm_strategies() -> list[FieldExtractionStrategy]:
     """Build every strategy that replaces part of the LLM, without a model."""
+    talkers, bill_catalog = _catalog()
+    speakers = CatalogSpeakerStrategy(talkers)
+    bills = CatalogBillStrategy(bill_catalog)
     return [
-        *_catalog_names(),
-        _rule_dates(),
+        EvidenceLaneStrategy(speakers, _rule_dates()),
+        bills,
+        ClarificationStrategy(speakers, bills),
         UnsupportedFilterStrategy(),
         DocumentReferenceStrategy(),
         PageRoleStrategy(),
@@ -176,13 +195,10 @@ STRATEGIES: dict[str, Callable[[], AbstractMetadataFilterExtractor]] = {
         [*_catalog_names(), _rule_dates()],
         fallback=_llm(),
     ),
-    # Every rule strategy so far (names, dates, unsupported, documents, page roles); no LLM.
-    "no-llm": lambda: CompositeMetadataFilterExtractor(_no_llm_strategies()),
+    # Every rule strategy (names, dates, lanes, roles, clarifications, follow-ups); no LLM.
+    "no-llm": lambda: _no_llm(),
     # The same strategies with the LLM for whatever they leave or defer.
-    "llm+no-llm": lambda: CompositeMetadataFilterExtractor(
-        _no_llm_strategies(),
-        fallback=_llm(),
-    ),
+    "llm+no-llm": lambda: _no_llm(_llm()),
     # A small local model for dates only, through Ollama.
     "small-dates": lambda: CompositeMetadataFilterExtractor([_small_dates()]),
     # Rule-based dates, handing only the questions they defer on to the small model.
@@ -321,10 +337,7 @@ def main() -> int:
         all_cases = load_cases(json.loads(args.fixture.read_text(encoding="utf-8")))
         replay = ReplayedDateExtractor(record, all_cases)
         counters["rules+replay"] = _CountingStrategy(_rule_dates())
-        strategies["no-llm+replay"] = lambda: CompositeMetadataFilterExtractor(
-            _no_llm_strategies(),
-            fallback=replay,
-        )
+        strategies["no-llm+replay"] = lambda: _no_llm(replay)
         strategies["catalog+replay"] = lambda: CompositeMetadataFilterExtractor(
             [*_catalog_names(), _rule_dates()],
             fallback=replay,
