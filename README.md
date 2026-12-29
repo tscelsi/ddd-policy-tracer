@@ -21,6 +21,27 @@ DDD-first policy document acquisition prototype.
 - API: `uv run uvicorn ddd_policy_tracer.app:app --port 5000`
 - Serving image: see [Deploying the completion API](docs/DEPLOYMENT.md)
 
+### Chunk map
+
+See every embedded chunk on one map, with similar chunks close together:
+
+```sh
+uv run python -m ddd_policy_tracer chunk-map
+```
+
+This opens <http://127.0.0.1:5050>. The first run lays out and clusters the
+chunks in the `RAG_DATABASE_PATH` database, which takes a few minutes for
+137,000 chunks, and saves the result as `chunk_map.db` beside it. The chunk
+database is only read. After embedding more chunks, run `chunk-map build` to
+redo the map; positions change with every build.
+
+On the map, scroll to zoom, drag to pan, and hold Shift and drag to select an
+area. Click a chunk to list the chunks closest to it in meaning. Similarity
+uses the full embeddings, so it can differ from distance on the flattened map.
+Search by words, or by meaning, which loads the embedding model on first use.
+"Whole speech" links need the front end running (`--frontend` sets its address).
+See `chunk-map --help` for other options.
+
 ### Question completion API
 
 The `POST /api/completion` endpoint runs hybrid retrieval and answer
