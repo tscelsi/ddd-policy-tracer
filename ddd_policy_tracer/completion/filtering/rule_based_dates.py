@@ -11,6 +11,7 @@ as a chronology, an unknown event or a vague period, the strategy defers.
 from __future__ import annotations
 
 import calendar
+import itertools
 import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
@@ -264,6 +265,48 @@ class RuleBasedDateStrategy:
             return None
         return None
 
+    def lane_periods(
+        self,
+        question: str,
+        *,
+        reference_date: date,
+    ) -> tuple[tuple[date | None, date | None], ...] | None:
+        """Return the separately scoped periods of a chronology question, in order.
+
+        "Between 2024 and 2026" with a change cue, "in July and later in October
+        2025", "on 25 and 27 November 2025" and "before and after the 2025
+        election" each give two periods; a period without a year takes the year of
+        a later one that states it. Returns None when the question has fewer than
+        two such periods, or when they form one range ("between March and May").
+        """
+        text = _focus_sentence(_QUOTED.sub(" ", _TITLE_YEAR.sub(r"\1", question)))
+        text = _correct_month_spelling(text)
+        try:
+            found, _ = _scan(text, reference_date)
+            periods = [period for period in found if self._is_search_window(text, period, found)]
+        except _Defer:
+            return None
+        if re.search(r"\bbefore\s+and\s+after\b", text, flags=_FLAGS):
+            events = [period for period in periods if period.kind == "event"]
+            if len(events) == 1:
+                day = events[0].start
+                return ((None, day - timedelta(days=1)), (day, None))
+            return None
+        if len(periods) < 2 or any(
+            period.relative and period.kind == "recent" for period in periods
+        ):
+            return None
+        joined = all(
+            first.span == second.span or _LANE_JOIN.match(text[first.span[1] : second.span[0]])
+            for first, second in itertools.pairwise(periods)
+        )
+        if not _CHRONOLOGY_CUE.search(text) and not (
+            joined and not _RANGE_OPEN.search(text[: periods[0].span[0]])
+        ):
+            return None
+        periods = _share_stated_years(periods)
+        return tuple((period.start, period.end) for period in periods)
+
     def _is_search_window(self, text: str, period: _Period, periods: list[_Period]) -> bool:
         """Drop periods that name the topic, are negated or hypothetical, or predate the corpus."""
         before = text[: period.span[0]]
@@ -410,7 +453,15 @@ def _part_of_month(match: re.Match[str], reference: date) -> list[_Period]:
     first, last = {"early": (1, 10), "mid": (11, 20), "late": (21, last_day)}[
         match["part"].casefold()
     ]
-    return [_Period(date(year, month, first), date(year, month, last), match.span())]
+    return [
+        _Period(
+            date(year, month, first),
+            date(year, month, last),
+            match.span(),
+            year_stated=match["y"] is not None,
+            month=month,
+        ),
+    ]
 
 
 def _week_of_month(match: re.Match[str], reference: date) -> list[_Period]:
@@ -934,6 +985,41 @@ def _event_prefix(text: str, period: _Period) -> str:
     phrase = text[period.span[0] : period.span[1]]
     cue = re.match(r"\s*(\w+(?:\s+to)?)\s+the\b", phrase, _FLAGS)
     return (cue.group(1) + " ") if cue else ""
+
+
+# What may separate two periods that are listed as separate lanes.
+_LANE_JOIN = re.compile(
+    r"^\s*,?\s*(?:and|and then|then|and later|and again|as well as)\s+(?:later\s+)?"
+    r"(?:(?:in|on|during|at|about\s+[\w\s-]+?\s+in)\s+)?$",
+    flags=_FLAGS,
+)
+
+
+def _share_stated_years(periods: list[_Period]) -> list[_Period]:
+    """Give a month without a year the year of the next period that states one."""
+    shared = []
+    for index, period in enumerate(periods):
+        later = next(
+            (other for other in periods[index + 1 :] if other.year_stated),
+            None,
+        )
+        if not period.year_stated and period.month is not None and later is not None:
+            shift = later.start.year - period.start.year
+            if shift:
+                period = replace(
+                    period,
+                    start=_shift_year(period.start, shift),
+                    end=_shift_year(period.end, shift),
+                )
+        shared.append(period)
+    return shared
+
+
+def _shift_year(day: date, years: int) -> date:
+    """Move a date by whole years, keeping the last day of February valid."""
+    year = day.year + years
+    last = calendar.monthrange(year, day.month)[1]
+    return date(year, day.month, min(day.day, last))
 
 
 def _as_range(text: str, first: _Period, second: _Period) -> tuple[date, date] | None:

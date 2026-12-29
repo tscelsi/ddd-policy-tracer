@@ -49,7 +49,8 @@ _OWN_SPEECH_NOUNS = (
     r"positions|views?|stance|arguments?|criticisms?|contributions?|words|record|stated|"
     r"approach|tone|reasoning|latest|most|recent|maiden|first|second|own|response|"
     r"responses|answers?|questions?|claims? in|remarks|testimony|address|motion|"
-    r"housing-policy|questioning)"
+    r"housing-policy|questioning|messages?|messaging|rhetoric|language|framing|emphasis|"
+    r"priorities|concerns?|thinking|case|line|pitch|commentary)"
 )
 _POSSESSIVE_AFTER = re.compile(r"^(?:'s|s'|')\s+(?P<noun>[\w-]+(?:\s+in)?)", flags=_FLAGS)
 _MODIFIER_BEFORE = re.compile(r"\b(?:the|a|an)\s+$", flags=_FLAGS)
@@ -68,12 +69,68 @@ LANE_CUE = re.compile(
     r"part ways|in common|and what (?:has|have|did|does)|respond\w* to each other)\b",
     flags=_FLAGS,
 )
-_ROLE_REFERENCE = re.compile(
+ROLE_REFERENCE = re.compile(
     r"\bthe\s+(?:prime minister|deputy prime minister|treasurer|opposition leader|leader of "
     r"the opposition|deputy leader|minister for \w+|shadow \w+|speaker|president|"
     r"member for \w+|senator for|senators? from|independent senator|crossbench senator)\b",
     flags=_FLAGS,
 )
+# Who held an office from each date, for "the Opposition Leader"-style references.
+# Update when an office changes hands.
+OFFICE_HOLDERS: dict[str, tuple[tuple[date, str], ...]] = {
+    "prime minister": ((date(2022, 5, 23), "Anthony Albanese"),),
+    "deputy prime minister": ((date(2022, 5, 23), "Richard Marles"),),
+    "treasurer": ((date(2022, 6, 1), "Jim Chalmers"),),
+    "opposition leader": ((date(2022, 5, 30), "Peter Dutton"), (date(2025, 5, 13), "Sussan Ley")),
+    "foreign minister": ((date(2022, 5, 23), "Penny Wong"),),
+}
+_OFFICE_ALIASES = {
+    "leader of the opposition": "opposition leader",
+    "minister for foreign affairs": "foreign minister",
+    "foreign affairs minister": "foreign minister",
+    "pm": "prime minister",
+}
+_OFFICE = re.compile(
+    r"\bthe\s+(?P<office>"
+    + "|".join(sorted((*OFFICE_HOLDERS, *_OFFICE_ALIASES), key=len, reverse=True))
+    + r")\b(?!\s+(?:for|of)\b)",
+    flags=_FLAGS,
+)
+_STATES = {
+    "act": "Australian Capital Territory",
+    "australian capital territory": "Australian Capital Territory",
+    "nt": "Northern Territory",
+    "northern territory": "Northern Territory",
+    "nsw": "New South Wales",
+    "new south wales": "New South Wales",
+    "vic": "Victoria",
+    "victoria": "Victoria",
+    "qld": "Queensland",
+    "queensland": "Queensland",
+    "wa": "Western Australia",
+    "western australia": "Western Australia",
+    "sa": "South Australia",
+    "south australia": "South Australia",
+    "tas": "Tasmania",
+    "tasmania": "Tasmania",
+}
+_SENATOR_FOR = re.compile(
+    r"\bthe\s+(?:(?P<desc>independent|crossbench|greens?|labor|liberal|nationals?|one nation)\s+)?"
+    r"senator\s+(?:for|from)\s+(?:the\s+)?(?P<state>"
+    + "|".join(sorted(_STATES, key=len, reverse=True))
+    + r")\b(?P<rest>[^?.;]*)",
+    flags=_FLAGS,
+)
+_MAJOR_PARTIES = frozenset({"ALP", "LP", "LNP", "NATS", "CLP"})
+_PARTY_CODES = {
+    "greens": {"AG"},
+    "green": {"AG"},
+    "labor": {"ALP"},
+    "liberal": {"LP", "LNP"},
+    "nationals": {"NATS"},
+    "national": {"NATS"},
+    "one nation": {"ON", "PHON"},
+}
 _BILL_PHRASE = re.compile(
     r"\b(?:the|this|that)\s+(?P<words>(?:[\w()'\-]+\s+){1,8}?)bill\b(?:\s+(?P<year>(?:19|20)"
     r"\d{2}))?",
@@ -116,6 +173,7 @@ class CatalogSpeakerStrategy:
 
     def __init__(self, talkers: Sequence[Talker]) -> None:
         """Index the catalog by surname for matching."""
+        self._talkers = tuple(talkers)
         self._by_surname: dict[tuple[str, ...], list[Talker]] = defaultdict(list)
         # "Jacinta Price" for "Jacinta Nampijinpa Price": the last surname word counts only
         # after one of the member's first names.
@@ -138,16 +196,65 @@ class CatalogSpeakerStrategy:
     ) -> Mapping[str, Any] | None:
         """Return searched speaker names, or None when the question needs a fuller reading."""
         text = question.replace("\u2019", "'")
-        if context is not None or _ROLE_REFERENCE.search(text) or SOURCE_DOCUMENT.search(text):
+        if context is not None:
+            return None
+        if SOURCE_DOCUMENT.search(text):
+            # The named speech is the scope (a document reference), not a speaker filter.
+            return {"speaker_names": ()}
+        described = self.described_members(text, reference_date)
+        if described is None:
             return None
         names = self.find_names(text)
-        speakers = [
+        speakers = described + [
             match.canonical for match in names if is_searched_speaker(text, match.start, match.end)
         ]
         speakers = list(dict.fromkeys(speakers))
         if speakers and len({match.canonical for match in names}) > 1 and LANE_CUE.search(text):
             return None
         return {"speaker_names": tuple(speakers)}
+
+    def described_members(self, text: str, reference_date: date) -> list[str] | None:
+        """Resolve offices and descriptions of members, or None when one cannot be resolved.
+
+        "The Opposition Leader" maps to who held the office on the reference date;
+        "the independent senator from the ACT" to the one member it describes.
+        """
+        members: list[str] = []
+        remaining = text
+        for match in _OFFICE.finditer(text):
+            office = match["office"].casefold()
+            holders = OFFICE_HOLDERS[_OFFICE_ALIASES.get(office, office)]
+            held = [name for start, name in holders if start <= reference_date]
+            canonical = self.canonical_name(held[-1]) if held else None
+            if canonical is None:
+                return None
+            remaining = remaining.replace(match.group(0), " ")
+            if is_searched_speaker(text, match.start(), match.end()):
+                members.append(canonical)
+        for match in _SENATOR_FOR.finditer(text):
+            member = self._describe_senator(match)
+            if member is None:
+                return None
+            members.append(member)
+            remaining = remaining.replace(match.group(0), " ")
+        if ROLE_REFERENCE.search(remaining):
+            return None
+        return members
+
+    def _describe_senator(self, match: re.Match[str]) -> str | None:
+        """Return the one senator for a state that the description fits, if exactly one does."""
+        state = _STATES[match["state"].casefold()]
+        description = " ".join(filter(None, [match["desc"], match["rest"]])).casefold()
+        senators = [talker for talker in self._talkers if talker.electorate == state]
+        if re.search(r"\b(?:independent|crossbench\w*)\b", description):
+            senators = [talker for talker in senators if talker.party not in _MAJOR_PARTIES]
+            if "independent" in description:
+                senators = [talker for talker in senators if talker.party == "IND"]
+        for word, codes in _PARTY_CODES.items():
+            if re.search(r"\b" + word + r"\b", description):
+                senators = [talker for talker in senators if talker.party in codes]
+                break
+        return _display_name(senators[0]) if len(senators) == 1 else None
 
     def canonical_name(self, written: str) -> str | None:
         """Map a written name to one catalog member, its surname if ambiguous, or None."""
@@ -269,14 +376,22 @@ class CatalogBillStrategy:
         context: MetadataFilterContext | None = None,
         page_context: PageContextPrompt | None = None,
     ) -> Mapping[str, Any] | None:
-        """Return bill names, or None when a bill is described rather than named."""
-        if (
-            context is not None
-            or _DESCRIBED_BILL.search(question)
-            or SOURCE_DOCUMENT.search(question.replace("\u2019", "'"))
-        ):
+        """Return bill names, or None when a bill is named or described but not found."""
+        if context is not None:
             return None
-        names, taken = self._full_titles(question)
+        if SOURCE_DOCUMENT.search(question.replace("\u2019", "'")):
+            return {"bill_names": ()}
+        names: list[str] = []
+        if _DESCRIBED_BILL.search(question):
+            candidates = self.described_bills(question)
+            if not candidates:
+                return None
+            if len(candidates) > 1:
+                # Several bills fit: the clarification question asks which one.
+                return {"bill_names": ()}
+            names.append(candidates[0])
+        titled, taken = self._full_titles(question)
+        names.extend(titled)
         for match in _BILL_PHRASE.finditer(question):
             if any(match.start() < end and start < match.end() for start, end in taken):
                 continue
@@ -308,6 +423,36 @@ class CatalogBillStrategy:
             return by_length[0]
         return None
 
+    def described_bills(self, question: str) -> list[str]:
+        """Return the bills a description fits best: one when it is clear, several when not.
+
+        "The bill guaranteeing three days of childcare" shares most of its words with
+        one title. When the next-best title shares nearly as many ("the bill to
+        scrap net zero" against Scrap Net Zero and Repeal Net Zero), every close
+        title comes back, so the caller can ask which was meant.
+        """
+        match = _DESCRIBED_BILL.search(question)
+        if match is None:
+            return []
+        clause = re.split(r"[?.!,;]", question[match.start() :], maxsplit=1)[0]
+        wanted = _stems(clause)
+        if not wanted:
+            return []
+        scored: dict[str, int] = {}
+        for bill in self._bills:
+            score = len(wanted & _stems(bill.name))
+            if score:
+                scored[bill.name] = max(score, scored.get(bill.name, 0))
+        if not scored:
+            return []
+        best = max(scored.values())
+        close = sorted(name for name, score in scored.items() if score >= best - 1)
+        if best < 2:
+            return []
+        if len(close) == 1:
+            return close
+        return sorted(close, key=lambda name: (-scored[name], name))[:_MAX_CANDIDATES]
+
     def _phrase_bill(self, words: list[str], year: str) -> str | None:
         """Resolve "the ... bill" from its longest tail that names one catalog bill."""
         for start in range(len(words)):
@@ -334,6 +479,55 @@ class CatalogBillStrategy:
                     continue
                 names.append(next(iter(canonical)))
         return names, taken
+
+
+_MAX_CANDIDATES = 4
+_DESCRIPTION_STOPWORDS = frozenset(
+    {
+        "the",
+        "bill",
+        "bills",
+        "to",
+        "for",
+        "that",
+        "which",
+        "of",
+        "and",
+        "on",
+        "about",
+        "a",
+        "an",
+        "in",
+        "act",
+        "amendment",
+        "amendments",
+        "legislation",
+        "other",
+        "measures",
+        "no",
+        "with",
+        "by",
+        "is",
+        "was",
+        "what",
+        "did",
+        "members",
+        "say",
+        "said",
+    },
+)
+
+
+def _stems(text: str) -> frozenset[str]:
+    """Reduce text to rough word stems, so "guaranteeing" meets "Guarantee"."""
+    stems = set()
+    for word in re.findall(r"[a-z0-9]+", text.casefold()):
+        if word in _DESCRIPTION_STOPWORDS or re.fullmatch(r"(?:19|20)\d{2}", word):
+            continue
+        if word.endswith("s") and len(word) > 3:
+            word = word[:-1]
+        stems.add(word[:5])
+    return frozenset(stems)
 
 
 def _display_name(talker: Talker) -> str:

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 import pytest
 
 from ddd_policy_tracer.app import (
@@ -14,10 +16,8 @@ from ddd_policy_tracer.completion._evaluation.query_variants import (
     OllamaQueryVariantDrafter,
     OpenAIQueryVariantDrafter,
 )
-from ddd_policy_tracer.completion.filtering.composite_extractor import (
-    CompositeMetadataFilterExtractor,
-    FirstAnswerStrategy,
-)
+from ddd_policy_tracer.completion.filtering.composite_extractor import FirstAnswerStrategy
+from ddd_policy_tracer.completion.filtering.followups import FollowUpExtractor
 from ddd_policy_tracer.completion.filtering.metadata_filter_extractor import (
     OllamaMetadataFilterExtractor,
 )
@@ -113,7 +113,31 @@ def test_metadata_filters_use_the_catalogs_for_speakers_and_bills(
         [Bill(id="b1", name="Repeal Net Zero Bill 2025")],
     )
 
-    assert isinstance(extractor, CompositeMetadataFilterExtractor)
+    assert isinstance(extractor, FollowUpExtractor)
+
+
+def test_metadata_filters_can_run_without_any_llm(monkeypatch: pytest.MonkeyPatch) -> None:
+    """RAG_METADATA_FALLBACK=none builds the rule pipeline and never calls a model."""
+    monkeypatch.delenv("RAG_ANSWER_GENERATOR", raising=False)
+    monkeypatch.setenv("RAG_METADATA_FALLBACK", "none")
+    monkeypatch.setenv("RAG_METADATA_DATES", "rules")
+
+    extractor = create_metadata_filter_extractor(
+        [_talker()],
+        [Bill(id="b1", name="Repeal Net Zero Bill 2025")],
+    )
+    extraction = extractor.extract(
+        "What did Helen Haines say about the Repeal Net Zero Bill 2025 in 2025?",
+        reference_date=date(2026, 11, 26),
+    )
+
+    assert extraction.speaker_names == ("Helen Haines",)
+    assert extraction.bill_names == ("Repeal Net Zero Bill 2025",)
+    assert (extraction.date_from, extraction.date_to) == (date(2025, 1, 1), date(2025, 12, 31))
+
+    monkeypatch.setenv("RAG_METADATA_FALLBACK", "sometimes")
+    with pytest.raises(ValueError, match="RAG_METADATA_FALLBACK"):
+        create_metadata_filter_extractor()
 
 
 def test_metadata_filters_fall_back_to_the_llm_without_catalogs(

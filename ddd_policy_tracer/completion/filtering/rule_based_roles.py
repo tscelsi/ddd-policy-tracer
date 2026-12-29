@@ -72,6 +72,12 @@ _HOUSE_PLACE = re.compile(
     r"committee|committees|report|estimates|reform|vote on|bill))",
     flags=_FLAGS,
 )
+# "Senate speeches", "House of Representatives debates": a house used as a qualifier.
+_HOUSE_QUALIFIER = re.compile(
+    r"\b(?:senate|house of representatives|lower house|upper house)\s+(?:speeches|debates?|"
+    r"contributions|members|remarks)\b",
+    flags=_FLAGS,
+)
 _DEBATE_CATEGORY = re.compile(
     r"\b(?:in|during|from|at)\s+(?:the\s+)?(?:senate\s+)?(?:question time|estimates|"
     r"adjournment(?: debate)?s?|matters? of public importance|mpis?|private members' business|"
@@ -126,6 +132,7 @@ class UnsupportedFilterStrategy:
                 _classify_group(subject, found)
         for kind, pattern in (
             ("house", _HOUSE_PLACE),
+            ("house", _HOUSE_QUALIFIER),
             ("debate_category", _DEBATE_CATEGORY),
             ("electorate", _ELECTORATE),
             ("speaker_exclusion", _EXCLUSION),
