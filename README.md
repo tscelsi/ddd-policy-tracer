@@ -40,6 +40,8 @@ area. Click a chunk to list the chunks closest to it in meaning. Similarity
 uses the full embeddings, so it can differ from distance on the flattened map.
 Search by words, or by meaning, which loads the embedding model on first use.
 "Whole speech" links need the front end running (`--frontend` sets its address).
+Filter by party, house, speaker, bill (an ID such as `r7557`, or words from its
+title) and date; filters apply to every list and to the map.
 See `chunk-map --help` for other options.
 
 ### Question completion API

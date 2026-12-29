@@ -103,11 +103,21 @@ class SQLiteChunkMapStore(ChunkMapStore):
             connection.execute("ATTACH ? AS source", (self._uri(self._database_path),))
             built_at = connection.execute("SELECT built_at FROM map_info").fetchone()[0]
             chunks = [
-                MappedChunk(*row)
+                MappedChunk(
+                    chunk_id=row[0],
+                    x=row[1],
+                    y=row[2],
+                    cluster_id=row[3],
+                    published_at=row[4],
+                    speaker_name=row[5],
+                    party=row[6],
+                    house=row[7],
+                    bill_ids=tuple(json.loads(row[8])) if row[8] else (),
+                )
                 for row in connection.execute(
                     """
                     SELECT p.chunk_id, p.x, p.y, p.cluster_id,
-                           c.published_at, c.speaker_name, c.party, c.house
+                           c.published_at, c.speaker_name, c.party, c.house, c.bill_ids
                     FROM map_points AS p
                     JOIN source.document_chunks AS c ON c.chunk_id = p.chunk_id
                     WHERE c.source_id != 'hansard' OR c.is_current = 1
@@ -131,7 +141,15 @@ class SQLiteChunkMapStore(ChunkMapStore):
                 WHERE p.chunk_id IS NULL AND (c.source_id != 'hansard' OR c.is_current = 1)
                 """,
             ).fetchone()[0]
-        return LoadedMap(built_at, chunks, clusters, int(unmapped))
+            has_bills = connection.execute(
+                "SELECT 1 FROM source.sqlite_master WHERE name = 'hansard_bills'",
+            ).fetchone()
+            bill_titles: dict[str, str] = (
+                dict(connection.execute("SELECT id, name FROM source.hansard_bills"))
+                if has_bills
+                else {}
+            )
+        return LoadedMap(built_at, chunks, clusters, int(unmapped), bill_titles)
 
     def search_text(self, query: str, *, limit: int) -> list[ScoredChunk]:
         """Return chunks containing every word, best first; quotes match an exact phrase."""

@@ -30,6 +30,7 @@ def _chunk(
     *,
     speech_id: str = "speech-1",
     is_current: bool = True,
+    bill_ids: list[str] | None = None,
 ) -> DocumentChunk:
     """Build one Hansard chunk whose embedding points along three axes."""
     return DocumentChunk(
@@ -48,6 +49,7 @@ def _chunk(
         house="hor",
         debate_titles=["Energy"],
         speech_id=speech_id,
+        bill_ids=bill_ids,
         is_current=is_current,
     )
 
@@ -59,8 +61,8 @@ async def database(tmp_path: Path) -> Path:
     manager = DbManager(str(path))
     repository = SQLiteDocumentChunkRepository(manager)
     chunks = [
-        _chunk("solar", 0, "Solar panels cut power bills", (1.0, 0.1, 0.0)),
-        _chunk("wind", 1, "Wind farms cut power prices", (1.0, 0.2, 0.0)),
+        _chunk("solar", 0, "Solar panels cut power bills", (1.0, 0.1, 0.0), bill_ids=["r2", "r1"]),
+        _chunk("wind", 1, "Wind farms cut power prices", (1.0, 0.2, 0.0), bill_ids=["r2"]),
         _chunk("care", 2, "Aged care nurses deserve more", (0.0, 1.0, 0.0), speech_id="speech-2"),
         _chunk("waiting", 3, "Not embedded yet", None, speech_id="speech-2"),
     ]
@@ -194,13 +196,39 @@ def test_clusters_are_named_by_what_sets_them_apart() -> None:
 
 
 def test_points_unpack_to_one_row_per_mapped_chunk(client: TestClient) -> None:
-    """The packed columns hold 16 bytes a point, matching the page's reader."""
+    """The packed columns hold 18 bytes a point, matching the page's reader."""
     summary = client.get("/api/map").json()
 
     assert summary["count"] == 3
     assert summary["unmapped_count"] == 0
     assert summary["months"] == ["2026-03"]
-    assert len(client.get("/api/points").content) == 3 * 16
+    assert len(client.get("/api/points").content) == 3 * 18
+
+
+def test_each_point_leads_to_every_bill_it_was_debated_under(
+    client: TestClient,
+    database: Path,
+) -> None:
+    """A chunk from a joint debate belongs to all of its bills, with titles where known."""
+    summary = client.get("/api/map").json()
+    codes = np.frombuffer(client.get("/api/points").content, dtype="<u2", offset=3 * 14, count=3)
+
+    bills = {
+        chunk["chunk_id"]: {
+            summary["bills"][bill]["id"] for bill in summary["bill_sets"][codes[point]]
+        }
+        for point, chunk in enumerate(_read(client, [0, 1, 2]))
+    }
+
+    assert bills == {"solar": {"r1", "r2"}, "wind": {"r2"}, "care": set()}
+    assert summary["bills"][0] == {"id": "r1", "title": ""}
+
+    connection = sqlite3.connect(database)
+    connection.execute("CREATE TABLE hansard_bills (id TEXT PRIMARY KEY, name TEXT NOT NULL)")
+    connection.execute("INSERT INTO hansard_bills VALUES ('r1', 'Solar Bill 2026')")
+    connection.commit()
+    connection.close()
+    assert _store(database).load().bill_titles == {"r1": "Solar Bill 2026"}
 
 
 def test_similar_chunks_are_nearest_first_without_the_chunk_itself(client: TestClient) -> None:

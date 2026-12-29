@@ -64,7 +64,7 @@ def create_app(explorer: ChunkMapExplorer, *, speech_url: str) -> FastAPI:
     @app.get("/api/similar/{point}")
     def read_similar(
         point: int,
-        limit: Annotated[int, Query(ge=1, le=1000)] = 200,
+        limit: Annotated[int, Query(ge=1, le=4000)] = 200,
     ) -> RankedPoints:
         """Return the points closest in meaning to one point."""
         matches = explorer.similar(point, limit=limit)
@@ -76,12 +76,13 @@ def create_app(explorer: ChunkMapExplorer, *, speech_url: str) -> FastAPI:
     def search(
         q: Annotated[str, Query(min_length=1, max_length=500)],
         mode: Literal["words", "meaning"] = "words",
+        limit: Annotated[int, Query(ge=1, le=4000)] = 300,
     ) -> RankedPoints:
-        """Search by the words in a chunk, or by what the query means."""
+        """Search by the words in a chunk, or by meaning; only meaning needs a limit."""
         if mode == "words":
-            return explorer.search_words(q, limit=20_000)
+            return explorer.search_words(q)
         try:
-            return explorer.search_meaning(q, limit=300)
+            return explorer.search_meaning(q, limit=limit)
         except OSError as exc:  # The embedding model could not be loaded.
             raise HTTPException(
                 status_code=503,

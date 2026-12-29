@@ -57,6 +57,7 @@ class MappedChunk:
     speaker_name: str | None
     party: str | None
     house: str | None
+    bill_ids: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -93,6 +94,7 @@ class LoadedMap:
     chunks: list[MappedChunk]
     clusters: list[ChunkCluster]
     unmapped_count: int
+    bill_titles: dict[str, str]
 
 
 class ChunkCorpus(Protocol):

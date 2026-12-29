@@ -137,6 +137,8 @@ mark { background: var(--mark); color: inherit; }
   <label class="field">House <select id="f-house"><option value="">Both</option></select></label>
   <label class="field">Speaker <input id="f-speaker" list="speakers" placeholder="Anyone" size="11"></label>
   <datalist id="speakers"></datalist>
+  <label class="field">Bill <input id="f-bill" list="bills" placeholder="ID or title" size="11"></label>
+  <datalist id="bills"></datalist>
   <div class="field"><label for="f-from">From</label><select id="f-from"></select><label for="f-to">to</label><select id="f-to"></select></div>
   <button class="link" id="f-clear" hidden>Clear filters</button>
 </header>
@@ -210,7 +212,7 @@ const column = (Type) => {
   return array;
 };
 const X = column(Float32Array), Y = column(Float32Array), CLUSTER = column(Int16Array);
-const SPEAKER = column(Uint16Array), MONTH = column(Uint16Array);
+const SPEAKER = column(Uint16Array), MONTH = column(Uint16Array), BILLS = column(Uint16Array);
 const BLOC = column(Uint8Array), HOUSE = column(Uint8Array);
 const clusters = info.clusters;
 
@@ -252,7 +254,9 @@ async function readChunks(points) {
 
 const view = { x: 0, y: 0, scale: 1 }; // Centre in map units; scale is pixels per unit.
 let width = 1, height = 1, homeScale = 1;
-let visible = new Uint8Array(N).fill(1);
+const visible = new Uint8Array(N).fill(1);
+let visibleCount = N;
+const visibleByCluster = clusters.map((c) => c.size); // Clusters emptied by filters lose their label.
 let listed = null;     // Set of points emphasised on the map, or null for all.
 let chosen = -1, hovered = -1, hoveredFrom = "map";
 let lasso = null, lassoMode = false;
@@ -374,7 +378,7 @@ function draw() {
   gl.uniform2f(gl.getUniformLocation(program, "zoom"), (2 * view.scale) / width, (2 * view.scale) / height);
   const zoom = view.scale / homeScale;
   // Grow points with zoom, and draw sparse maps with larger ones.
-  const base = Math.max(1.6, Math.min(5, 500 / Math.sqrt(N)));
+  const base = Math.max(1.6, Math.min(5, 500 / Math.sqrt(visibleCount || 1)));
   gl.uniform1f(gl.getUniformLocation(program, "size"), Math.min(11, base * Math.pow(zoom, 0.42)) * ratio);
   gl.drawArrays(gl.POINTS, 0, N);
 
@@ -410,6 +414,7 @@ function drawLabels(colour) {
   ink.textAlign = "center"; ink.textBaseline = "middle"; ink.lineJoin = "round";
   for (const i of order) {
     if (listed && i !== current) { if (current >= 0 || view.scale / homeScale < 1.5) continue; }
+    if (!visibleByCluster[i]) continue;
     const [x, y] = toScreen(clusters[i].x, clusters[i].y);
     if (x < -40 || y < -10 || x > width + 40 || y > height + 10) continue;
     const words = clusters[i].label.split(", ").slice(0, view.scale / homeScale > 2.5 ? 3 : 2);
@@ -712,6 +717,18 @@ function enter(next, { remember = true } = {}) {
 }
 function heading(title, subtitle) { $("title").textContent = title; $("subtitle").textContent = subtitle; }
 function emphasise(points) { listed = points ? new Set(points) : null; paintColours(); }
+/** Ranking by meaning ignores filters, so when any are on, rank more chunks and keep the visible ones. */
+const REACH = 4000;
+const reachFor = (wanted) => (filtering() ? REACH : wanted);
+const filtering = () => !$("f-clear").hidden;
+function closest(result, wanted) {
+  const keep = result.points.map((p, i) => [p, result.scores[i]]).filter(([p]) => visible[p]).slice(0, wanted);
+  return {
+    points: keep.map(([p]) => p),
+    scores: keep.map(([, score]) => score),
+    note: filtering() ? (keep.length < wanted ? ` that match your filters, among the nearest ${number(REACH)}` : " that match your filters") : "",
+  };
+}
 const shownOnly = (points) => points.filter((p) => visible[p]);
 const hiddenNote = (all, kept) => (all > kept ? `, ${number(all - kept)} hidden by filters` : "");
 
@@ -719,15 +736,14 @@ function showClusters(options) {
   enter({ kind: "clusters", reopen: () => showClusters({ remember: false }) }, options);
   chosen = -1;
   emphasise(null);
-  const counts = new Uint32Array(clusters.length);
-  let loose = 0, total = 0;
-  for (let i = 0; i < N; i++) if (visible[i]) { total++; if (CLUSTER[i] < 0) loose++; else counts[CLUSTER[i]]++; }
-  heading(plural(total, "chunk"), `${plural(clusters.length, "cluster")}. ${number(loose)} chunks sit between clusters.`);
+  const counts = visibleByCluster;
+  const loose = visibleCount - counts.reduce((sum, count) => sum + count, 0);
+  heading(plural(visibleCount, "chunk"), `${plural(counts.filter(Boolean).length, "cluster")}. ${plural(loose, "chunk")} between clusters.`);
   listVersion++;
   watcher?.disconnect();
   const filter = make("input", { id: "cluster-filter", type: "search", placeholder: "Find a cluster by name" });
   filter.setAttribute("aria-label", "Find a cluster by name");
-  const rows = clusters.map((c) => {
+  const rows = clusters.filter((c) => counts[c.id]).map((c) => {
     const row = make("button", { className: "cluster" }, make("span", { textContent: c.label }), make("span", { textContent: number(counts[c.id]) }));
     row.addEventListener("click", () => showCluster(c.id));
     return [row, c.label.toLowerCase(), counts[c.id]];
@@ -797,16 +813,15 @@ async function showSimilar(point, from, options) {
   heading("Similar chunks", "Finding the closest in meaning…");
   try {
     const [[chunk], result] = await Promise.all([
-      readChunks([point]), api(`api/similar/${point}`).then((r) => r.json()),
+      readChunks([point]), api(`api/similar/${point}?limit=${reachFor(200)}`).then((r) => r.json()),
     ]);
     if (mine !== request || pane.point !== point || pane.kind !== "similar") return;
     window.history.replaceState(null, "", `#${chunk.chunk_id}`);
-    const keep = result.points.map((p, i) => [p, result.scores[i]]).filter(([p]) => visible[p]);
-    const points = keep.map(([p]) => p);
-    heading("Similar chunks", `The ${number(points.length)} closest in meaning to the chunk below${hiddenNote(result.points.length, points.length)}`);
+    const { points, scores, note } = closest(result, 200);
+    heading("Similar chunks", `The ${plural(points.length, "chunk")} closest in meaning to the one below${note}`);
     emphasise([point, ...points]);
     if (from === "list") centreOn(point);
-    fillList(points, { scores: keep.map(([, s]) => s), first: [card(chunk, { open: true })] });
+    fillList(points, { scores, first: [card(chunk, { open: true })] });
   } catch (error) { if (mine === request) heading("Similar chunks", error.message); }
 }
 
@@ -818,18 +833,16 @@ async function showSearch(query, mode, options) {
   document.querySelector(`input[name="mode"][value="${mode}"]`).checked = true;
   heading(`“${query}”`, mode === "meaning" ? "Searching by meaning. The first search loads the model, which can take a while…" : "Searching…");
   try {
-    const result = await api(`api/search?${new URLSearchParams({ q: query, mode })}`).then((r) => r.json());
+    const result = await api(`api/search?${new URLSearchParams({ q: query, mode, limit: reachFor(300) })}`).then((r) => r.json());
     if (mine !== request || pane.kind !== "search") return;
-    const keep = result.points.map((p, i) => [p, result.scores[i]]).filter(([p]) => visible[p]);
-    const points = keep.map(([p]) => p);
-    const capped = mode === "words" && result.points.length >= 20000 ? "The best " : "";
+    const { points, scores, note } = closest(result, mode === "meaning" ? 300 : Infinity);
     heading(`“${query}”`, mode === "meaning"
-      ? `The ${number(points.length)} chunks closest in meaning${hiddenNote(result.points.length, points.length)}`
-      : `${capped}${plural(points.length, "chunk")} with ${/\s/.test(query.trim()) ? "all of these words" : "this word"}${hiddenNote(result.points.length, points.length)}`);
+      ? `The ${plural(points.length, "chunk")} closest in meaning${note}`
+      : `${plural(points.length, "chunk")} with ${/\s/.test(query.trim()) ? "all of these words" : "this word"}${hiddenNote(result.points.length, points.length)}`);
     emphasise(points);
     if (points.length) moveTo({ x: 0, y: 0, scale: homeScale });
     fillList(points, {
-      scores: mode === "meaning" ? keep.map(([, s]) => s) : undefined,
+      scores: mode === "meaning" ? scores : undefined,
       words: mode === "words" ? [...query.matchAll(/"([^"]+)"|([\p{L}\p{N}_]+)/gu)].map((m) => m[1] ?? m[2].replace(/(?<=.{3})(ing|ies|es|ed|s|y)$/u, "")) : undefined,
     });
   } catch (error) { if (mine === request) { heading(`“${query}”`, error.message); emphasise(null); fillList([]); } }
@@ -837,16 +850,29 @@ async function showSearch(query, mode, options) {
 
 // ---- Controls -------------------------------------------------------------
 
+/** Find the bill combinations to keep: one exact bill ID, or every bill whose ID or title contains the text. */
+function matchingBillSets(text) {
+  if (!text) return null;
+  const exact = info.bills.findIndex((bill) => bill.id.toLowerCase() === text.split(" ")[0]);
+  const wanted = new Set(exact >= 0 ? [exact]
+    : info.bills.flatMap((bill, i) => (`${bill.id} ${bill.title}`.toLowerCase().includes(text) ? [i] : [])));
+  return new Set(info.bill_sets.flatMap((bills, i) => (bills.some((bill) => wanted.has(bill)) ? [i] : [])));
+}
+
 function applyFilters() {
   const bloc = $("f-bloc").value, house = $("f-house").value;
   const name = $("f-speaker").value.trim().toLowerCase();
   const from = Number($("f-from").value), to = Number($("f-to").value);
   const speakers = name ? new Set(info.speakers.flatMap((s, i) => (s.toLowerCase().includes(name) ? [i] : []))) : null;
+  const billSets = matchingBillSets($("f-bill").value.trim().toLowerCase());
   for (let i = 0; i < N; i++) {
     visible[i] = (bloc === "" || BLOC[i] === Number(bloc)) && (house === "" || HOUSE[i] === Number(house))
-      && (!speakers || speakers.has(SPEAKER[i])) && MONTH[i] >= from && MONTH[i] <= to;
+      && (!speakers || speakers.has(SPEAKER[i])) && (!billSets || billSets.has(BILLS[i])) && MONTH[i] >= from && MONTH[i] <= to;
   }
-  $("f-clear").hidden = bloc === "" && house === "" && !name && from === 0 && to === info.months.length - 1;
+  visibleByCluster.fill(0);
+  visibleCount = 0;
+  for (let i = 0; i < N; i++) if (visible[i]) { visibleCount++; if (CLUSTER[i] >= 0) visibleByCluster[CLUSTER[i]]++; }
+  $("f-clear").hidden = bloc === "" && house === "" && !name && !billSets && from === 0 && to === info.months.length - 1;
   pane.reopen();
 }
 function setLasso(on) {
@@ -859,11 +885,12 @@ const option = (value, label) => make("option", { value, textContent: label });
 info.blocs.forEach((label, k) => $("f-bloc").append(option(k, label)));
 info.houses.forEach((house, k) => $("f-house").append(option(k, HOUSES[house] ?? (house || "Not recorded"))));
 $("speakers").append(...info.speakers.filter(Boolean).map((name) => option(name, "")));
+$("bills").append(...info.bills.map((bill) => option(`${bill.id} ${bill.title}`.trim(), "")));
 info.months.forEach((month, k) => { $("f-from").append(option(k, monthName(month))); $("f-to").append(option(k, monthName(month))); });
 $("f-to").value = String(info.months.length - 1);
-for (const id of ["f-bloc", "f-house", "f-speaker", "f-from", "f-to"]) $(id).addEventListener("change", applyFilters);
+for (const id of ["f-bloc", "f-house", "f-speaker", "f-bill", "f-from", "f-to"]) $(id).addEventListener("change", applyFilters);
 $("f-clear").addEventListener("click", () => {
-  for (const id of ["f-bloc", "f-house", "f-speaker"]) $(id).value = "";
+  for (const id of ["f-bloc", "f-house", "f-speaker", "f-bill"]) $(id).value = "";
   $("f-from").value = "0"; $("f-to").value = String(info.months.length - 1);
   applyFilters();
 });

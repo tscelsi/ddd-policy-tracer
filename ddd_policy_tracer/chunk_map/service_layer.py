@@ -67,6 +67,11 @@ class ChunkMapExplorer:
         self._speakers, speaker_codes = _encode(chunk.speaker_name or "" for chunk in chunks)
         self._houses, house_codes = _encode(chunk.house or "" for chunk in chunks)
         self._months, month_codes = _encode((chunk.published_at or "")[:7] for chunk in chunks)
+        # Few combinations of bills occur, so each point carries the number of its combination.
+        self._bills, _ = _encode(bill_id for chunk in chunks for bill_id in chunk.bill_ids)
+        bill_codes = {bill_id: code for code, bill_id in enumerate(self._bills)}
+        bill_sets, bill_set_codes = _encode(chunk.bill_ids for chunk in chunks)
+        self._bill_set_members = [[bill_codes[bill] for bill in bills] for bills in bill_sets]
         blocs = [_bloc(chunk.party) for chunk in chunks]
         self._columns = b"".join(
             (
@@ -75,6 +80,7 @@ class ChunkMapExplorer:
                 np.array([chunk.cluster_id for chunk in chunks], dtype="<i2").tobytes(),
                 np.array(speaker_codes, dtype="<u2").tobytes(),
                 np.array(month_codes, dtype="<u2").tobytes(),
+                np.array(bill_set_codes, dtype="<u2").tobytes(),
                 np.array(blocs, dtype="u1").tobytes(),
                 np.array(house_codes, dtype="u1").tobytes(),
             ),
@@ -100,10 +106,15 @@ class ChunkMapExplorer:
             "months": self._months,
             "houses": self._houses,
             "blocs": BLOCS,
+            "bills": [
+                {"id": bill_id, "title": self._map.bill_titles.get(bill_id, "")}
+                for bill_id in self._bills
+            ],
+            "bill_sets": self._bill_set_members,
         }
 
     def columns(self) -> bytes:
-        """Pack every point as arrays: x, y, cluster, speaker, month, bloc, house."""
+        """Pack every point as arrays: x, y, cluster, speaker, month, bill set, bloc, house."""
         return self._columns
 
     def read(self, points: Sequence[int]) -> list[PlacedDetail]:
@@ -134,8 +145,9 @@ class ChunkMapExplorer:
         matches = self._corpus.similar_to_chunk(self._map.chunks[point].chunk_id, limit=limit)
         return None if matches is None else self._rank(matches)
 
-    def search_words(self, query: str, *, limit: int) -> RankedPoints:
-        """Return the points whose text contains every word of the query."""
+    def search_words(self, query: str) -> RankedPoints:
+        """Return every point whose text contains all the words, so filters lose no matches."""
+        limit = len(self._map.chunks) + 1
         return self._rank(self._store.search_text(query, limit=limit))
 
     def search_meaning(self, query: str, *, limit: int) -> RankedPoints:
@@ -152,7 +164,7 @@ class ChunkMapExplorer:
         return RankedPoints([point for point, _ in placed], [score for _, score in placed])
 
 
-def _encode(values: Iterable[str]) -> tuple[list[str], list[int]]:
+def _encode[T: (str, tuple[str, ...])](values: Iterable[T]) -> tuple[list[T], list[int]]:
     """Replace repeated values with positions in a sorted list of the distinct ones."""
     listed = list(values)
     distinct = sorted(set(listed))

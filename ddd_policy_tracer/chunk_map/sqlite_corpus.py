@@ -116,20 +116,22 @@ class SQLiteChunkCorpus(ChunkCorpus):
         embedding: bytes,
         limit: int,
     ) -> list[ScoredChunk]:
-        """Rank stored embeddings by cosine similarity to one vector."""
+        """Rank stored embeddings by cosine similarity to one vector.
+
+        The embedding model returns unit vectors, so cosine follows from straight-line distance.
+        """
         rows = connection.execute(
             f"""
-            SELECT n.chunk_id, 1 - vec_distance_cosine(e.embedding, ?)
+            SELECT n.chunk_id, 1 - n.distance * n.distance / 2
             FROM (
                 SELECT chunk_id, distance FROM chunk_embeddings
                 WHERE embedding MATCH ? AND k = ?
             ) AS n
-            JOIN chunk_embeddings AS e ON e.chunk_id = n.chunk_id
             JOIN document_chunks AS c ON c.chunk_id = n.chunk_id
             WHERE {_CURRENT}
             ORDER BY n.distance
             """,  # noqa: S608
-            (embedding, embedding, min(limit, MAX_NEIGHBOURS)),
+            (embedding, min(limit, MAX_NEIGHBOURS)),
         ).fetchall()
         return [ScoredChunk(chunk_id=row[0], score=float(row[1])) for row in rows]
 
