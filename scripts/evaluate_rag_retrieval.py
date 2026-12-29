@@ -20,6 +20,7 @@ from ddd_policy_tracer.app import (
     create_answer_generator,
     create_metadata_filter_extractor,
     load_app_environment,
+    load_corpus_start,
     load_name_catalogs,
 )
 from ddd_policy_tracer.completion._evaluation.main import (
@@ -58,12 +59,17 @@ async def _run(
     talker_repository = SQLiteTalkerRepository(database_path)
     bill_repository = SQLiteBillRepository(database_path)
     talkers, bills = await load_name_catalogs(talker_repository, bill_repository)
+    corpus_start = load_corpus_start(database_path)
     with SQLiteHybridRetriever(database_path) as retriever:
         completion_service = RagCompletionService(
             retriever=retriever,
             embedding_service=EmbeddingService.get_instance(),
             synthesizer=AnswerSynthesizer(create_answer_generator()),
-            metadata_filter_extractor=create_metadata_filter_extractor(talkers, bills),
+            metadata_filter_extractor=create_metadata_filter_extractor(
+                talkers,
+                bills,
+                corpus_start=corpus_start,
+            ),
             resolver_manager=ResolverManager(
                 resolvers=[
                     TalkerNameResolver(talker_repository),

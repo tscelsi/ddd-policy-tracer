@@ -7,7 +7,7 @@ from datetime import date
 from typing import Any
 
 import pytest
-from ollama import ChatResponse, Message
+from ollama import ChatResponse, Message, ResponseError
 
 from ddd_policy_tracer.completion.filtering.small_model_dates import OllamaDateStrategy
 
@@ -68,3 +68,28 @@ def test_unusable_answers_defer(content: str) -> None:
     strategy = OllamaDateStrategy("qwen2.5:3b", client=_Client(content))
 
     assert strategy.extract("q", reference_date=REFERENCE) is None
+
+
+class _Unreachable(_Client):
+    def chat(
+        self,
+        *,
+        model: str,
+        messages: Sequence[Mapping[str, Any]],
+        format: dict[str, Any],
+        options: Mapping[str, float],
+        stream: bool,
+    ) -> ChatResponse | Iterator[ChatResponse]:
+        raise ResponseError("model 'qwen2.5:3b' not found", 404)
+
+
+def test_server_errors_raise_unless_told_to_defer() -> None:
+    """In the eval a missing model is an error; in the app it defers to the fallback."""
+    with pytest.raises(ResponseError):
+        OllamaDateStrategy("qwen2.5:3b", client=_Unreachable("")).extract(
+            "q",
+            reference_date=REFERENCE,
+        )
+
+    deferring = OllamaDateStrategy("qwen2.5:3b", client=_Unreachable(""), defer_on_error=True)
+    assert deferring.extract("q", reference_date=REFERENCE) is None

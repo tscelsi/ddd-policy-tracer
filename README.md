@@ -57,7 +57,11 @@ talker and bill catalogs are loaded at startup, and speaker and bill filters
 come from matching the question against them; the LLM extractor fills the other
 filters, and speakers or bills when catalog matching defers (comparisons, role
 references such as "the Opposition Leader", described bills, follow-ups). Set
-`RAG_METADATA_NAMES=llm` to take speakers and bills from the LLM again. Date filters
+`RAG_METADATA_NAMES=llm` to take speakers and bills from the LLM again. Date
+filters come from rules first, then a small Ollama model (`OLLAMA_DATES_MODEL`,
+default `qwen2.5:3b`; pull it with `ollama pull`) for the questions the rules
+defer on, then the LLM if the small model is unreachable or unsure. Set
+`RAG_METADATA_DATES=rules` for rules alone or `llm` for the LLM. Date filters
 use inclusive Australia/Canberra calendar dates; relative periods are resolved
 against the current Canberra date. Party, house, chamber, bill, and debate
 filters are not yet supported and trigger a clarification response when

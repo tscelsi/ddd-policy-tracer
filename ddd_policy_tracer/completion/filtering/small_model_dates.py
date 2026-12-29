@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import json
+import logging
 from collections.abc import Mapping
 from datetime import date
 from typing import Any
 
-from ollama import ChatResponse, Client
+from httpx import HTTPError
+from ollama import ChatResponse, Client, RequestError, ResponseError
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from ddd_policy_tracer.completion.filtering.metadata_filter_extractor import (
@@ -38,6 +40,8 @@ Rules, relative to the supplied current_date:
 - If the question compares or contrasts separate periods, return null for both.
 - If follow-up context is supplied, return the full corrected range.
 Return only the JSON object."""
+
+logger = logging.getLogger(__name__)
 
 # {"date_from": "2026-01-01", "date_to": "2026-12-31"} is about 30 tokens.
 MAX_ANSWER_TOKENS = 64
@@ -82,15 +86,19 @@ class OllamaDateStrategy:
         host: str | None = None,
         client: OllamaMetadataChatClient | None = None,
         context_tokens: int = DEFAULT_CONTEXT_TOKENS,
+        defer_on_error: bool = False,
     ) -> None:
         """Accept the model name and an injected Ollama client or the local default.
 
         The answer is a short JSON object, so generation stops after
         MAX_ANSWER_TOKENS, and the context window only needs to hold the prompt.
+        With defer_on_error, an unreachable server or a missing model defers to the
+        fallback (with a warning) instead of failing the whole extraction.
         """
         if not model.strip():
             raise ValueError("model must not be empty")
         self._model = model
+        self._defer_on_error = defer_on_error
         self._options = {
             "temperature": 0.0,
             "num_predict": MAX_ANSWER_TOKENS,
@@ -125,16 +133,22 @@ class OllamaDateStrategy:
                     exchange.answer for exchange in context.clarification_history
                 ],
             }
-        response = self._client.chat(
-            model=self._model,
-            messages=[
-                {"role": "system", "content": _SYSTEM_PROMPT},
-                {"role": "user", "content": json.dumps(request)},
-            ],
-            format=_SCHEMA,
-            options=self._options,
-            stream=False,
-        )
+        try:
+            response = self._client.chat(
+                model=self._model,
+                messages=[
+                    {"role": "system", "content": _SYSTEM_PROMPT},
+                    {"role": "user", "content": json.dumps(request)},
+                ],
+                format=_SCHEMA,
+                options=self._options,
+                stream=False,
+            )
+        except (ResponseError, RequestError, HTTPError, ConnectionError) as exc:
+            if not self._defer_on_error:
+                raise
+            logger.warning("Dates model %s failed, deferring: %s", self._model, exc)
+            return None
         if not isinstance(response, ChatResponse) or response.message.content is None:
             return None
         try:

@@ -3,8 +3,10 @@
 import asyncio
 import logging
 import os
+import sqlite3
 from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
+from datetime import date
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -24,6 +26,7 @@ from ddd_policy_tracer.completion.filtering.catalog_names import (
 from ddd_policy_tracer.completion.filtering.composite_extractor import (
     CompositeMetadataFilterExtractor,
     FieldExtractionStrategy,
+    FirstAnswerStrategy,
 )
 from ddd_policy_tracer.completion.filtering.metadata_filter_extractor import (
     AbstractMetadataFilterExtractor,
@@ -36,6 +39,8 @@ from ddd_policy_tracer.completion.filtering.resolvers import (
     TalkerNameResolver,
 )
 from ddd_policy_tracer.completion.filtering.resolvers.resolver_manager import ResolverManager
+from ddd_policy_tracer.completion.filtering.rule_based_dates import RuleBasedDateStrategy
+from ddd_policy_tracer.completion.filtering.small_model_dates import OllamaDateStrategy
 from ddd_policy_tracer.completion.retrieval.sqlite_explorer import (
     SQLitePageContextCatalog,
     SQLiteSpeechExplorer,
@@ -110,31 +115,70 @@ def create_query_variant_drafter() -> QueryVariantDrafter:
 def create_metadata_filter_extractor(
     talkers: Sequence[Talker] = (),
     bills: Sequence[Bill] = (),
+    *,
+    corpus_start: date | None = None,
 ) -> AbstractMetadataFilterExtractor:
-    """Build the metadata extractor: catalog matching for speakers and bills, LLM for the rest.
+    """Build the metadata extractor from per-filter strategies, with the LLM for the rest.
 
-    Speakers and bills come from matching the question against the talker and bill
-    catalogs, which scored at or above the LLM on the metadata-filter eval. The LLM
-    fills every other field, and speakers or bills whenever catalog matching defers
-    (comparisons, role references, described bills, follow-ups). An empty catalog,
-    or RAG_METADATA_NAMES=llm, leaves that field to the LLM.
+    - Speakers and bills: matching against the talker and bill catalogs
+      (RAG_METADATA_NAMES=catalog, the default; "llm" turns it off). An empty
+      catalog leaves that field to the LLM.
+    - Dates: rules, then a small Ollama model for the questions the rules defer on
+      (RAG_METADATA_DATES=rules+small, the default; "rules" for rules alone, "llm"
+      to turn it off). OLLAMA_DATES_MODEL picks the model (default qwen2.5:3b).
+
+    The LLM fills every other field, and any of these whenever their strategies
+    defer (comparisons, role references, described bills, follow-ups, or the small
+    model being unreachable).
     """
     llm = create_llm_metadata_filter_extractor()
-    if os.environ.get("RAG_METADATA_NAMES", "catalog").strip().lower() == "llm":
-        return llm
     strategies: list[FieldExtractionStrategy] = []
-    if talkers:
-        strategies.append(CatalogSpeakerStrategy(talkers))
-    if bills:
-        strategies.append(CatalogBillStrategy(bills))
+    if os.environ.get("RAG_METADATA_NAMES", "catalog").strip().lower() != "llm":
+        if talkers:
+            strategies.append(CatalogSpeakerStrategy(talkers))
+        if bills:
+            strategies.append(CatalogBillStrategy(bills))
+    dates = create_date_strategy(corpus_start)
+    if dates is not None:
+        strategies.append(dates)
     if not strategies:
         return llm
     logger.info(
-        "Speaker and bill filters from catalogs: %d talkers, %d bills",
-        len(talkers),
-        len(bills),
+        "Metadata filters from %s, LLM for the rest",
+        ", ".join(strategy.name for strategy in strategies),
     )
     return CompositeMetadataFilterExtractor(strategies, fallback=llm)
+
+
+def create_date_strategy(corpus_start: date | None = None) -> FieldExtractionStrategy | None:
+    """Build the configured date strategy, or None to leave dates to the LLM."""
+    mode = os.environ.get("RAG_METADATA_DATES", "rules+small").strip().lower()
+    if mode == "llm":
+        return None
+    rules = RuleBasedDateStrategy(corpus_start=corpus_start)
+    if mode == "rules":
+        return rules
+    if mode != "rules+small":
+        raise ValueError("RAG_METADATA_DATES must be 'rules+small', 'rules' or 'llm'")
+    small = OllamaDateStrategy(
+        os.environ.get("OLLAMA_DATES_MODEL", "qwen2.5:3b"),
+        host=os.environ.get("OLLAMA_HOST"),
+        defer_on_error=True,
+    )
+    return FirstAnswerStrategy([rules, small])
+
+
+def load_corpus_start(database_path: Path) -> date | None:
+    """Return the first sitting date with speeches, or None if it cannot be read."""
+    try:
+        with sqlite3.connect(f"file:{database_path}?mode=ro", uri=True) as connection:
+            row = connection.execute(
+                "SELECT MIN(date) FROM hansard_speech_parts WHERE type = 'speech'",
+            ).fetchone()
+        return date.fromisoformat(str(row[0])[:10]) if row and row[0] else None
+    except (sqlite3.Error, ValueError):
+        logger.warning("Could not read the corpus start date from %s", database_path)
+        return None
 
 
 def create_llm_metadata_filter_extractor() -> (
@@ -190,6 +234,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[dict[str, object], None]:
         # ingested by `hansard run` (or backfilled by `hansard save-parts`) resolve.
         bill_repository = SQLiteBillRepository(database_path)
         talkers, bills = await load_name_catalogs(talker_repository, bill_repository)
+        corpus_start = await asyncio.to_thread(load_corpus_start, database_path)
         resolver_manager = ResolverManager(
             resolvers=[
                 TalkerNameResolver(talker_repository),
@@ -200,7 +245,11 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[dict[str, object], None]:
             retriever=retriever,
             embedding_service=embed_service,
             synthesizer=AnswerSynthesizer(create_answer_generator()),
-            metadata_filter_extractor=create_metadata_filter_extractor(talkers, bills),
+            metadata_filter_extractor=create_metadata_filter_extractor(
+                talkers,
+                bills,
+                corpus_start=corpus_start,
+            ),
             resolver_manager=resolver_manager,
             page_context_catalog=SQLitePageContextCatalog(database_path),
         )
