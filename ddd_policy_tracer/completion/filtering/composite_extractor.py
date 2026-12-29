@@ -35,7 +35,7 @@ class FieldExtractionStrategy(Protocol):
         context: MetadataFilterContext | None = None,
         page_context: PageContextPrompt | None = None,
     ) -> Mapping[str, Any] | None:
-        """Return values for the fields this strategy owns, or None to defer to the fallback."""
+        """Return values for the fields this strategy owns; None, or a missing field, defers."""
         ...
 
 
@@ -43,7 +43,8 @@ class CompositeMetadataFilterExtractor(AbstractMetadataFilterExtractor):
     """Assemble one extraction from per-field strategies and an optional fallback extractor.
 
     Each field is owned by at most one strategy. A field no strategy owns, or one
-    whose strategy defers, takes the fallback's value; without a fallback it keeps
+    whose strategy defers (by returning None, or by leaving that field out of its
+    answer), takes the fallback's value; without a fallback it keeps
     the contract's empty default. The fallback runs at most once per question and
     only when some field needs it.
     """
@@ -94,6 +95,7 @@ class CompositeMetadataFilterExtractor(AbstractMetadataFilterExtractor):
                 raise MetadataFilterExtractionError(
                     f"{strategy.name} returned fields it does not own: {sorted(stray)}",
                 )
+            needs_fallback |= strategy.fields - set(result)
             values.update(result)
         if self._fallback is not None and needs_fallback:
             fallback = self._fallback.extract(

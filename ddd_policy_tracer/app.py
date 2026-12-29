@@ -23,11 +23,14 @@ from ddd_policy_tracer.completion.filtering.catalog_names import (
     CatalogBillStrategy,
     CatalogSpeakerStrategy,
 )
+from ddd_policy_tracer.completion.filtering.clarification import ClarificationStrategy
 from ddd_policy_tracer.completion.filtering.composite_extractor import (
     CompositeMetadataFilterExtractor,
     FieldExtractionStrategy,
     FirstAnswerStrategy,
 )
+from ddd_policy_tracer.completion.filtering.followups import FollowUpExtractor
+from ddd_policy_tracer.completion.filtering.lanes import EvidenceLaneStrategy
 from ddd_policy_tracer.completion.filtering.metadata_filter_extractor import (
     AbstractMetadataFilterExtractor,
     MetadataFilterExtractorConfig,
@@ -123,42 +126,65 @@ def create_metadata_filter_extractor(
     *,
     corpus_start: date | None = None,
 ) -> AbstractMetadataFilterExtractor:
-    """Build the metadata extractor from per-filter strategies, with the LLM for the rest.
+    """Build the metadata extractor from per-filter strategies, with the LLM as a fallback.
 
     - Speakers and bills: matching against the talker and bill catalogs
       (RAG_METADATA_NAMES=catalog, the default; "llm" turns it off). An empty
-      catalog leaves that field to the LLM.
+      catalog leaves that field to the LLM. With both catalogs and rule dates,
+      comparisons and chronologies become evidence lanes, clarification
+      questions are asked by rules, and follow-ups apply their correction to the
+      earlier filters.
     - Dates: rules, then a small Ollama model for the questions the rules defer on
       (RAG_METADATA_DATES=rules+small, the default; "rules" for rules alone, "llm"
       to turn it off). OLLAMA_DATES_MODEL picks the model (default qwen2.5:3b).
     - Unsupported filters, source and seed speeches, and page and passage roles:
       rules (RAG_METADATA_ROLES=rules, the default; "llm" turns them off).
 
-    The LLM fills every other field, and any of these whenever their strategies
-    defer (comparisons, role references, described bills, follow-ups, or the small
-    model being unreachable).
+    The LLM answers only what these leave out or defer on
+    (RAG_METADATA_FALLBACK=llm, the default); with RAG_METADATA_FALLBACK=none no
+    LLM is called and deferred filters stay empty.
     """
-    llm = create_llm_metadata_filter_extractor()
-    strategies: list[FieldExtractionStrategy] = []
-    if os.environ.get("RAG_METADATA_NAMES", "catalog").strip().lower() != "llm":
-        if talkers:
-            strategies.append(CatalogSpeakerStrategy(talkers))
-        if bills:
-            strategies.append(CatalogBillStrategy(bills))
+    fallback_mode = os.environ.get("RAG_METADATA_FALLBACK", "llm").strip().lower()
+    if fallback_mode not in {"llm", "none"}:
+        raise ValueError("RAG_METADATA_FALLBACK must be 'llm' or 'none'")
+    llm = create_llm_metadata_filter_extractor() if fallback_mode == "llm" else None
+    names_on = os.environ.get("RAG_METADATA_NAMES", "catalog").strip().lower() != "llm"
+    speakers = CatalogSpeakerStrategy(talkers) if names_on and talkers else None
+    bill_strategy = CatalogBillStrategy(bills) if names_on and bills else None
     dates = create_date_strategy(corpus_start)
-    if dates is not None:
-        strategies.append(dates)
+    strategies: list[FieldExtractionStrategy] = []
+    if speakers is not None and dates is not None:
+        rules = RuleBasedDateStrategy(corpus_start=corpus_start)
+        strategies.append(EvidenceLaneStrategy(speakers, dates, rules=rules))
+    else:
+        strategies.extend(strategy for strategy in (speakers, dates) if strategy is not None)
+    if bill_strategy is not None:
+        strategies.append(bill_strategy)
+    if speakers is not None and bill_strategy is not None:
+        strategies.append(ClarificationStrategy(speakers, bill_strategy))
     if os.environ.get("RAG_METADATA_ROLES", "rules").strip().lower() != "llm":
         strategies.extend(
             [UnsupportedFilterStrategy(), DocumentReferenceStrategy(), PageRoleStrategy()],
         )
     if not strategies:
+        if llm is None:
+            raise ValueError("RAG_METADATA_FALLBACK=none needs at least one rule strategy")
         return llm
     logger.info(
-        "Metadata filters from %s, LLM for the rest",
+        "Metadata filters from %s; fallback: %s",
         ", ".join(strategy.name for strategy in strategies),
+        fallback_mode,
     )
-    return CompositeMetadataFilterExtractor(strategies, fallback=llm)
+    composite = CompositeMetadataFilterExtractor(strategies, fallback=llm)
+    if speakers is None or bill_strategy is None or dates is None:
+        return composite
+    return FollowUpExtractor(
+        composite,
+        speakers,
+        bill_strategy,
+        dates=RuleBasedDateStrategy(corpus_start=corpus_start),
+        fallback=llm,
+    )
 
 
 def create_date_strategy(corpus_start: date | None = None) -> FieldExtractionStrategy | None:

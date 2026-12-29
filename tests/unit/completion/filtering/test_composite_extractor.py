@@ -90,11 +90,25 @@ def test_the_fallback_is_not_called_when_strategies_cover_every_field() -> None:
     """Avoid a language-model call when deterministic strategies answer everything."""
     fallback = _Fallback(_FALLBACK)
     fields = set(MetadataFilterExtraction.model_fields)
-    extractor = CompositeMetadataFilterExtractor([_Strategy(fields, {})], fallback=fallback)
+    answer = MetadataFilterExtraction().model_dump()
+    extractor = CompositeMetadataFilterExtractor([_Strategy(fields, answer)], fallback=fallback)
 
     extractor.extract("q", reference_date=REFERENCE)
 
     assert fallback.calls == 0
+
+
+def test_a_field_left_out_of_an_answer_goes_to_the_fallback() -> None:
+    """A strategy can answer some of its fields and defer the rest by leaving them out."""
+    fallback = _Fallback(_FALLBACK)
+    strategy = _Strategy({"speaker_names", "bill_names"}, {"speaker_names": ("Helen Haines",)})
+    extractor = CompositeMetadataFilterExtractor([strategy], fallback=fallback)
+
+    extraction = extractor.extract("q", reference_date=REFERENCE)
+
+    assert extraction.speaker_names == ("Helen Haines",)
+    assert extraction.bill_names == _FALLBACK.bill_names
+    assert fallback.calls == 1
 
 
 def test_without_a_fallback_uncovered_fields_stay_empty() -> None:
