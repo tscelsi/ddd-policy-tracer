@@ -108,9 +108,10 @@ class AbstractClaimExtractor(Protocol):
         ...
 
 
-def extractor_version(model: str) -> str:
-    """Name a model together with the current instructions and response format."""
-    return f"{model}:{short_hash(SYSTEM_PROMPT, repr(CLAIMS_SCHEMA))[:8]}"
+def extractor_version(model: str, reasoning_effort: str | None = None) -> str:
+    """Name a model and its effort together with the current instructions and format."""
+    name = model if reasoning_effort is None else f"{model}+{reasoning_effort}"
+    return f"{name}:{short_hash(SYSTEM_PROMPT, repr(CLAIMS_SCHEMA))[:8]}"
 
 
 def render_section(section: SpeechSection) -> str:

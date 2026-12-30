@@ -11,7 +11,11 @@ import pytest
 from openai import OpenAI
 
 from ddd_policy_tracer.enrichment.claims.models import ClaimKind, SectionLine, SpeechSection
-from ddd_policy_tracer.enrichment.claims.openai_extractor import OpenAIClaimExtractor
+from ddd_policy_tracer.enrichment.claims.openai_extractor import (
+    OpenAIClaimExtractor,
+    ReasoningEffort,
+    ServiceTier,
+)
 
 SECTION = SpeechSection(
     speaker="Hogan, Kevin John MP",
@@ -40,6 +44,8 @@ def _extractor(
     finish_reason: str = "stop",
     requests: list[dict[str, Any]] | None = None,
     model: str = "test-model",
+    reasoning_effort: ReasoningEffort | None = None,
+    service_tier: ServiceTier | None = None,
 ) -> OpenAIClaimExtractor:
     """Build an extractor backed by one canned HTTP response."""
 
@@ -68,7 +74,12 @@ def _extractor(
         api_key="test-key",
         http_client=httpx.Client(transport=httpx.MockTransport(respond)),
     )
-    return OpenAIClaimExtractor(model=model, client=client)
+    return OpenAIClaimExtractor(
+        model=model,
+        reasoning_effort=reasoning_effort,
+        service_tier=service_tier,
+        client=client,
+    )
 
 
 def test_section_is_sent_with_numbers_and_a_strict_schema() -> None:
@@ -109,3 +120,28 @@ def test_version_names_the_model_and_is_stable() -> None:
     assert first.startswith("model-a:")
     assert first == _extractor("{}", model="model-a").version
     assert first != _extractor("{}", model="model-b").version
+
+
+def test_effort_and_tier_are_sent_only_when_chosen() -> None:
+    """Let the provider's defaults apply, and other providers work, unless asked otherwise."""
+    requests: list[dict[str, Any]] = []
+    empty = json.dumps({"claims": []})
+
+    _extractor(empty, requests=requests).extract(SECTION)
+    _extractor(
+        empty,
+        requests=requests,
+        reasoning_effort="none",
+        service_tier="flex",
+    ).extract(SECTION)
+
+    assert not {"reasoning_effort", "service_tier"} & requests[0].keys()
+    assert (requests[1]["reasoning_effort"], requests[1]["service_tier"]) == ("none", "flex")
+
+
+def test_effort_changes_the_version_but_price_tier_does_not() -> None:
+    """Start a new version only for settings that can change the claims."""
+    default = _extractor("{}").version
+
+    assert _extractor("{}", reasoning_effort="none").version != default
+    assert _extractor("{}", service_tier="flex").version == default

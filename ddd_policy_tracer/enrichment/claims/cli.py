@@ -7,7 +7,7 @@ import asyncio
 import os
 from collections.abc import Sequence
 from pathlib import Path
-from typing import TextIO
+from typing import TextIO, get_args
 
 from dotenv import load_dotenv
 
@@ -15,8 +15,9 @@ from ddd_policy_tracer.footprint.ledger import collect_model_calls
 from ddd_policy_tracer.utils.db_manager import DB_PATH, DbManager
 from ddd_policy_tracer.utils.logger import configure_logging
 
+from .extractor import AbstractClaimExtractor
 from .models import ExtractionReport
-from .openai_extractor import OpenAIClaimExtractor
+from .openai_extractor import OpenAIClaimExtractor, ReasoningEffort, ServiceTier
 from .repository import SQLiteClaimRepository
 from .service_layer import extract_claims
 from .speech_source import SpeechSelection, SQLiteSpeechSource
@@ -66,6 +67,16 @@ def run_claims_cli(argv: Sequence[str], *, stdout: TextIO) -> int:
         default=os.environ.get("OPENAI_MODEL", "gpt-6-luna"),
         help="Model name (default: OPENAI_MODEL, then gpt-6-luna)",
     )
+    extract.add_argument(
+        "--reasoning-effort",
+        choices=get_args(ReasoningEffort),
+        help="How long the model thinks before answering (default: the model's own)",
+    )
+    extract.add_argument(
+        "--service-tier",
+        choices=get_args(ServiceTier),
+        help="Use flex for half-price, slower requests (default: the provider's own)",
+    )
     extract.add_argument("--db", type=Path, default=DB_PATH, help=f"Database (default: {DB_PATH})")
     extract.add_argument(
         "--log-level",
@@ -90,7 +101,16 @@ def run_claims_cli(argv: Sequence[str], *, stdout: TextIO) -> int:
 
     with collect_model_calls() as calls:
         report = asyncio.run(
-            _run(args.db, model=args.model, selection=selection, concurrency=args.concurrency),
+            _run(
+                args.db,
+                extractor=OpenAIClaimExtractor(
+                    model=args.model,
+                    reasoning_effort=args.reasoning_effort,
+                    service_tier=args.service_tier,
+                ),
+                selection=selection,
+                concurrency=args.concurrency,
+            ),
         )
     failed = bool(report.failures)
     stdout.write(
@@ -111,18 +131,18 @@ def run_claims_cli(argv: Sequence[str], *, stdout: TextIO) -> int:
 async def _run(
     database: Path,
     *,
-    model: str,
+    extractor: AbstractClaimExtractor,
     selection: SpeechSelection,
     concurrency: int,
 ) -> ExtractionReport:
-    """Wire the use case to SQLite and OpenAI, and close the database afterwards."""
+    """Wire the use case to SQLite and close the database afterwards."""
     manager = DbManager(str(database))
     connection = await manager.get_db()
     try:
         return await extract_claims(
             speeches=SQLiteSpeechSource(manager),
             claims=SQLiteClaimRepository(manager),
-            extractor=OpenAIClaimExtractor(model=model),
+            extractor=extractor,
             selection=selection,
             concurrency=concurrency,
         )
