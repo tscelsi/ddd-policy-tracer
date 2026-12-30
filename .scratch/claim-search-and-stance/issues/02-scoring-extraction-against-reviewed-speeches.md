@@ -14,3 +14,4 @@ Status: ready-for-agent
 ## Comments
 
 - 2026-12-31: Five speeches are reviewed (73 claims; 72 drafts right, 1 corrected) and saved as the answer key, all from the tuning set. Two claims in them were left unmarked and count neither way. `scripts/evaluate_claim_extraction.py` scores a run against the key. Next: run the real model on these five, then review more speeches from the unseen set.
+- 2026-12-31: First run with `gpt-6-luna:7484800f`: 70 of 73 found (one of them a wrong pairing), voice 69/70, kind 44/70, 130 claims extracted of which 21 had no reviewed match and 39 need reading. Most kind errors were judgements labelled as facts. The instructions now give an order for choosing the kind and ask for one claim per point.
