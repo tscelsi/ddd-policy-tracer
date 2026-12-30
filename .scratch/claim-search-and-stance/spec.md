@@ -117,5 +117,6 @@ A claim search page lists quoted claims for a natural-language question, filtere
 ## Further Notes
 
 - The older rule-based and Ollama claim files in the data folder include headings as claims. They are not reused.
-- Estimated cost is under $1 for the 1,295 net zero speeches and $10 to $20 for the whole corpus. The net zero run will replace these estimates.
+- Estimated cost is about $3 for the net zero speeches and $45 for the whole corpus, or half that in batch mode, which is not built. This assumes the density in the first ten drafted speeches (187 claims in about 40,000 characters), which points to roughly 45,000 net zero claims and 700,000 overall. The net zero run will replace these estimates.
+- Question Time is missing from the saved speeches: the parser skips question and answer elements. In nine sampled sitting days it held about 13% of the text. Ministers' answers matter for stance, so this should be fixed before the whole corpus is extracted (ticket 09).
 - Order: test extraction on 60 net zero speeches, extract the rest of the net zero speeches, build stance labelling, then extract the corpus and build the page.
