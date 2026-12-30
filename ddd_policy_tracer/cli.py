@@ -24,6 +24,10 @@ def run_cli(
         return run_discovery_cli(args, stdout=stdout, fetch=resolved_fetch)
 
     command = args[0]
+    if command == "chunk-map":
+        from .chunk_map.cli import run_chunk_map_cli
+
+        return run_chunk_map_cli(args[1:], stdout=stdout)
     if command == "hansard":
         return run_hansard_cli(args[1:], stdout=stdout, fetch=resolved_fetch)
     if command == "acquire":
