@@ -103,13 +103,46 @@ _Avoid_: Side (when the lanes are periods), combined evidence (when attribution 
 What "lately" or "recently" means when the user gives no dates: the 90 days up to the latest saved speech, not up to today. It is the same period Member Activity uses by default.
 _Avoid_: Last 90 days (when it implies today's date)
 
+**Position Shift**:
+A member's stated position changing between dated claims within one Stance Context. It is **reversed** when the direction changes (support to opposition, or the other way) and **qualified** when the direction holds but the conditions, scope or reasons change. Implied positions alone never establish a shift.
+_Avoid_: Change of mind, flip-flop
+
 **Position Contradiction**:
-Two or more dated, attributed statements by the same member on the same topic whose positions cannot both hold. It describes the statements, never the member's motive or sincerity.
+Two or more dated, attributed statements by the same member on the same topic whose positions cannot both hold. Used only for questions that ask about conflicting statements; otherwise describe the Position Shift. It describes the statements, never the member's motive or sincerity.
 _Avoid_: Hypocrisy, flip-flop, inconsistency (as a judgement of the member)
 
-**Position Shift**:
-A member's stated position on a topic changing between dated statements by narrowing, qualifying or re-emphasising it rather than reversing it. A reversal (backing a target, then calling for it to be scrapped) is a Position Contradiction. Where the line falls is judged case by case.
-_Avoid_: Position Contradiction (unless the statements cannot both hold)
+**Emphasis Move**:
+A member speaking to different Stance Contexts of a topic in different periods, such as arguing about a plan where they once argued about its goal. It is not a Position Shift.
+
+## Claims and stance
+
+**Claim**:
+Something a speaker asserts, promises or argues about policy that another person could dispute or check. It is quoted exactly from one speech part and carries no stance. Headings, procedure, thanks and tabled lists are not claims.
+_Avoid_: Statement (reserved for Stance Statement), triple
+
+**Restatement**:
+A claim rewritten to make sense on its own, for example by naming what "this policy" refers to. It is used to search and label claims and is never shown as the speaker's words.
+_Avoid_: Paraphrase, normalized claim
+
+**Claim Kind**:
+What sort of claim it is: a **commitment** (what someone will do or has promised), a **position** (what should or should not happen), a **judgement** (whether something works, helps or harms) or a **fact** (a checkable statement about the world).
+
+**Claim Voice**:
+Whether a claim is the speaker's **own** view or one they **reported** someone else as holding. A reported claim is never evidence of the speaker's position.
+
+**Claim Subject**:
+A thing a claim is about, such as "net zero by 2050". Claims connect to each other through shared subjects.
+_Avoid_: Topic (the broad area a question names)
+
+**Stance Context**:
+The part of a topic a stance is about: its goal, a specific measure, or someone's handling of it. Stances are compared only within one context.
+
+**Stance Statement**:
+A Stance Context written as a sentence someone could support or oppose, such as "Australia should reach net zero by 2050".
+
+**Assessment**:
+The stance one claim takes on one Stance Statement: supports, opposes, conditional or unclear, and whether that is stated or implied. It belongs to a dated claim, never to a member.
+_Avoid_: Stance profile
 
 ## Evaluating retrieval
 

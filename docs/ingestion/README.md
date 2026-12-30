@@ -48,3 +48,16 @@ This does not fetch proceedings again or change chunks. Enrichment remains a sep
 
 See [Hansard Source Strategy](./hansard-source-strategy.md) for the agreed APH
 Hansard scope, versioning, speech parsing, chunking, and recovery decisions.
+## Extract claims from saved speeches
+
+Once speech parts are saved, this command sends chosen speeches to the model and saves
+the claims it finds, each quoted from the saved text:
+
+```bash
+uv run python -m ddd_policy_tracer claims extract --containing "net zero" --limit 60
+```
+
+It needs `OPENAI_API_KEY`, and uses `OPENAI_MODEL` or `--model`. Choose speeches with
+`--containing` (repeat it for alternatives), `--speech-id`, `--speech-ids-file` or `--all`.
+Run the same command again to carry on after a stop: finished speeches are skipped, and
+failed ones are retried. See `docs/adr/0002` for the design.
