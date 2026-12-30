@@ -23,3 +23,4 @@ Status: ready-for-agent
   - `claude-haiku-5-5+low`: 164/185 found, kind 133/164, voice 162/164, two changes of meaning, $2.50 and $40.
   - `gpt-6-luna+none`: 166/185 found. `gpt-4o-mini`: 99/185 found. Qwen3 8B run locally: 35/42 found before the test was stopped, kind 49%.
   - Most of Opus's kind errors swap fact and judgement, as they do for the other models, so the line between the two needs settling before a stronger model is worth paying for.
+- 2026-12-31: Facts and judgements are merged into one kind, `argument`, and the instructions now say to keep "we all" and promises as they are. Those two rules came from errors on the unseen speeches, so those speeches no longer count as unseen.

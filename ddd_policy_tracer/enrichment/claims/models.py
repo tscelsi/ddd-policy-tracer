@@ -18,8 +18,7 @@ class ClaimKind(enum.StrEnum):
 
     COMMITMENT = "commitment"
     POSITION = "position"
-    JUDGEMENT = "judgement"
-    FACT = "fact"
+    ARGUMENT = "argument"
 
 
 class ClaimVoice(enum.StrEnum):

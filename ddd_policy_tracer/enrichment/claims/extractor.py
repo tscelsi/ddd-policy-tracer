@@ -35,17 +35,17 @@ For each claim give:
   write "Net zero should be scrapped", not "The speaker argues that net zero should be
   scrapped". Replace words such as
   "we", "they", "this bill" and "that target" with what they refer to in the speech. Keep every
-  condition, amount, date and degree of certainty. Add nothing the speaker did not say, and if a
+  condition, amount, date and degree of certainty. Keep who the claim covers: "we all" means
+  everyone, not only the speaker's side. Keep a promise as a promise, naming who makes it, such
+  as "The Coalition will scrap net zero". Add nothing the speaker did not say, and if a
   reference is unclear, leave the speaker's wording.
 - kind: take the first that applies.
   "commitment": the speaker or their side promises to do something.
   "position": what should or should not happen, or what the speaker's side supports, opposes or
   holds to be an important goal.
-  "fact": a record, law, event or statistic could settle it, whether or not it is true.
-  "judgement": everything else, including whether something works, helps, harms or is fair, who
-  is to blame, why something happened, and what will follow from it. A claim built on loaded or
-  comparative words such as "failed", "aggressive" or "at any cost" is a judgement, even when
-  it describes past events.
+  "argument": everything else the speaker asserts, including what is or was the case, whether
+  something works, helps, harms or is fair, who is to blame, why something happened, and what
+  will follow from it.
 - voice: "own" when the speaker puts the claim forward as true or right, including on behalf of
   their party. "reported" when the speaker describes what someone else said, promised or
   believes. An accusation about someone's conduct is the speaker's own claim.

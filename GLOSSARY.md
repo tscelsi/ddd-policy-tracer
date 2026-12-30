@@ -125,7 +125,7 @@ A claim rewritten to make sense on its own, for example by naming what "this pol
 _Avoid_: Paraphrase, normalized claim
 
 **Claim Kind**:
-What sort of claim it is: a **commitment** (what someone will do or has promised), a **position** (what should or should not happen), a **judgement** (whether something works, helps or harms) or a **fact** (a checkable statement about the world).
+What sort of claim it is: a **commitment** (what someone will do or has promised), a **position** (what should or should not happen) or an **argument** (anything else asserted about how things are, why, or what will follow). Facts and judgements are both arguments, because speakers mix them and readers disagree on which is which.
 
 **Claim Voice**:
 Whether a claim is the speaker's **own** view or one they **reported** someone else as holding. A reported claim is never evidence of the speaker's position. A speaker recalling their own earlier words is speaking in their own voice, and the restatement says when they said them.
