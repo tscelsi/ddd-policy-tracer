@@ -128,7 +128,7 @@ _Avoid_: Paraphrase, normalized claim
 What sort of claim it is: a **commitment** (what someone will do or has promised), a **position** (what should or should not happen), a **judgement** (whether something works, helps or harms) or a **fact** (a checkable statement about the world).
 
 **Claim Voice**:
-Whether a claim is the speaker's **own** view or one they **reported** someone else as holding. A reported claim is never evidence of the speaker's position.
+Whether a claim is the speaker's **own** view or one they **reported** someone else as holding. A reported claim is never evidence of the speaker's position. A speaker recalling their own earlier words is speaking in their own voice, and the restatement says when they said them.
 
 **Claim Subject**:
 A thing a claim is about, such as "net zero by 2050". Claims connect to each other through shared subjects.

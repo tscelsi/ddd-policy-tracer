@@ -10,3 +10,7 @@ Status: ready-for-agent
 - [ ] Draft claims are reviewed by a person before they count.
 - [ ] The report gives claims found, false claims, restatement and voice accuracy against the bars in the spec.
 - [ ] All net zero speeches are extracted once the bars are met, and the real cost is recorded.
+
+## Comments
+
+- 2026-12-31: Five speeches are reviewed (73 claims; 72 drafts right, 1 corrected) and saved as the answer key, all from the tuning set. Two claims in them were left unmarked and count neither way. `scripts/evaluate_claim_extraction.py` scores a run against the key. Next: run the real model on these five, then review more speeches from the unseen set.

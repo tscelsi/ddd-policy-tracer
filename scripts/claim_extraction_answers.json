@@ -1,0 +1,1155 @@
+[
+ {
+  "speech_id": "2024-09-09_hor_main_10_1_0_10",
+  "speaker": "Jim Chalmers",
+  "claims": [
+   {
+    "part_id": "2024-09-09_hor_main_10_1_0_10_0",
+    "start_char": 76,
+    "end_char": 455,
+    "quote": "The way that we have tried to come at this issue that he has raised in good faith is that the explanatory memorandum now makes it clear that the independent sector assessments in the National Interest Framework will take into consideration the role the sector will play in the net zero transformation, including its direct emissions impact and its role in net zero supply chains.",
+    "restated": "The explanatory memorandum for the Future Made in Australia Bill makes clear that independent sector assessments will consider a sector's role in the net zero transformation, including its direct emissions and its role in net zero supply chains.",
+    "kind": "fact",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "Future Made in Australia Bill",
+     "National Interest Framework"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2024-09-09_hor_main_10_1_0_10_0",
+    "start_char": 456,
+    "end_char": 832,
+    "quote": "I assure the member that the Future Made in Australia legislation, and the policy more broadly that I announced from this dispatch box at budget time, is focused very firmly on the net zero transformation, on making Australia a renewable energy superpower and on tens of billions of dollars being invested in renewables and industries which are central to that transformation.",
+    "restated": "The Future Made in Australia legislation and policy are focused on the net zero transformation, on making Australia a renewable energy superpower and on tens of billions of dollars of investment in renewables and related industries.",
+    "kind": "fact",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "Future Made in Australia",
+     "net zero transformation",
+     "renewable energy investment"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2024-09-09_hor_main_10_1_0_10_0",
+    "start_char": 833,
+    "end_char": 986,
+    "quote": "I believe and the government believes that we can make ourselves indispensable to that global net zero transformation, and the legislation reflects that.",
+    "restated": "The government believes Australia can make itself indispensable to the global net zero transformation.",
+    "kind": "judgement",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "net zero transformation"
+    ],
+    "reviewed": true
+   }
+  ]
+ },
+ {
+  "speech_id": "2025-09-03_senate_main_12_0_none_3",
+  "speaker": "Corinne Mulholland",
+  "claims": [
+   {
+    "part_id": "2025-09-03_senate_main_12_0_none_3_0",
+    "start_char": 301,
+    "end_char": 579,
+    "quote": "What we know is that the opposition had a decade in government to do something about aged care and home-care packages, and what we saw under that government was hundreds of thousands of older Australians waiting—some dying—on a waiting list to get a home-care package delivered.",
+    "restated": "The Coalition had a decade in government to act on aged care, and under it hundreds of thousands of older Australians waited, some dying, for a home-care package.",
+    "kind": "judgement",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "aged care",
+     "home-care packages",
+     "Coalition record in government"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-09-03_senate_main_12_0_none_3_0",
+    "start_char": 580,
+    "end_char": 635,
+    "quote": "Those opposite turned their backs on older Australians.",
+    "restated": "The Coalition turned its back on older Australians.",
+    "kind": "judgement",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "aged care",
+     "Coalition record in government"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-09-03_senate_main_12_0_none_3_0",
+    "start_char": 636,
+    "end_char": 766,
+    "quote": "The Liberals and the National Party had nine budgets to do something about aged care and home-care packages, and they did nothing.",
+    "restated": "The Liberals and Nationals had nine budgets to act on aged care and home-care packages and did nothing.",
+    "kind": "judgement",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "aged care",
+     "home-care packages",
+     "Coalition record in government"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-09-03_senate_main_12_0_none_3_0",
+    "start_char": 767,
+    "end_char": 891,
+    "quote": "They took no action on the royal commission's initial report in 2019 and no action on the royal commission's report in 2021.",
+    "restated": "The Coalition took no action on the aged care royal commission's reports of 2019 and 2021.",
+    "kind": "judgement",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "aged care royal commission",
+     "Coalition record in government"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-09-03_senate_main_12_0_none_3_0",
+    "start_char": 892,
+    "end_char": 999,
+    "quote": "It took a Labor government to get elected in 2022 to deliver real outcomes and real actions for the sector.",
+    "restated": "It took the election of a Labor government in 2022 to deliver real outcomes for the aged care sector.",
+    "kind": "judgement",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "aged care"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-09-03_senate_main_12_0_none_3_0",
+    "start_char": 1483,
+    "end_char": 1606,
+    "quote": "We are pleased that this government has been able to reach agreement to ensure that the aged-care bill can pass the Senate.",
+    "restated": "The government has reached agreement to ensure that the aged-care bill can pass the Senate.",
+    "kind": "fact",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "aged-care bill"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-09-03_senate_main_12_0_none_3_0",
+    "start_char": 1607,
+    "end_char": 1694,
+    "quote": "This bill is vital to delivering the new Aged Care Act and the Support at Home program.",
+    "restated": "The aged-care bill is vital to delivering the new Aged Care Act and the Support at Home program.",
+    "kind": "judgement",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "aged-care bill",
+     "Aged Care Act",
+     "Support at Home program"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-09-03_senate_main_12_0_none_3_0",
+    "start_char": 1695,
+    "end_char": 1780,
+    "quote": "The new program will allow older Australians to live at home for longer with support.",
+    "restated": "The Support at Home program will allow older Australians to live at home for longer with support.",
+    "kind": "judgement",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "Support at Home program"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-09-03_senate_main_12_0_none_3_0",
+    "start_char": 1826,
+    "end_char": 2013,
+    "quote": "I'm pleased that the government will fast-track 20,000 home-care packages over the next eight weeks for older Australians, and a further 63,000 packages will be allocated from 1 November.",
+    "restated": "The government will fast-track 20,000 home-care packages over the next eight weeks and allocate a further 63,000 from 1 November.",
+    "kind": "commitment",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "home-care packages"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-09-03_senate_main_12_0_none_3_0",
+    "start_char": 2126,
+    "end_char": 2300,
+    "quote": "It will deliver better support for older Australians to receive the care that they need to live a full and enjoyable life for longer at home, which is what we know they want.",
+    "restated": "The extra home-care support will help older Australians live a full and enjoyable life at home for longer.",
+    "kind": "judgement",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "home-care packages",
+     "Support at Home program"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-09-03_senate_main_12_0_none_3_0",
+    "start_char": 2511,
+    "end_char": 2767,
+    "quote": "We saw Senator Canavan and his colleagues at the LNP convention in Queensland recently falling over themselves to vote against their party's own commitment on net zero and, in turn, they undermined the Leader of the Opposition and her position on net zero.",
+    "restated": "Senator Canavan and his colleagues at the LNP convention in Queensland voted against their party's own commitment on net zero, undermining the Leader of the Opposition's position on it.",
+    "kind": "fact",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "net zero",
+     "Liberal National Party",
+     "Coalition divisions"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-09-03_senate_main_12_0_none_3_0",
+    "start_char": 2909,
+    "end_char": 3040,
+    "quote": "What we heard from the Leader of the Opposition is that dealing with the National Party is a lot like dealing with fundamentalists.",
+    "restated": "The Leader of the Opposition said dealing with the National Party is a lot like dealing with fundamentalists.",
+    "kind": "judgement",
+    "voice": "reported",
+    "reported_holder": "Leader of the Opposition",
+    "subjects": [
+     "National Party",
+     "Coalition divisions"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-09-03_senate_main_12_0_none_3_6",
+    "start_char": 450,
+    "end_char": 545,
+    "quote": "They have gone so far off the reservation that they are over in the same paddock as the Greens.",
+    "restated": "The Coalition has moved so far on net zero that it is in the same position as the Greens.",
+    "kind": "judgement",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "net zero",
+     "Coalition"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-09-03_senate_main_12_0_none_3_6",
+    "start_char": 765,
+    "end_char": 970,
+    "quote": "I always love to touch on just exactly what we have been delivering here, which is 18 gigawatts of renewables, wind and solar, to the grid, 45 per cent additional capacity for wind and solar—(Time expired)",
+    "restated": "The government has delivered 18 gigawatts of wind and solar to the grid, 45 per cent additional wind and solar capacity.",
+    "kind": "fact",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "renewable energy",
+     "electricity grid"
+    ],
+    "reviewed": true
+   }
+  ]
+ },
+ {
+  "speech_id": "2025-10-09_hor_federation_18_3_none_0",
+  "speaker": "Ben Small",
+  "claims": [
+   {
+    "part_id": "2025-10-09_hor_federation_18_3_none_0_0",
+    "start_char": 0,
+    "end_char": 129,
+    "quote": "In my view, the imperative to scrap net zero is that the policies that are flowing from commitment are economically catastrophic.",
+    "restated": "Net zero should be scrapped because the policies that flow from the commitment are economically catastrophic.",
+    "kind": "position",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "net zero"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-10-09_hor_federation_18_3_none_0_0",
+    "start_char": 130,
+    "end_char": 207,
+    "quote": "In my seat of Forrest, we'd become ground zero for Labor's net zero nonsense.",
+    "restated": "The seat of Forrest has become ground zero for Labor's net zero policies.",
+    "kind": "judgement",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "net zero",
+     "Forrest electorate"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-10-09_hor_federation_18_3_none_0_0",
+    "start_char": 208,
+    "end_char": 358,
+    "quote": "We can't criticise the terrible policies of Labor's net zero agenda while supporting the same goal, because we don't have a credible alternative plan.",
+    "restated": "The Liberal Party cannot criticise Labor's net zero policies while supporting the same goal, because it has no credible alternative plan.",
+    "kind": "position",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "net zero",
+     "Labor's net zero policies"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-10-09_hor_federation_18_3_none_0_0",
+    "start_char": 359,
+    "end_char": 582,
+    "quote": "Doing so is like being committed to climbing a mountain, criticising the path to the summit but having no map for an alternative path—ultimately you are still committed to arriving at the same mad summit no matter the cost.",
+    "restated": "Opposing the path to net zero without an alternative still commits you to the same goal no matter the cost.",
+    "kind": "judgement",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "net zero"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-10-09_hor_federation_18_3_none_0_0",
+    "start_char": 751,
+    "end_char": 959,
+    "quote": "I was elected because my electorate is becoming ground zero for the damaging impacts of the government's net zero agenda, and locals could see that I'd stand up for them against being steamrolled by Canberra.",
+    "restated": "The government's net zero agenda is having damaging impacts on the electorate of Forrest.",
+    "kind": "judgement",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "net zero",
+     "Forrest electorate"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-10-09_hor_federation_18_3_none_0_0",
+    "start_char": 960,
+    "end_char": 1390,
+    "quote": "From fighting the proposal to develop offshore wind in our pristine Geographe Bay—which is a peculiar form of economic madness for a state with as many sources of cheap, clean and consistent energy as Western Australia—to giving voice to the local small businesses being whacked by huge energy price increases, I managed to survive the National-Liberal wipe-out by being a strong and independently-minded leader for my electorate.",
+    "restated": "Developing offshore wind in Geographe Bay is economic madness for Western Australia, which has many sources of cheap, clean and consistent energy.",
+    "kind": "judgement",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "offshore wind",
+     "Geographe Bay",
+     "energy prices"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-10-09_hor_federation_18_3_none_0_0",
+    "start_char": 960,
+    "end_char": 1390,
+    "quote": "From fighting the proposal to develop offshore wind in our pristine Geographe Bay—which is a peculiar form of economic madness for a state with as many sources of cheap, clean and consistent energy as Western Australia—to giving voice to the local small businesses being whacked by huge energy price increases, I managed to survive the National-Liberal wipe-out by being a strong and independently-minded leader for my electorate.",
+    "restated": "Small businesses in Forrest are being hit by huge energy price increases.",
+    "kind": "fact",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "energy prices",
+     "small business"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-10-09_hor_federation_18_3_none_0_0",
+    "start_char": 1392,
+    "end_char": 1564,
+    "quote": "If opposing the policies of higher prices and higher taxes on everything, under the badge of net zero, costs me my political future, then that is a hill that I will die on.",
+    "restated": "The speaker opposes the policies of higher prices and higher taxes under the badge of net zero, even if it costs them their political future.",
+    "kind": "position",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "net zero",
+     "energy prices",
+     "taxes"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-10-09_hor_federation_18_3_none_0_0",
+    "start_char": 1565,
+    "end_char": 1774,
+    "quote": "I stood for parliament because I wanted to help shape a bolder, braver and more bountiful nation, and Labor's policies are undermining all three by enforcing a relative energy poverty on the Australian people.",
+    "restated": "Labor's policies are undermining the nation by enforcing a relative energy poverty on Australians.",
+    "kind": "judgement",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "energy poverty",
+     "Labor's net zero policies"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-10-09_hor_federation_18_3_none_0_0",
+    "start_char": 1776,
+    "end_char": 2033,
+    "quote": "In WA, residential consumers have been shielded from the true cost of their power and energy for decades, but our small businesses are the canaries in the coalmine, which is an ironic expression, given how hell-bent the Labor Party are on closing coalmines.",
+    "restated": "Residential consumers in Western Australia have been shielded from the true cost of energy for decades, but small businesses have not.",
+    "kind": "fact",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "energy prices",
+     "Western Australia",
+     "small business"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-10-09_hor_federation_18_3_none_0_0",
+    "start_char": 1776,
+    "end_char": 2033,
+    "quote": "In WA, residential consumers have been shielded from the true cost of their power and energy for decades, but our small businesses are the canaries in the coalmine, which is an ironic expression, given how hell-bent the Labor Party are on closing coalmines.",
+    "restated": "The Labor Party is hell-bent on closing coalmines.",
+    "kind": "judgement",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "coalmines"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-10-09_hor_federation_18_3_none_0_0",
+    "start_char": 2034,
+    "end_char": 2222,
+    "quote": "The Myalup strip produces more than 10 per cent of the state's vegetables and the producers there have experienced 50 per cent increases in their power bills from one contract to the next.",
+    "restated": "Vegetable producers in the Myalup strip have had 50 per cent increases in their power bills from one contract to the next.",
+    "kind": "fact",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "energy prices",
+     "farming",
+     "Myalup"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-10-09_hor_federation_18_3_none_0_0",
+    "start_char": 2449,
+    "end_char": 2618,
+    "quote": "It's now likely he'll sell the farm, which is multigenerational, to the next international property developer that comes sniffing, further undermining our food security.",
+    "restated": "Power price rises are likely to force a multigenerational farm to be sold to property developers, further undermining food security.",
+    "kind": "judgement",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "energy prices",
+     "food security",
+     "farming"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-10-09_hor_federation_18_3_none_0_0",
+    "start_char": 2619,
+    "end_char": 2884,
+    "quote": "Bannister Downs is an iconic WA dairy business that has grown into a successful internationally-exporting business under Sue Daubney's leadership, and yet she stood up at the recent WA dairy conference and told the room that her power bills have doubled since 2022.",
+    "restated": "Bannister Downs dairy's power bills have doubled since 2022.",
+    "kind": "fact",
+    "voice": "reported",
+    "reported_holder": "Sue Daubney, Bannister Downs",
+    "subjects": [
+     "energy prices",
+     "dairy industry"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-10-09_hor_federation_18_3_none_0_0",
+    "start_char": 2945,
+    "end_char": 3105,
+    "quote": "In a cost-of-living crisis, it's imperative that the Liberal Party explains to voters that the Labor Party's policies are making even their food more expensive.",
+    "restated": "The Labor Party's policies are making food more expensive.",
+    "kind": "judgement",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "food prices",
+     "Labor's net zero policies"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-10-09_hor_federation_18_3_none_0_0",
+    "start_char": 3106,
+    "end_char": 3303,
+    "quote": "I don't recall anyone suggesting more expensive food for all Australians being a great election-winning strategy, and yet this is the madness that remaining subscribed to Labor's net zero requires.",
+    "restated": "Staying subscribed to Labor's net zero requires more expensive food for all Australians.",
+    "kind": "judgement",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "net zero",
+     "food prices"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-10-09_hor_federation_18_3_none_0_0",
+    "start_char": 3394,
+    "end_char": 3497,
+    "quote": "We want higher people costs in Australia because we want well-paid and meaningful jobs for Australians.",
+    "restated": "Australia should have well-paid and meaningful jobs even though that means higher people costs.",
+    "kind": "position",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "wages"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-10-09_hor_federation_18_3_none_0_0",
+    "start_char": 3498,
+    "end_char": 3669,
+    "quote": "But, if we also have higher and higher energy costs, as well as more and more regulatory red tape and cost burden, how on earth can our businesses compete internationally?",
+    "restated": "Australian businesses cannot compete internationally if energy costs and regulatory burden keep rising.",
+    "kind": "judgement",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "energy prices",
+     "regulation",
+     "international competitiveness"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-10-09_hor_federation_18_3_none_0_0",
+    "start_char": 3671,
+    "end_char": 3878,
+    "quote": "Albanese's Future Made in Australia is seeing nothing built in our country without taxpayer subsidies, and this must end if we are to stop robbing the next generation of their prosperity to pay for our debt.",
+    "restated": "Under Future Made in Australia, nothing is built in Australia without taxpayer subsidies.",
+    "kind": "judgement",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "Future Made in Australia",
+     "taxpayer subsidies"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-10-09_hor_federation_18_3_none_0_0",
+    "start_char": 3671,
+    "end_char": 3878,
+    "quote": "Albanese's Future Made in Australia is seeing nothing built in our country without taxpayer subsidies, and this must end if we are to stop robbing the next generation of their prosperity to pay for our debt.",
+    "restated": "Reliance on taxpayer subsidies must end if Australia is to stop robbing the next generation to pay for its debt.",
+    "kind": "position",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "taxpayer subsidies",
+     "government debt"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-10-09_hor_federation_18_3_none_0_0",
+    "start_char": 3879,
+    "end_char": 4020,
+    "quote": "It isn't the Australian way to give your credit card to your kids for them to pay, and yet that is exactly what this prime minister is doing.",
+    "restated": "The Prime Minister is leaving debt for the next generation to pay.",
+    "kind": "judgement",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "government debt"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-10-09_hor_federation_18_3_none_0_0",
+    "start_char": 4022,
+    "end_char": 4168,
+    "quote": "In 2021, I was quoted in theAustralianas saying: 'However, we must not be conned into the smoke and mirrors of a grandiose target without a plan.'",
+    "restated": "In 2021 Ben Small said Australia must not be conned into a grandiose net zero target without a plan.",
+    "kind": "position",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "net zero",
+     "emissions targets"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-10-09_hor_federation_18_3_none_0_0",
+    "start_char": 4169,
+    "end_char": 4444,
+    "quote": "In the years since, it has become clear to me that the net zero agenda is a con and that no realistic plan has been put forward to support it, because this government cannot answer the one simple question that I think Australians deserve an answer to how much will this cost.",
+    "restated": "The net zero agenda is a con with no realistic plan behind it, because the government cannot say how much it will cost.",
+    "kind": "judgement",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "net zero",
+     "cost of net zero"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-10-09_hor_federation_18_3_none_0_0",
+    "start_char": 4519,
+    "end_char": 4887,
+    "quote": "If we can't convince Australians that lower prices for literally everything from food to housing isn't a good thing for our economy and national prosperity then, in my view, we have failed the Australian people, because, as I say, it isn't the Australian way to give your credit card bill to your kids to pay, and yet that is exactly what this Prime Minister is doing.",
+    "restated": "Lower prices for everything from food to housing would be good for the economy and national prosperity.",
+    "kind": "position",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "cost of living"
+    ],
+    "reviewed": true
+   }
+  ]
+ },
+ {
+  "speech_id": "2025-11-06_hor_main_6_0_1_15",
+  "speaker": "Tony Burke",
+  "claims": [
+   {
+    "part_id": "2025-11-06_hor_main_6_0_1_15_0",
+    "start_char": 487,
+    "end_char": 525,
+    "quote": "We're not supporting these amendments.",
+    "restated": "The government does not support amendments that would build climate change powers into environmental approvals.",
+    "kind": "position",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "climate trigger",
+     "Environment Protection Reform Bill 2025"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-11-06_hor_main_6_0_1_15_0",
+    "start_char": 526,
+    "end_char": 645,
+    "quote": "As the Minister for the Environment and Water has previously said, there will be no climate trigger in the legislation.",
+    "restated": "There will be no climate trigger in the environment legislation.",
+    "kind": "commitment",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "climate trigger",
+     "Environment Protection Reform Bill 2025"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-11-06_hor_main_6_0_1_15_0",
+    "start_char": 646,
+    "end_char": 743,
+    "quote": "The safeguard mechanism is Australia's main law for reducing emissions and meeting climate goals.",
+    "restated": "The safeguard mechanism is Australia's main law for reducing emissions and meeting climate goals.",
+    "kind": "fact",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "safeguard mechanism",
+     "emissions reduction"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-11-06_hor_main_6_0_1_15_0",
+    "start_char": 796,
+    "end_char": 1053,
+    "quote": "Under the Climate Change Act 2022, the minister is required to give certain emissions estimates that they have received to the Minister for Climate Change and Energy as well as the Climate Change Authority and the secretary of the climate change department.",
+    "restated": "Under the Climate Change Act 2022, the minister must pass certain emissions estimates to the climate change minister, the Climate Change Authority and the department secretary.",
+    "kind": "fact",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "Climate Change Act 2022",
+     "emissions reporting"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-11-06_hor_main_6_0_1_15_0",
+    "start_char": 1055,
+    "end_char": 1279,
+    "quote": "The proposed reforms aim to support the safeguard mechanism by requiring developers to estimate and publicly report their greenhouse gas emissions for scopes 1 and 2 and to include plans to reduce and manage those emissions.",
+    "restated": "The proposed reforms would require developers to estimate and publicly report scope 1 and 2 emissions and include plans to reduce and manage them.",
+    "kind": "fact",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "safeguard mechanism",
+     "emissions reporting"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-11-06_hor_main_6_0_1_15_0",
+    "start_char": 1280,
+    "end_char": 1403,
+    "quote": "This information will be required for project assessments, strategic planning, regional approvals and bilateral agreements.",
+    "restated": "Developers' emissions information will be required for project assessments, strategic planning, regional approvals and bilateral agreements.",
+    "kind": "fact",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "emissions reporting",
+     "environmental approvals"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-11-06_hor_main_6_0_1_15_0",
+    "start_char": 1404,
+    "end_char": 1615,
+    "quote": "These changes will improve transparency and accountability for new developments and support the effective operation of the safeguard mechanism, and they are in line with the recommendations of the Samuel review.",
+    "restated": "The reforms will improve transparency for new developments, support the safeguard mechanism and match the Samuel review's recommendations.",
+    "kind": "judgement",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "emissions reporting",
+     "safeguard mechanism",
+     "Samuel review"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-11-06_hor_main_6_0_1_15_0",
+    "start_char": 1616,
+    "end_char": 1853,
+    "quote": "This is an important step forward to provide the community with confidence that proponents are taking their greenhouse gas emissions seriously and that they have a plan to reduce those emissions in line with Australia's net zero targets.",
+    "restated": "The reforms will give the community confidence that proponents have plans to cut emissions in line with Australia's net zero targets.",
+    "kind": "judgement",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "emissions reporting",
+     "net zero"
+    ],
+    "reviewed": true
+   }
+  ]
+ },
+ {
+  "speech_id": "2025-09-03_senate_main_31_0_none_4",
+  "speaker": "Andrew Bragg",
+  "claims": [
+   {
+    "part_id": "2025-09-03_senate_main_31_0_none_4_0",
+    "start_char": 187,
+    "end_char": 298,
+    "quote": "And it was the former coalition government that signed Australia up a few years ago when we were in government.",
+    "restated": "The former Coalition government signed Australia up to net zero.",
+    "kind": "fact",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "net zero",
+     "Coalition record in government"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-09-03_senate_main_31_0_none_4_0",
+    "start_char": 299,
+    "end_char": 457,
+    "quote": "But, since the Labor Party won office in 2022, they have pursued a very aggressive approach to delivering this policy, which has not been technology-agnostic.",
+    "restated": "Since 2022 Labor has pursued net zero very aggressively and in a way that favours some technologies.",
+    "kind": "judgement",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "net zero",
+     "Labor's net zero policies"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-09-03_senate_main_31_0_none_4_0",
+    "start_char": 458,
+    "end_char": 523,
+    "quote": "They have prioritised the vast take-up of renewables at any cost.",
+    "restated": "Labor has prioritised the uptake of renewables at any cost.",
+    "kind": "judgement",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "renewable energy",
+     "Labor's net zero policies"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-09-03_senate_main_31_0_none_4_0",
+    "start_char": 525,
+    "end_char": 627,
+    "quote": "Now, renewable energy is very good and very desirable, and, in many cases, it can be very inexpensive.",
+    "restated": "Renewable energy is very good and desirable, and in many cases can be very inexpensive.",
+    "kind": "judgement",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "renewable energy"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-09-03_senate_main_31_0_none_4_0",
+    "start_char": 628,
+    "end_char": 870,
+    "quote": "But, when you are managing a transition from a largely coal-fired-power based energy system to a fundamentally different system, and bearing in mind the impact that energy has on the overall economy, you must be very careful and very prudent.",
+    "restated": "A move away from a largely coal-fired system must be managed very carefully and prudently.",
+    "kind": "position",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "energy transition"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-09-03_senate_main_31_0_none_4_0",
+    "start_char": 871,
+    "end_char": 977,
+    "quote": "So our principal argument here is that the transition has been unreasonable. It has not been managed well.",
+    "restated": "The energy transition has been unreasonable and has not been managed well.",
+    "kind": "judgement",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "energy transition"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-09-03_senate_main_31_0_none_4_0",
+    "start_char": 978,
+    "end_char": 1058,
+    "quote": "And it has been the regional communities that have largely had to pay the price.",
+    "restated": "Regional communities have largely paid the price of the energy transition.",
+    "kind": "judgement",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "energy transition",
+     "regional communities"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-09-03_senate_main_31_0_none_4_0",
+    "start_char": 1144,
+    "end_char": 1277,
+    "quote": "Look at the failure of this government to properly consult on the question of offshore wind and then the transmission infrastructure.",
+    "restated": "The government has failed to consult properly on offshore wind and transmission infrastructure.",
+    "kind": "judgement",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "offshore wind",
+     "transmission lines",
+     "community consent"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-09-03_senate_main_31_0_none_4_0",
+    "start_char": 1342,
+    "end_char": 1545,
+    "quote": "For the government to pursue this policy at any cost, trample over regional communities and not give them a proper say—and I don't think that Minister Bowen has done his best work here, to be charitable.",
+    "restated": "The government has pursued the policy at any cost without giving regional communities a proper say.",
+    "kind": "judgement",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "regional communities",
+     "community consent"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-09-03_senate_main_31_0_none_4_0",
+    "start_char": 1546,
+    "end_char": 1690,
+    "quote": "I think that then imperils the whole question of community support for getting to net zero, which is a very important objective for our economy.",
+    "restated": "Ignoring regional communities puts community support for net zero at risk.",
+    "kind": "judgement",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "net zero",
+     "community consent"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-09-03_senate_main_31_0_none_4_0",
+    "start_char": 1546,
+    "end_char": 1690,
+    "quote": "I think that then imperils the whole question of community support for getting to net zero, which is a very important objective for our economy.",
+    "restated": "Getting to net zero is a very important objective for the Australian economy.",
+    "kind": "position",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "net zero"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-09-03_senate_main_31_0_none_4_0",
+    "start_char": 1692,
+    "end_char": 1768,
+    "quote": "Overall, the capital markets have made up their mind: this transition is on.",
+    "restated": "Capital markets have decided that the energy transition is happening.",
+    "kind": "judgement",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "energy transition",
+     "capital markets"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-09-03_senate_main_31_0_none_4_0",
+    "start_char": 1769,
+    "end_char": 1841,
+    "quote": "And so Australia needs to be part of that important movement of capital.",
+    "restated": "Australia needs to be part of the movement of capital into the energy transition.",
+    "kind": "position",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "energy transition",
+     "capital markets"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-09-03_senate_main_31_0_none_4_0",
+    "start_char": 1842,
+    "end_char": 1985,
+    "quote": "But it's got to be done in a way where the government isn't playing Frankenstein, and my judgement is that the government has tried to do that.",
+    "restated": "The transition has to happen without the heavy-handed government intervention Labor has tried.",
+    "kind": "position",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "energy transition",
+     "government intervention"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-09-03_senate_main_31_0_none_4_0",
+    "start_char": 1986,
+    "end_char": 2080,
+    "quote": "Ultimately, the distortion of the market, through subsidies in particular, has been a problem.",
+    "restated": "Distortion of the energy market, through subsidies in particular, has been a problem.",
+    "kind": "judgement",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "subsidies",
+     "energy market"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-09-03_senate_main_31_0_none_4_0",
+    "start_char": 2081,
+    "end_char": 2142,
+    "quote": "Renewable energy is the most competitive in many comparisons.",
+    "restated": "Renewable energy is the most competitive option in many comparisons.",
+    "kind": "judgement",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "renewable energy"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-09-03_senate_main_31_0_none_4_0",
+    "start_char": 2143,
+    "end_char": 2373,
+    "quote": "I would say to you that, for those that really value getting to net zero as part of our economic agenda, getting community consent and working with regional communities is actually one of the most important aspects of that agenda.",
+    "restated": "Getting community consent and working with regional communities is one of the most important parts of getting to net zero.",
+    "kind": "position",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "net zero",
+     "community consent",
+     "regional communities"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-09-03_senate_main_31_0_none_4_0",
+    "start_char": 2494,
+    "end_char": 2543,
+    "quote": "Every G20 country bar one is part of this accord.",
+    "restated": "Every G20 country except one is part of the net zero accord.",
+    "kind": "fact",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "net zero",
+     "G20"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-09-03_senate_main_31_0_none_4_0",
+    "start_char": 2603,
+    "end_char": 2750,
+    "quote": "The way that Labor have done it through legislating their targets and the like is not essential. It is not an essential way of getting to net zero.",
+    "restated": "Legislating targets, as Labor has done, is not essential to getting to net zero.",
+    "kind": "judgement",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "net zero",
+     "legislated targets"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-09-03_senate_main_31_0_none_4_0",
+    "start_char": 2751,
+    "end_char": 2945,
+    "quote": "And so I would say that, if you look at different countries in the G20—the major emitters—some countries will get there in 2047. Others propose that it will be in 2053. Others have 2060 or 2070.",
+    "restated": "G20 countries have different net zero dates, from 2047 to 2070.",
+    "kind": "fact",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "net zero",
+     "G20"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-09-03_senate_main_31_0_none_4_0",
+    "start_char": 2946,
+    "end_char": 3166,
+    "quote": "Of course, the United States has left, but the United States's economy is so different from Australia's. We are so much more trade exposed than the US, so I think the comparisons there which are often made are erroneous.",
+    "restated": "Comparisons with the United States leaving net zero are wrong, because Australia is much more exposed to trade.",
+    "kind": "judgement",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "net zero",
+     "United States",
+     "trade"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-09-03_senate_main_31_0_none_4_0",
+    "start_char": 3168,
+    "end_char": 3225,
+    "quote": "The point is: if you want to do net zero, do it properly.",
+    "restated": "If Australia wants to do net zero, it should do it properly.",
+    "kind": "position",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "net zero"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-09-03_senate_main_31_0_none_4_0",
+    "start_char": 3226,
+    "end_char": 3424,
+    "quote": "You should be technology agnostic and you should be very careful in getting the consent of regional communities, which are essential to Australia getting to this key environmental and economic goal.",
+    "restated": "Net zero should be pursued without favouring technologies and with the consent of regional communities.",
+    "kind": "position",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "net zero",
+     "technology neutrality",
+     "community consent"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-09-03_senate_main_31_0_none_4_0",
+    "start_char": 3552,
+    "end_char": 3811,
+    "quote": "I would say that most people who live in the regions want to see a cleaner, greener environment going forward, but they also want to see their property rights respected and they want to have a say on major developments which are occurring in their own region.",
+    "restated": "Most regional people want a cleaner environment but also want their property rights respected and a say on major developments.",
+    "kind": "judgement",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "regional communities",
+     "property rights"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-09-03_senate_main_31_0_none_4_0",
+    "start_char": 3812,
+    "end_char": 3946,
+    "quote": "We're always happy to have this debate, but we make the point here that net zero is an important objective that must be done properly.",
+    "restated": "Net zero is an important objective that must be done properly.",
+    "kind": "position",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "net zero"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2025-09-03_senate_main_31_0_none_4_0",
+    "start_char": 3947,
+    "end_char": 4037,
+    "quote": "There are many different ways to do it, and the way Labor has done it has been horrendous.",
+    "restated": "The way Labor has pursued net zero has been horrendous.",
+    "kind": "judgement",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "net zero",
+     "Labor's net zero policies"
+    ],
+    "reviewed": true
+   }
+  ]
+ }
+]

@@ -40,6 +40,8 @@ For each claim give:
 - voice: "own" when the speaker puts the claim forward as true or right, including on behalf of
   their party. "reported" when the speaker describes what someone else said, promised or
   believes. An accusation about someone's conduct is the speaker's own claim.
+  When the speaker quotes or recalls their own earlier words, voice is "own", and restated
+  names the speaker and says when they said it.
 - reported_holder: whose view it is when voice is "reported", otherwise null.
 - subjects: one to four short noun phrases naming what the claim is about, such as "net zero by
   2050" or "household power prices". Use the ordinary name of a policy or bill.
