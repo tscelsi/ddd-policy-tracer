@@ -117,6 +117,6 @@ A claim search page lists quoted claims for a natural-language question, filtere
 ## Further Notes
 
 - The older rule-based and Ollama claim files in the data folder include headings as claims. They are not reused.
-- Estimated cost is about $5 for the net zero speeches and $75 for the whole corpus, from the tokens used on the first five speeches (7,412 in, 13,819 out, for 16,059 characters). Fewer, less split claims should lower this. Batch mode would halve it but is not built.
+- Estimated cost with `gpt-6-luna` is about $1.50 for the net zero speeches and $25 for the whole corpus at low effort on the flex tier, or $5.30 and $86 at the default settings, from the tokens used on ten speeches (36,551 characters).
 - Question Time is missing from the saved speeches: the parser skips question and answer elements. In nine sampled sitting days it held about 13% of the text. Ministers' answers matter for stance, so this should be fixed before the whole corpus is extracted (ticket 09).
 - Order: test extraction on 60 net zero speeches, extract the rest of the net zero speeches, build stance labelling, then extract the corpus and build the page.
