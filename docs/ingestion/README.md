@@ -59,5 +59,10 @@ uv run python -m ddd_policy_tracer claims extract --containing "net zero" --limi
 
 It needs `OPENAI_API_KEY`, and uses `OPENAI_MODEL` or `--model`. Choose speeches with
 `--containing` (repeat it for alternatives), `--speech-id`, `--speech-ids-file` or `--all`.
+
+Add `--provider claude` to use Claude instead (`claude-opus-5-6` unless `--model` says
+otherwise). This runs the installed `claude` command with your Claude Code sign-in, so it
+needs no API key and counts against your Claude plan's usage limits.
+
 Run the same command again to carry on after a stop: finished speeches are skipped, and
 failed ones are retried. See `docs/adr/0002` for the design.

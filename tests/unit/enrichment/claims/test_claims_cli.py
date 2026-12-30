@@ -30,3 +30,27 @@ def test_missing_database_is_reported(
 
     assert "does not exist" in capsys.readouterr().err
     assert not path.exists()
+
+
+@pytest.mark.parametrize(
+    ("setting", "message"),
+    [
+        (["--service-tier", "flex"], "only with --provider openai"),
+        (["--reasoning-effort", "none"], "cannot turn thinking off"),
+    ],
+)
+def test_settings_claude_does_not_have_are_refused(
+    setting: list[str],
+    message: str,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Say so rather than quietly run with different settings."""
+    database = tmp_path / "speeches.db"
+    database.touch()
+    command = ["claims", "extract", "--all", "--provider", "claude", "--db", str(database)]
+
+    with pytest.raises(SystemExit):
+        run_cli([*command, *setting], stdout=StringIO())
+
+    assert message in capsys.readouterr().err

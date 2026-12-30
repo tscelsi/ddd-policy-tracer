@@ -15,6 +15,7 @@ from ddd_policy_tracer.footprint.ledger import collect_model_calls
 from ddd_policy_tracer.utils.db_manager import DB_PATH, DbManager
 from ddd_policy_tracer.utils.logger import configure_logging
 
+from .claude_extractor import DEFAULT_CLAUDE_MODEL, ClaudeClaimExtractor, ClaudeEffort
 from .extractor import AbstractClaimExtractor
 from .models import ExtractionReport
 from .openai_extractor import OpenAIClaimExtractor, ReasoningEffort, ServiceTier
@@ -63,9 +64,15 @@ def run_claims_cli(argv: Sequence[str], *, stdout: TextIO) -> int:
         help="Speeches to read at once (default: 4)",
     )
     extract.add_argument(
+        "--provider",
+        choices=["openai", "claude"],
+        default="openai",
+        help="claude runs Claude Code and uses your Claude plan (default: openai)",
+    )
+    extract.add_argument(
         "--model",
-        default=os.environ.get("OPENAI_MODEL", "gpt-6-luna"),
-        help="Model name (default: OPENAI_MODEL, then gpt-6-luna)",
+        help="Model name (default: OPENAI_MODEL then gpt-6-luna, or "
+        f"{DEFAULT_CLAUDE_MODEL} for claude)",
     )
     extract.add_argument(
         "--reasoning-effort",
@@ -75,7 +82,7 @@ def run_claims_cli(argv: Sequence[str], *, stdout: TextIO) -> int:
     extract.add_argument(
         "--service-tier",
         choices=get_args(ServiceTier),
-        help="Use flex for half-price, slower requests (default: the provider's own)",
+        help="OpenAI only. Use flex for half-price, slower requests (default: the provider's own)",
     )
     extract.add_argument("--db", type=Path, default=DB_PATH, help=f"Database (default: {DB_PATH})")
     extract.add_argument(
@@ -88,6 +95,15 @@ def run_claims_cli(argv: Sequence[str], *, stdout: TextIO) -> int:
     configure_logging(args.log_level)
     if not args.db.is_file():
         parser.error(f"database {args.db} does not exist")
+    try:
+        extractor = _extractor(
+            args.provider,
+            model=args.model,
+            reasoning_effort=args.reasoning_effort,
+            service_tier=args.service_tier,
+        )
+    except ValueError as exc:
+        parser.error(str(exc))
     speech_ids = list(args.speech_id)
     if args.speech_ids_file is not None:
         speech_ids = args.speech_ids_file.read_text(encoding="utf-8").split()
@@ -103,11 +119,7 @@ def run_claims_cli(argv: Sequence[str], *, stdout: TextIO) -> int:
         report = asyncio.run(
             _run(
                 args.db,
-                extractor=OpenAIClaimExtractor(
-                    model=args.model,
-                    reasoning_effort=args.reasoning_effort,
-                    service_tier=args.service_tier,
-                ),
+                extractor=extractor,
                 selection=selection,
                 concurrency=args.concurrency,
             ),
@@ -126,6 +138,28 @@ def run_claims_cli(argv: Sequence[str], *, stdout: TextIO) -> int:
         f"run_status={_status(report)}\n",
     )
     return int(failed)
+
+
+def _extractor(
+    provider: str,
+    *,
+    model: str | None,
+    reasoning_effort: ReasoningEffort | None,
+    service_tier: ServiceTier | None,
+) -> AbstractClaimExtractor:
+    """Build the chosen provider's extractor, refusing settings it does not have."""
+    if provider == "claude":
+        if service_tier is not None:
+            raise ValueError("--service-tier works only with --provider openai")
+        if reasoning_effort == "none":
+            raise ValueError("Claude cannot turn thinking off; use --reasoning-effort low")
+        effort: ClaudeEffort | None = reasoning_effort
+        return ClaudeClaimExtractor(model=model or DEFAULT_CLAUDE_MODEL, reasoning_effort=effort)
+    return OpenAIClaimExtractor(
+        model=model or os.environ.get("OPENAI_MODEL", "gpt-6-luna"),
+        reasoning_effort=reasoning_effort,
+        service_tier=service_tier,
+    )
 
 
 async def _run(
