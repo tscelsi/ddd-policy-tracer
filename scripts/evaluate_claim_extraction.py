@@ -34,6 +34,11 @@ def main() -> int:
     parser.add_argument("--answers", type=Path, default=ANSWERS_PATH)
     parser.add_argument("--report", type=Path, help="Write every claim side by side to this file")
     parser.add_argument("--list-speeches", action="store_true", help="Print the reviewed IDs")
+    parser.add_argument(
+        "--count-unreviewed",
+        action="store_true",
+        help="Treat drafted answers nobody has reviewed as correct, for a provisional score",
+    )
     args = parser.parse_args()
     speeches = TypeAdapter(list[ReviewedSpeech]).validate_json(args.answers.read_bytes())
     if args.list_speeches:
@@ -60,7 +65,11 @@ def main() -> int:
             ).fetchall()
             versions.update({r["extractor_version"] for r in rows} or {run["extractor_version"]})
             extracted = [LocatedClaim.model_validate(dict(row)) for row in rows]
-            scores.append((speech, score_speech(speech.claims, extracted)))
+            answers = [
+                answer.model_copy(update={"reviewed": answer.reviewed or args.count_unreviewed})
+                for answer in speech.claims
+            ]
+            scores.append((speech, score_speech(answers, extracted)))
     finally:
         connection.close()
 
