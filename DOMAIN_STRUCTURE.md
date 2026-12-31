@@ -39,6 +39,7 @@
   - Persistence adapter: SQLite chunk index with sqlite-vec embeddings and FTS5 lexical search.
   - Retrieval operations: cosine-similarity ranking and BM25 ranking over eligible chunks, followed by reciprocal-rank fusion.
   - Read-only exploration: browse current chunk text and its persisted speaker, bill, date, house, chamber, and debate metadata; a displayed chunk is not a full speech.
+  - Chunk map (`chunk_map/`): lay out and cluster embedded chunks for inspection in a local browser page. Ports: `ChunkCorpus` (read-only chunk database) and `ChunkMapStore` (separate, rebuildable map file).
   - Operator workflow: select persisted chunks in the local terminal viewer, review grounded query variants, and explicitly approve cases in the shared JSON fixture.
   - Evaluation: only approved answerable cases count; every gold chunk ID must rank in the top ten. Approved unanswerable cases are reported separately without a pass threshold.
 

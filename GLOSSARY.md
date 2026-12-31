@@ -68,6 +68,14 @@ A bounded text passage derived from one speech for analysis. Each chunk remains 
 **Chunk Excerpt**:
 The text of one stored Document Chunk shown in a browse or evidence view. It is not the full speech or proceedings record.
 
+**Chunk Map**:
+Every embedded Document Chunk placed on a plane so that chunks similar in meaning sit close together. It is derived from the embeddings and can be rebuilt at any time; positions have no meaning of their own and change with each build. It is a tool for inspecting chunks, separate from the speech-based browse pages.
+_Avoid_: Embedding plot
+
+**Chunk Cluster**:
+A dense region of the Chunk Map, named by the words that set its chunks apart from the rest. Chunks between dense regions belong to no cluster. A cluster is not a topic assigned by Hansard or by a person.
+_Avoid_: Topic, category
+
 **Current Analysis Version**:
 The newest source version with successfully persisted chunks. Earlier chunk versions remain historical; a newly acquired version does not replace the current analysis version until its chunk batch is saved.
 
