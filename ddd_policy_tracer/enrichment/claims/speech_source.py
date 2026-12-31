@@ -8,6 +8,7 @@ from typing import Protocol
 import aiosqlite
 
 from ddd_policy_tracer.ingestion.hansard.part_repository import SQLitePartRepository
+from ddd_policy_tracer.ingestion.hansard.party_history import party_on
 from ddd_policy_tracer.utils.db_manager import DbManager
 
 from .models import SpeechToRead
@@ -89,8 +90,12 @@ class SQLiteSpeechSource(AbstractSpeechSource):
             speech_id=speech_id,
             parts=parts,
             speaker=name or "Unknown speaker",
-            party=await _party_near(connection, opening.talker_id, opening.date.isoformat())
-            or latest_party,
+            party=party_on(
+                opening.talker_id,
+                opening.date,
+                await _party_near(connection, opening.talker_id, opening.date.isoformat())
+                or latest_party,
+            ),
         )
 
 

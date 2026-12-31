@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+from collections import Counter
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
@@ -13,6 +14,10 @@ from ddd_policy_tracer.enrichment.chunking.adapters import SQLiteDocumentChunkRe
 from ddd_policy_tracer.ingestion.hansard.bill_repository import SQLiteBillRepository
 from ddd_policy_tracer.ingestion.hansard.division_repository import SQLiteDivisionRepository
 from ddd_policy_tracer.ingestion.hansard.part_repository import SQLitePartRepository
+from ddd_policy_tracer.ingestion.hansard.party_corrections import (
+    SQLitePartyLabelRepository,
+    correct_party_labels,
+)
 from ddd_policy_tracer.ingestion.hansard.service_layer import (
     acquire_and_chunk_hansard_documents,
     recover_unchunked_hansard_documents,
@@ -99,6 +104,26 @@ def run_hansard_cli(
         help="Logging verbosity",
     )
 
+    parties_parser = commands.add_parser(
+        "correct-parties",
+        help=(
+            "List saved passages and claims with the wrong party for members who changed "
+            "party, and correct them with --apply"
+        ),
+    )
+    _add_database_option(parties_parser)
+    parties_parser.add_argument(
+        "--apply",
+        action="store_true",
+        help="Save the corrections instead of only listing them",
+    )
+    parties_parser.add_argument(
+        "--log-level",
+        choices=["debug", "info", "warning", "error"],
+        default="info",
+        help="Logging verbosity",
+    )
+
     args = parser.parse_args(list(argv))
     configure_logging(args.log_level)
     args.chunk_db.parent.mkdir(parents=True, exist_ok=True)
@@ -145,6 +170,27 @@ def run_hansard_cli(
                     f"run_status={run_status}\n",
                 )
                 return int(bool(report.acquisition.failed_documents or report.chunk_failures))
+
+            if args.action == "correct-parties":
+                corrections = await correct_party_labels(
+                    SQLitePartyLabelRepository(db_manager),
+                    apply=args.apply,
+                )
+                counts: Counter[str] = Counter()
+                for correction in corrections:
+                    counts[correction.table] += len(correction.row_ids)
+                    stdout.write(
+                        f"{correction.table} talker_id={correction.talker_id} "
+                        f"date={correction.day} recorded={correction.recorded} "
+                        f"correct={correction.correct} rows={len(correction.row_ids)}\n",
+                    )
+                stdout.write(
+                    "action=correct-parties "
+                    f"wrong_chunks={counts['document_chunks']} "
+                    f"wrong_claims={counts['claims']} "
+                    f"run_status={'corrected' if args.apply else 'listed_only'}\n",
+                )
+                return 0
 
             if args.action == "save-parts":
                 parts_report = await save_hansard_speech_parts(
@@ -196,6 +242,11 @@ def _add_state_and_database_options(parser: argparse.ArgumentParser) -> None:
         default=DEFAULT_STATE_PATH,
         help=f"JSONL source-version state file (default: {DEFAULT_STATE_PATH})",
     )
+    _add_database_option(parser)
+
+
+def _add_database_option(parser: argparse.ArgumentParser) -> None:
+    """Add the SQLite database location to a command."""
     parser.add_argument(
         "--chunk-db",
         type=Path,

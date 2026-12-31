@@ -75,3 +75,15 @@ uv run python -m ddd_policy_tracer claims index
 ```
 
 The Claims page in the frontend searches them, at `/claims`.
+
+## Correct the parties of members who changed party
+
+Hansard's files can give a member the party they joined later. Members who changed party
+have checked dates in `ddd_policy_tracer/ingestion/hansard/party_history.py`, which new
+passages and claims use instead. After adding a member there, list the saved rows that are
+wrong, then correct them:
+
+```bash
+uv run python -m ddd_policy_tracer hansard correct-parties
+uv run python -m ddd_policy_tracer hansard correct-parties --apply
+```
