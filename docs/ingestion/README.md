@@ -65,7 +65,7 @@ otherwise). This runs the installed `claude` command with your Claude Code sign-
 needs no API key and counts against your Claude plan's usage limits.
 
 Run the same command again to carry on after a stop: finished speeches are skipped, and
-failed ones are retried. See `docs/adr/0002` for the design.
+failed ones are retried. See [how claims work](../claims/README.md) for the full explanation.
 
 Then make the new claims searchable. This uses the local embedding model, so it costs
 nothing, and it also carries on where it stopped:
