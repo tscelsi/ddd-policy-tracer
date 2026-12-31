@@ -42,8 +42,9 @@ READER = RuleBasedQuestionReader(
     [
         ("What did Kevin Hogan say about net zero?", "net zero", ("hogan",), ()),
         ("How has Kevin Hogan\u2019s stance on net zero changed?", "net zero", ("hogan",), ()),
-        ("How has Labor's plan for net zero changed over time?", "plan for net zero", (), "labor"),
+        ("How has Labor's plan for net zero changed over time?", "net zero", (), "labor"),
         ("What do the Greens think about gas and coal?", "gas and coal", (), "greens"),
+        ("the NDIS plan budget", "NDIS plan budget", (), ()),
         ("Who wants to scrap net zero?", "scrap net zero", (), ()),
         ("climate change", "climate change", (), ()),
         ("What has the Coalition said about Labor's plan?", "Labor's plan", (), "coalition"),

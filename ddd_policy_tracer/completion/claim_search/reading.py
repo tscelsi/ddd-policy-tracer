@@ -61,7 +61,7 @@ _DATE_PHRASE = re.compile(
 )
 # Words that ask, rather than say what about.
 _ASKING = re.compile(
-    r"\b(?:what|whats|which|who|whose|when|where|why|how|has|have|had|did|do|does|is|are|was|"
+    r"\b(?:(?:plans?|polic(?:y|ies)|approach(?:es)?)\s+(?:for|on|to|towards?|about)|what|whats|which|who|whose|when|where|why|how|has|have|had|did|do|does|is|are|was|"
     r"were|been|being|would|could|should|can|say|says|said|saying|tell|told|speak|spoke|spoken|"
     r"talk|talked|think|thinks|thought|claims?|claimed|argues?|argued|stances?|positions?|views?|"
     r"wants?|wanted|made|make|show|find|list|give|me|us|anyone|everyone|people|members?|"
@@ -208,8 +208,6 @@ def topic_words(topic: str) -> tuple[str, ...]:
     """Return the words of a topic that a keyword match must contain."""
     return tuple(
         dict.fromkeys(
-            word.casefold()
-            for word in _WORD.findall(topic)
-            if word.casefold() not in _EDGE_WORDS
+            word.casefold() for word in _WORD.findall(topic) if word.casefold() not in _EDGE_WORDS
         ),
     )
