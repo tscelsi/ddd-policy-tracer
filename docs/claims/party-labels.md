@@ -38,4 +38,4 @@ For `data/new4.db` the list has 599 claims and 854 passages. As of 31 December 2
 ## What it does not fix
 
 - The member table keeps one party per member, so pages that use it can still show an old party.
-- Anyone who changes party in future must be added to the list by hand.
+- Anyone who changes party in future must be added to the list by hand. [Ticket 10](../../.scratch/claim-search-and-stance/issues/10-correcting-party-labels-in-the-background.md) plans a background job that runs the correction and reports new changes to check.
