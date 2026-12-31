@@ -132,6 +132,10 @@ _Avoid_: Statement (reserved for Stance Statement), triple
 A claim rewritten to make sense on its own, for example by naming what "this policy" refers to. It is used to search and label claims and is never shown as the speaker's words.
 _Avoid_: Paraphrase, normalized claim
 
+**Question Reading**:
+How a claim search understood a question: the topic left once speakers, parties, dates and kind became filters. It is always shown, and filters a reader chooses replace the ones it read.
+_Avoid_: Query rewrite, parsed query
+
 **Claim Kind**:
 What sort of claim it is: a **commitment** (what someone will do or has promised), a **position** (what should or should not happen) or an **argument** (anything else asserted about how things are, why, or what will follow). Facts and judgements are both arguments, because speakers mix them and readers disagree on which is which.
 

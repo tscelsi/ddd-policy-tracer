@@ -17,6 +17,7 @@ from ddd_policy_tracer.utils.logger import configure_logging
 
 from .claude_extractor import DEFAULT_CLAUDE_MODEL, ClaudeClaimExtractor, ClaudeEffort
 from .extractor import AbstractClaimExtractor
+from .indexing import SQLiteClaimIndexWriter, index_claims
 from .models import ExtractionReport
 from .openai_extractor import OpenAIClaimExtractor, ReasoningEffort, ServiceTier
 from .repository import SQLiteClaimRepository
@@ -25,7 +26,7 @@ from .speech_source import SpeechSelection, SQLiteSpeechSource
 
 
 def run_claims_cli(argv: Sequence[str], *, stdout: TextIO) -> int:
-    """Extract claims from chosen speeches and report what happened."""
+    """Extract claims from chosen speeches, or index the ones already extracted."""
     load_dotenv(override=False)
     parser = argparse.ArgumentParser(
         prog="ddd-policy-tracer claims",
@@ -84,17 +85,31 @@ def run_claims_cli(argv: Sequence[str], *, stdout: TextIO) -> int:
         choices=get_args(ServiceTier),
         help="OpenAI only. Use flex for half-price, slower requests (default: the provider's own)",
     )
-    extract.add_argument("--db", type=Path, default=DB_PATH, help=f"Database (default: {DB_PATH})")
-    extract.add_argument(
-        "--log-level",
-        choices=["debug", "info", "warning", "error"],
-        default="info",
-        help="Logging verbosity",
+    index = commands.add_parser(
+        "index",
+        help="Make new claims searchable, using the local embedding model",
     )
+    for command in (extract, index):
+        command.add_argument(
+            "--db",
+            type=Path,
+            default=DB_PATH,
+            help=f"Database (default: {DB_PATH})",
+        )
+        command.add_argument(
+            "--log-level",
+            choices=["debug", "info", "warning", "error"],
+            default="info",
+            help="Logging verbosity",
+        )
     args = parser.parse_args(list(argv))
     configure_logging(args.log_level)
     if not args.db.is_file():
         parser.error(f"database {args.db} does not exist")
+    if args.action == "index":
+        indexed = asyncio.run(_index(args.db))
+        stdout.write(f"action=index-claims indexed_claims={indexed} run_status=completed\n")
+        return 0
     try:
         extractor = _extractor(
             args.provider,
@@ -160,6 +175,24 @@ def _extractor(
         reasoning_effort=reasoning_effort,
         service_tier=service_tier,
     )
+
+
+async def _index(database: Path) -> int:
+    """Wire the indexing use case to SQLite and close the database afterwards."""
+    # The embedding model takes seconds to import, so extraction does without it.
+    from ddd_policy_tracer.enrichment.embedding import EmbeddingService
+
+    manager = DbManager(str(database))
+    connection = await manager.get_db()
+    try:
+        # Prepares the claims tables, so a database with no claims yet indexes none.
+        await SQLiteClaimRepository(manager).prepare()
+        return await index_claims(
+            index=SQLiteClaimIndexWriter(manager),
+            embedder=EmbeddingService.get_instance(),
+        )
+    finally:
+        await connection.close()
 
 
 async def _run(

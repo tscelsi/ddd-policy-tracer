@@ -66,3 +66,12 @@ needs no API key and counts against your Claude plan's usage limits.
 
 Run the same command again to carry on after a stop: finished speeches are skipped, and
 failed ones are retried. See `docs/adr/0002` for the design.
+
+Then make the new claims searchable. This uses the local embedding model, so it costs
+nothing, and it also carries on where it stopped:
+
+```bash
+uv run python -m ddd_policy_tracer claims index
+```
+
+The Claims page in the frontend searches them, at `/claims`.

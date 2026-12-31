@@ -8,9 +8,12 @@ import {
   formatDate,
   formatHouse,
   pluralize,
+  searchValue,
   speechTitle,
+  type SearchParams,
 } from "@/components/ExplorerComponents";
 import { Badge } from "@/components/ui/badge";
+import { splitQuote, type QuoteSplit } from "@/lib/claims";
 import { debateHref, fetchExplore, parseSpeech, type SpeechPart } from "@/lib/explore";
 import { cn } from "@/lib/utils";
 
@@ -19,10 +22,13 @@ export const dynamic = "force-dynamic";
 /** Present a whole speech, with interjections and continuations, in spoken order. */
 export default async function SpeechDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<SearchParams>;
 }) {
-  const { id } = await params;
+  const [{ id }, query] = await Promise.all([params, searchParams]);
+  const quotedPart = searchValue(query, "part");
   const speech = await fetchExplore(
     `speeches/${encodeURIComponent(id)}`,
     parseSpeech,
@@ -62,6 +68,11 @@ export default async function SpeechDetailPage({
                 leading={index === 0}
                 mainTalkerId={speech.talker_id}
                 part={part}
+                quote={
+                  part.part_id === quotedPart
+                    ? splitQuote(part.content, searchValue(query, "start"), searchValue(query, "end"))
+                    : null
+                }
               />
             ))}
           </section>
@@ -119,10 +130,12 @@ function TranscriptPart({
   part,
   mainTalkerId,
   leading,
+  quote,
 }: {
   part: SpeechPart;
   mainTalkerId: string;
   leading: boolean;
+  quote: QuoteSplit | null;
 }) {
   const isInterjection =
     part.speech_part_type === "interjection" ||
@@ -172,7 +185,17 @@ function TranscriptPart({
           )}
           data-part-text
         >
-          {part.content}
+          {quote ? (
+            <>
+              {quote.before}
+              <mark className="scroll-mt-24 bg-highlight text-foreground" id="quote">
+                {quote.quote}
+              </mark>
+              {quote.after}
+            </>
+          ) : (
+            part.content
+          )}
         </p>
       )}
     </article>

@@ -99,9 +99,14 @@ export async function fetchExplore<T>(
   path: string,
   parse: (value: unknown) => T,
 ): Promise<T> {
+  return parse(await fetchPayload(`/api/explore/${path}`));
+}
+
+/** Fetch a JSON payload from the Python service, raising its message on failure. */
+export async function fetchPayload(path: string): Promise<unknown> {
   const apiBaseUrl =
     process.env.COMPLETION_API_BASE_URL ?? DEFAULT_API_BASE_URL;
-  const response = await fetch(new URL(`/api/explore/${path}`, apiBaseUrl), {
+  const response = await fetch(new URL(path, apiBaseUrl), {
     cache: "no-store",
   });
 
@@ -113,10 +118,20 @@ export async function fetchExplore<T>(
   }
 
   if (!response.ok) {
-    throw new Error(exploreErrorMessage(payload, response.status));
+    throw new ApiError(exploreErrorMessage(payload, response.status), response.status);
   }
 
-  return parse(payload);
+  return payload;
+}
+
+/** A failed request, with the status that says why. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
 }
 
 /** Serialize non-empty page filters into a URL query string. */
@@ -287,7 +302,7 @@ function parsePage<T>(
 }
 
 /** Require a JSON object before reading a response's named fields. */
-function asRecord(value: unknown, label: string): Record<string, unknown> {
+export function asRecord(value: unknown, label: string): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw new Error(`The speech browser returned an invalid ${label}.`);
   }
@@ -295,7 +310,7 @@ function asRecord(value: unknown, label: string): Record<string, unknown> {
 }
 
 /** Read one required string field from a validated API object. */
-function asString(value: unknown, field: string): string {
+export function asString(value: unknown, field: string): string {
   if (typeof value !== "string") {
     throw new Error(`The speech browser returned an invalid ${field}.`);
   }
@@ -303,7 +318,7 @@ function asString(value: unknown, field: string): string {
 }
 
 /** Read a nullable string field from a validated API object. */
-function asNullableString(value: unknown, field: string): string | null {
+export function asNullableString(value: unknown, field: string): string | null {
   if (value !== null && typeof value !== "string") {
     throw new Error(`The speech browser returned an invalid ${field}.`);
   }
@@ -311,7 +326,7 @@ function asNullableString(value: unknown, field: string): string | null {
 }
 
 /** Read one finite numeric field from a validated API object. */
-function asNumber(value: unknown, field: string): number {
+export function asNumber(value: unknown, field: string): number {
   if (typeof value !== "number" || !Number.isFinite(value)) {
     throw new Error(`The speech browser returned an invalid ${field}.`);
   }
@@ -319,7 +334,7 @@ function asNumber(value: unknown, field: string): number {
 }
 
 /** Read a string array field from a validated API object. */
-function asStringArray(value: unknown, field: string): string[] {
+export function asStringArray(value: unknown, field: string): string[] {
   if (!Array.isArray(value) || !value.every((item) => typeof item === "string")) {
     throw new Error(`The speech browser returned invalid ${field}.`);
   }
@@ -586,7 +601,7 @@ export function parseSittingDaySummary(value: unknown): SittingDaySummary {
 }
 
 /** Require a JSON array before reading its entries. */
-function asArray(value: unknown, field: string): unknown[] {
+export function asArray(value: unknown, field: string): unknown[] {
   if (!Array.isArray(value)) {
     throw new Error(`The speech browser returned invalid ${field}.`);
   }
