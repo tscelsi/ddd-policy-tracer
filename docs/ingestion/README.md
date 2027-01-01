@@ -48,3 +48,42 @@ This does not fetch proceedings again or change chunks. Enrichment remains a sep
 
 See [Hansard Source Strategy](./hansard-source-strategy.md) for the agreed APH
 Hansard scope, versioning, speech parsing, chunking, and recovery decisions.
+## Extract claims from saved speeches
+
+Once speech parts are saved, this command sends chosen speeches to the model and saves
+the claims it finds, each quoted from the saved text:
+
+```bash
+uv run python -m ddd_policy_tracer claims extract --containing "net zero" --limit 60
+```
+
+It needs `OPENAI_API_KEY`, and uses `OPENAI_MODEL` or `--model`. Choose speeches with
+`--containing` (repeat it for alternatives), `--speech-id`, `--speech-ids-file` or `--all`.
+
+Add `--provider claude` to use Claude instead (`claude-opus-5-6` unless `--model` says
+otherwise). This runs the installed `claude` command with your Claude Code sign-in, so it
+needs no API key and counts against your Claude plan's usage limits.
+
+Run the same command again to carry on after a stop: finished speeches are skipped, and
+failed ones are retried. See [how claims work](../claims/README.md) for the full explanation.
+
+Then make the new claims searchable. This uses the local embedding model, so it costs
+nothing, and it also carries on where it stopped:
+
+```bash
+uv run python -m ddd_policy_tracer claims index
+```
+
+The Claims page in the frontend searches them, at `/claims`.
+
+## Correct the parties of members who changed party
+
+Hansard's files can give a member the party they joined later. Members who changed party
+have checked dates in `ddd_policy_tracer/ingestion/hansard/party_history.py`, which new
+passages and claims use instead. After adding a member there, list the saved rows that are
+wrong, then correct them:
+
+```bash
+uv run python -m ddd_policy_tracer hansard correct-parties
+uv run python -m ddd_policy_tracer hansard correct-parties --apply
+```

@@ -20,13 +20,14 @@
 
 ### Analysis (Planned, now active)
 - Responsibility: Transform `SourceDocumentVersion` records into chunks, extracted claims/entities, enrichment metadata, and graph-ready assertions.
-- Owns language: Document Chunk, Claim Candidate, Entity Mention, Assessment, extraction lineage.
+- Owns language: Document Chunk, Claim, Restatement, Claim Subject, Entity Mention, extraction lineage.
 - Does not own: Source discovery/fetching and raw artifact capture.
 - Integrations:
   - Upstream from Document Acquisition persisted versions.
   - Persistence adapters: SQLite/JSONL for chunks and extraction outputs.
   - Operator interface: CLI chunk/extract commands.
   - Downstream: knowledge graph materialization and analyst query services.
+  - Claim extraction reads saved speech parts, not chunks, and records which speeches each extractor version has processed (see `docs/adr/0002`).
   - Hansard analysis groups parsed `SpeechPart` records by `speech_id`, chunks speech text, and retains speech and proceedings provenance.
 
 ### Retrieval (new, minimal v1)
@@ -44,7 +45,7 @@
 
 ### Question Completion
 - Responsibility: Interpret a research question and its clarification/correction exchange, resolve metadata constraints, orchestrate evidence retrieval and grounded answer synthesis, and report which constraints were applied.
-- Owns language: Clarification Exchange, Applied Metadata Filters, Filter Correction, Completion Answer, Fresh Question.
+- Owns language: Stance Statement, Assessment, Position Shift, Clarification Exchange, Applied Metadata Filters, Filter Correction, Completion Answer, Fresh Question.
 - Does not own: parliamentary source ingestion, persistent user conversations, or changes to the indexed corpus.
 - Integrations:
   - Metadata extraction and speaker/bill identity resolution.
@@ -61,7 +62,7 @@
 - Document Acquisition -> Future Analysis Context: downstream consumption of normalized source document records/events (planned, not in v1 scope).
 - Document Acquisition -> Analysis: consume persisted source document versions as analysis input.
 - Analysis -> Chunk Persistence Adapter: persist `DocumentChunk` records for each document version.
-- Analysis -> Extraction Persistence Adapter: persist `ClaimCandidate` and `EntityMention` records.
+- Analysis -> Extraction Persistence Adapter: persist `Claim` and `EntityMention` records.
 - Analysis -> Future Graph Context: emit graph-ready assertions and provenance metadata.
 - Retrieval -> SQLite Chunk Index: read persisted chunks and embeddings for vector and lexical candidate ranking.
 - Question Completion -> Retrieval: apply resolved speaker, bill, and date constraints before vector and lexical candidate limits.

@@ -1,0 +1,1698 @@
+[
+ {
+  "speech_id": "2025-11-24_senate_main_22_0_none_3",
+  "speaker": "Steph Hodgins-May",
+  "claims": [
+   {
+    "part_id": "2025-11-24_senate_main_22_0_none_3_0",
+    "start_char": 0,
+    "end_char": 141,
+    "quote": "The Australian Energy Council's latest report says its members want a more honest and transparent narrative about the cost of the transition.",
+    "restated": "Australian Energy Council members want a more honest and transparent narrative about the cost of the energy transition.",
+    "kind": "position",
+    "voice": "reported",
+    "reported_holder": "Australian Energy Council members",
+    "subjects": [
+     "energy transition",
+     "cost of the transition"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-11-24_senate_main_22_0_none_3_0",
+    "start_char": 181,
+    "end_char": 297,
+    "quote": "The Energy Council doesn't work for consumers; it works for the companies who profit when the transition slows down.",
+    "restated": "The Australian Energy Council works for companies that profit when the energy transition slows down, not for consumers.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "Australian Energy Council"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-11-24_senate_main_22_0_none_3_0",
+    "start_char": 298,
+    "end_char": 471,
+    "quote": "And of course these companies are concerned about the speed of the transition, because every year we delay is another year that they can squeeze profits out of coal and gas.",
+    "restated": "Energy companies want the transition slowed because each year of delay lets them make more profit from coal and gas.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "energy transition",
+     "coal and gas profits"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-11-24_senate_main_22_0_none_3_0",
+    "start_char": 472,
+    "end_char": 656,
+    "quote": "But slowing down the transition doesn't make power cheaper. It destroys our economy. It trashes our planet and locks households into expensive gas in a world that is rapidly moving on.",
+    "restated": "Slowing the energy transition does not make power cheaper; it destroys the economy, harms the planet and locks households into expensive gas.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "energy transition",
+     "power prices"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-11-24_senate_main_22_0_none_3_0",
+    "start_char": 657,
+    "end_char": 688,
+    "quote": "Renewable energy is the future.",
+    "restated": "Renewable energy is the future.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "renewable energy"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-11-24_senate_main_22_0_none_3_0",
+    "start_char": 789,
+    "end_char": 968,
+    "quote": "Fact—every credible body, such as the CSIRO, AEMO and the Climate Council, says that wind and solar are now the cheapest form of new electricity generation in Australia by a mile.",
+    "restated": "Every credible body, such as the CSIRO, AEMO and the Climate Council, says wind and solar are now the cheapest form of new electricity generation in Australia.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "renewable energy",
+     "cost of electricity generation"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-11-24_senate_main_22_0_none_3_0",
+    "start_char": 969,
+    "end_char": 1020,
+    "quote": "Wind and solar cost a fraction of new coal and gas.",
+    "restated": "Wind and solar cost a fraction of new coal and gas.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "renewable energy",
+     "coal and gas",
+     "cost of electricity generation"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-11-24_senate_main_22_0_none_3_0",
+    "start_char": 1021,
+    "end_char": 1134,
+    "quote": "The Clean Energy Council's latest analysis shows that renewables are the cheapest path to lower bills, full stop.",
+    "restated": "The Clean Energy Council's latest analysis shows renewables are the cheapest path to lower bills.",
+    "kind": "argument",
+    "voice": "reported",
+    "reported_holder": "Clean Energy Council",
+    "subjects": [
+     "renewable energy",
+     "power prices"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-11-24_senate_main_22_0_none_3_0",
+    "start_char": 1186,
+    "end_char": 1227,
+    "quote": "Fact—gas is a major driver of high bills.",
+    "restated": "Gas is a major driver of high bills.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "gas",
+     "power prices"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-11-24_senate_main_22_0_none_3_0",
+    "start_char": 1228,
+    "end_char": 1283,
+    "quote": "When global prices jump, Australian households feel it.",
+    "restated": "Australian households feel it when global gas prices jump.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "gas",
+     "power prices"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-11-24_senate_main_22_0_none_3_0",
+    "start_char": 1284,
+    "end_char": 1371,
+    "quote": "Unlike gas, renewables don't link our domestic market to volatile international prices.",
+    "restated": "Unlike gas, renewables do not link Australia's domestic energy market to volatile international prices.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "renewable energy",
+     "gas",
+     "international prices"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-11-24_senate_main_22_0_none_3_0",
+    "start_char": 1372,
+    "end_char": 1473,
+    "quote": "Since Australia began exporting LNG, domestic gas prices have tripled, and power prices have doubled.",
+    "restated": "Since Australia began exporting LNG, domestic gas prices have tripled and power prices have doubled.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "LNG exports",
+     "gas prices",
+     "power prices"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-11-24_senate_main_22_0_none_3_0",
+    "start_char": 1513,
+    "end_char": 1572,
+    "quote": "Fact—the grid can't handle ageing coal plants falling over.",
+    "restated": "The grid's problem is ageing coal plants failing, not renewables.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "coal power",
+     "electricity grid"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-11-24_senate_main_22_0_none_3_0",
+    "start_char": 1573,
+    "end_char": 1645,
+    "quote": "Renewables are predictable. The failures of ageing coal and gas are not.",
+    "restated": "Renewables are predictable, but the failures of ageing coal and gas plants are not.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "renewable energy",
+     "coal and gas",
+     "reliability"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-11-24_senate_main_22_0_none_3_0",
+    "start_char": 1646,
+    "end_char": 1756,
+    "quote": "AEMO has been crystal clear that the fastest way to a reliable grid is more wind, more solar and more storage.",
+    "restated": "AEMO says the fastest way to a reliable grid is more wind, solar and storage.",
+    "kind": "argument",
+    "voice": "reported",
+    "reported_holder": "AEMO",
+    "subjects": [
+     "renewable energy",
+     "energy storage",
+     "reliability"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-11-24_senate_main_22_0_none_3_0",
+    "start_char": 1822,
+    "end_char": 1972,
+    "quote": "Their abandonment of net zero is frankly embarrassing, and it is a betrayal of everyday Australians, who want cheaper bills and a clean energy future.",
+    "restated": "The Coalition's abandonment of net zero is embarrassing and a betrayal of Australians who want cheaper bills and clean energy.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "net zero",
+     "Coalition"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-11-24_senate_main_22_0_none_3_0",
+    "start_char": 1973,
+    "end_char": 2093,
+    "quote": "They are trying to outdo Labor in defending fossil fuel corporations and locking us into decades of higher energy costs.",
+    "restated": "The Coalition is trying to outdo Labor in defending fossil fuel corporations, locking Australia into decades of higher energy costs.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "fossil fuels",
+     "Coalition",
+     "Labor",
+     "power prices"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-11-24_senate_main_22_0_none_3_0",
+    "start_char": 2094,
+    "end_char": 2204,
+    "quote": "Farmers don't want that. Households don't want that. Industry doesn't want that. Australians do not want that.",
+    "restated": "Farmers, households, industry and other Australians do not want to be locked into higher energy costs from fossil fuels.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "fossil fuels",
+     "power prices"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-11-24_senate_main_22_0_none_3_0",
+    "start_char": 2256,
+    "end_char": 2325,
+    "quote": "Renewables are the cheapest, cleanest and most reliable path forward.",
+    "restated": "Renewables are the cheapest, cleanest and most reliable path forward.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "renewable energy"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-11-24_senate_main_22_0_none_3_0",
+    "start_char": 2326,
+    "end_char": 2541,
+    "quote": "The only thing standing in the way of that clean energy transition is a political class that is just too timid, too afraid to embrace that renewable energy transition, and an industry hoping like hell that we don't.",
+    "restated": "Only a timid political class and an industry hoping for delay stand in the way of the clean energy transition.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "energy transition",
+     "fossil fuel industry"
+    ],
+    "reviewed": false
+   }
+  ]
+ },
+ {
+  "speech_id": "2025-10-29_senate_main_3_8_none_0",
+  "speaker": "Sean Bell",
+  "claims": [
+   {
+    "part_id": "2025-10-29_senate_main_3_8_none_0_0",
+    "start_char": 54,
+    "end_char": 217,
+    "quote": "The Labor government and the Liberal-National coalition are failing our farmers and destroying our agricultural land, all to serve the destructive net zero agenda.",
+    "restated": "The Labor government and the Coalition are failing farmers and destroying agricultural land to serve the net zero agenda.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "net zero",
+     "farmers",
+     "agricultural land"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-10-29_senate_main_3_8_none_0_0",
+    "start_char": 218,
+    "end_char": 360,
+    "quote": "This isn't incompetence; it's deliberate. They are sacrificing our farmers and farmland to satisfy toxic green ideology and foreign interests.",
+    "restated": "Labor and the Coalition are deliberately sacrificing farmers and farmland to satisfy green ideology and foreign interests.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "net zero",
+     "farmers",
+     "agricultural land"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-10-29_senate_main_3_8_none_0_0",
+    "start_char": 482,
+    "end_char": 579,
+    "quote": "A massive foreign owned solar factory is being rammed into this community without proper consent.",
+    "restated": "A foreign-owned solar project is being forced on the community of Loomberah without proper consent.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "solar farms",
+     "Loomberah",
+     "community consent"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-10-29_senate_main_3_8_none_0_0",
+    "start_char": 580,
+    "end_char": 651,
+    "quote": "It will cover more than 1,400 hectares of some of the best land in NSW.",
+    "restated": "The Loomberah solar project will cover more than 1,400 hectares of some of the best land in New South Wales.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "solar farms",
+     "Loomberah",
+     "agricultural land"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-10-29_senate_main_3_8_none_0_0",
+    "start_char": 652,
+    "end_char": 751,
+    "quote": "That's the equivalent of almost 60 Sydney CBDs covered in expensive, intermittent industrial solar.",
+    "restated": "Industrial solar is expensive and intermittent.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "solar farms"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-10-29_senate_main_3_8_none_0_0",
+    "start_char": 966,
+    "end_char": 1132,
+    "quote": "This isn't progress or a green transition. It is a takeover by foreign corporations with no loyalty to this land or its people and by a government that does not care.",
+    "restated": "The Loomberah solar project is a takeover by foreign corporations and an uncaring government, not a green transition.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "solar farms",
+     "foreign ownership"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-10-29_senate_main_3_8_none_0_0",
+    "start_char": 1133,
+    "end_char": 1274,
+    "quote": "Venn Energy, backed by overseas investors, will pocket the profits, funded by taxpayer money, while local families are left to pay the price.",
+    "restated": "Venn Energy and its overseas investors will take profits funded by taxpayers while local families pay the price.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "solar farms",
+     "foreign ownership",
+     "taxpayer subsidies"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-10-29_senate_main_3_8_none_0_0",
+    "start_char": 1275,
+    "end_char": 1403,
+    "quote": "The people of Loomberah are surrounded by torn-up paddocks, productive land replaced with inefficient, expensive net zero waste.",
+    "restated": "Productive land around Loomberah is being replaced with inefficient, expensive net zero projects.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "solar farms",
+     "Loomberah",
+     "agricultural land"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-10-29_senate_main_3_8_none_0_0",
+    "start_char": 1404,
+    "end_char": 1476,
+    "quote": "Their warnings have been ignored. Their livelihoods are being destroyed.",
+    "restated": "The warnings of people in Loomberah have been ignored and their livelihoods are being destroyed.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "solar farms",
+     "Loomberah"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-10-29_senate_main_3_8_none_0_0",
+    "start_char": 1532,
+    "end_char": 1622,
+    "quote": "The community didn't ask for this. They weren't properly consulted. They were dictated to.",
+    "restated": "The Loomberah community did not ask for the solar project and was not properly consulted.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "solar farms",
+     "community consent"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-10-29_senate_main_3_8_none_0_0",
+    "start_char": 1623,
+    "end_char": 1809,
+    "quote": "Now their insurance costs are skyrocketing and their property values are collapsing, and, if a bushfire spreads to one of these solar farms, it is the farmers who'll be held responsible.",
+    "restated": "Insurance costs are soaring and property values collapsing for people near the Loomberah solar project.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "solar farms",
+     "insurance costs",
+     "property values"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-10-29_senate_main_3_8_none_0_0",
+    "start_char": 1623,
+    "end_char": 1809,
+    "quote": "Now their insurance costs are skyrocketing and their property values are collapsing, and, if a bushfire spreads to one of these solar farms, it is the farmers who'll be held responsible.",
+    "restated": "If a bushfire spreads to one of the solar farms, farmers will be held responsible.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "solar farms",
+     "bushfire liability"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-10-29_senate_main_3_8_none_0_0",
+    "start_char": 1904,
+    "end_char": 1962,
+    "quote": "Nothing—not a cent of cheaper power, not a single benefit.",
+    "restated": "The Loomberah community gets no cheaper power and no other benefit from the solar project.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "solar farms",
+     "power prices",
+     "Loomberah"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-10-29_senate_main_3_8_none_0_0",
+    "start_char": 1963,
+    "end_char": 2051,
+    "quote": "All the electricity is pumped into the grids of the cities while the bush pays the bill.",
+    "restated": "Electricity from the solar project goes to the cities while the bush pays for it.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "solar farms",
+     "regional communities"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-10-29_senate_main_3_8_none_0_0",
+    "start_char": 2052,
+    "end_char": 2326,
+    "quote": "This is the reality of the net zero crusade: foreign profits, lost farmland, broken communities, a government that doesn't give a damn, our land ruined, our soil damaged and our country roads clogged and torn apart by construction trucks—less construction, more destruction.",
+    "restated": "Net zero means foreign profits, lost farmland, broken communities and damaged land and roads.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "net zero",
+     "regional communities"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-10-29_senate_main_3_8_none_0_0",
+    "start_char": 2372,
+    "end_char": 2442,
+    "quote": "This is not saving the planet; this is gutting the soul of our nation.",
+    "restated": "Building solar farms on farmland is not saving the planet.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "net zero",
+     "solar farms"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-10-29_senate_main_3_8_none_0_0",
+    "start_char": 2444,
+    "end_char": 2542,
+    "quote": "The locals have told me that they've been told their sheep will be able to graze among the panels.",
+    "restated": "Locals say they have been told their sheep will be able to graze among the solar panels.",
+    "kind": "argument",
+    "voice": "reported",
+    "reported_holder": "locals in Loomberah",
+    "subjects": [
+     "solar farms",
+     "farming"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-10-29_senate_main_3_8_none_0_0",
+    "start_char": 2664,
+    "end_char": 2773,
+    "quote": "Fifty to 60 football fields of NSW farmland are already lost or about to be lost, and it is still not enough.",
+    "restated": "Fifty to 60 football fields of New South Wales farmland are already lost or about to be lost.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "agricultural land",
+     "solar farms"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-10-29_senate_main_3_8_none_0_0",
+    "start_char": 2774,
+    "end_char": 2993,
+    "quote": "We are being sold out by a government that pretends to care about 'made in Australia' while letting foreign companies carve up our land and sold out by a weak coalition that refuses to stand up for regional Australians.",
+    "restated": "The government lets foreign companies carve up Australian land, and the Coalition refuses to stand up for regional Australians.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "foreign ownership",
+     "regional communities",
+     "Coalition",
+     "Labor"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-10-29_senate_main_3_8_none_0_0",
+    "start_char": 3113,
+    "end_char": 3201,
+    "quote": "This isn't an environmental policy; this is economic vandalism. It's national self-harm.",
+    "restated": "The net zero solar build-out is economic vandalism and national self-harm, not environmental policy.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "net zero",
+     "solar farms"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-10-29_senate_main_3_8_none_0_0",
+    "start_char": 3221,
+    "end_char": 3308,
+    "quote": "It's time to put Australia first, protect our farmers and stand up for our communities.",
+    "restated": "Australia should be put first, and its farmers and communities protected.",
+    "kind": "position",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "farmers",
+     "regional communities"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-10-29_senate_main_3_8_none_0_0",
+    "start_char": 3309,
+    "end_char": 3438,
+    "quote": "We need to listen to the people on the land, not to foreign investors and not to some unelected bureaucrat in the United Nations.",
+    "restated": "Government should listen to people on the land rather than foreign investors or United Nations officials.",
+    "kind": "position",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "farmers",
+     "foreign ownership",
+     "United Nations"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-10-29_senate_main_3_8_none_0_0",
+    "start_char": 3439,
+    "end_char": 3524,
+    "quote": "Let's invest instead in reliable, cheap energy made from Australian coal-fired power.",
+    "restated": "Australia should invest in reliable, cheap energy from Australian coal-fired power.",
+    "kind": "position",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "coal power"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2025-10-29_senate_main_3_8_none_0_0",
+    "start_char": 3576,
+    "end_char": 3692,
+    "quote": "This land belongs to us, not to foreign corporations, not to foreign speculators and not to crazed net zero zealots.",
+    "restated": "Australian land belongs to Australians, not to foreign corporations, speculators or net zero supporters.",
+    "kind": "position",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "foreign ownership",
+     "agricultural land"
+    ],
+    "reviewed": false
+   }
+  ]
+ },
+ {
+  "speech_id": "2026-03-24_senate_main_18_2_0_3",
+  "speaker": "Andrew McLachlan",
+  "claims": [
+   {
+    "part_id": "2026-03-24_senate_main_18_2_0_3_0",
+    "start_char": 725,
+    "end_char": 845,
+    "quote": "We are debating online, and therefore there is great risk for manipulation, both with misinformation and disinformation.",
+    "restated": "Because public debate now happens online, there is great risk of manipulation through misinformation and disinformation.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "misinformation",
+     "public debate"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-03-24_senate_main_18_2_0_3_0",
+    "start_char": 846,
+    "end_char": 1048,
+    "quote": "We are struggling with this, not just on our energy transition and climate change responses but on a whole variety of issues, but it is particularly acute in the area of the responses to climate change.",
+    "restated": "The problem of online manipulation is particularly acute in the debate on responses to climate change.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "misinformation",
+     "climate change"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-03-24_senate_main_18_2_0_3_0",
+    "start_char": 1108,
+    "end_char": 1287,
+    "quote": "Whether you agree with how the transition is being conducted, which is where the debate really should be, it requires winners and losers in an economy, and that drives behaviours.",
+    "restated": "The energy transition creates winners and losers in the economy, and that drives behaviour.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "energy transition"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-03-24_senate_main_18_2_0_3_0",
+    "start_char": 1108,
+    "end_char": 1287,
+    "quote": "Whether you agree with how the transition is being conducted, which is where the debate really should be, it requires winners and losers in an economy, and that drives behaviours.",
+    "restated": "Debate should be about how the transition is conducted.",
+    "kind": "position",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "energy transition",
+     "public debate"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-03-24_senate_main_18_2_0_3_0",
+    "start_char": 1320,
+    "end_char": 1486,
+    "quote": "Those that seek to restrain transition or progress will use any measures at their disposal to disrupt the open, transparent and fair conversations that need to occur.",
+    "restated": "Those who want to restrain the transition will use any measure to disrupt open, transparent and fair debate.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "energy transition",
+     "public debate"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-03-24_senate_main_18_2_0_3_0",
+    "start_char": 1562,
+    "end_char": 1685,
+    "quote": "Much of the debate, even in this place, is about advancement or economic advancement without pricing in the cost to nature.",
+    "restated": "Much parliamentary debate is about economic advancement without pricing in the cost to nature.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "cost to nature",
+     "economic growth"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-03-24_senate_main_18_2_0_3_0",
+    "start_char": 1686,
+    "end_char": 1809,
+    "quote": "In fact, the actual damage to nature is conveniently left off many contributions in the debate, particularly in this place.",
+    "restated": "Many contributions in Parliament leave out the actual damage to nature.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "cost to nature"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-03-24_senate_main_18_2_0_3_0",
+    "start_char": 2050,
+    "end_char": 2259,
+    "quote": "In our 20th century, humankind is proud of \"conquering nature,\" by tools that vary from the bulldozer to insecticides. But like other merciless conquests, this victory may end in the destruction of the victor.",
+    "restated": "Humankind's conquest of nature may end in its own destruction.",
+    "kind": "argument",
+    "voice": "reported",
+    "reported_holder": "Russell Kirk",
+    "subjects": [
+     "nature conservation"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-03-24_senate_main_18_2_0_3_0",
+    "start_char": 2318,
+    "end_char": 2365,
+    "quote": "Thus, our debates must be at the highest level.",
+    "restated": "Debates about nature must be at the highest level.",
+    "kind": "position",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "public debate",
+     "nature conservation"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-03-24_senate_main_18_2_0_3_0",
+    "start_char": 2366,
+    "end_char": 2512,
+    "quote": "Yet there is so much—I actually learned this on this inquiry—aggressive action, from fossil fuel companies in particular, to protect their market.",
+    "restated": "Fossil fuel companies in particular act aggressively to protect their market.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "fossil fuel companies",
+     "public debate"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-03-24_senate_main_18_2_0_3_0",
+    "start_char": 2513,
+    "end_char": 2597,
+    "quote": "That's okay as long as it's declared and we know what their status is in the debate.",
+    "restated": "Companies may act to protect their market as long as it is declared and their status in the debate is known.",
+    "kind": "position",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "lobbying transparency",
+     "fossil fuel companies"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-03-24_senate_main_18_2_0_3_0",
+    "start_char": 2598,
+    "end_char": 2782,
+    "quote": "But it's cloaked. It's hidden. Therefore, a member of the public is not fully informed to be able to weigh up whether they wish to support a fossil fuel company or a renewable company.",
+    "restated": "Fossil fuel companies' activity in the debate is hidden, so the public is not informed enough to weigh it up.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "lobbying transparency",
+     "fossil fuel companies"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-03-24_senate_main_18_2_0_3_0",
+    "start_char": 2982,
+    "end_char": 3093,
+    "quote": "We need to make the transition as easy as possible, but we mustn't pretend it isn't going to have difficulties.",
+    "restated": "The transition should be made as easy as possible, without pretending it will have no difficulties.",
+    "kind": "position",
+    "voice": "reported",
+    "reported_holder": "Lord Deben",
+    "subjects": [
+     "energy transition"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-03-24_senate_main_18_2_0_3_0",
+    "start_char": 3094,
+    "end_char": 3233,
+    "quote": "You cannot say to people what is being said: that we are going to deliver net-zero in a way that nobody notices. That is just not possible.",
+    "restated": "It is not possible to deliver net zero in a way that nobody notices.",
+    "kind": "argument",
+    "voice": "reported",
+    "reported_holder": "Lord Deben",
+    "subjects": [
+     "net zero"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-03-24_senate_main_18_2_0_3_0",
+    "start_char": 3234,
+    "end_char": 3411,
+    "quote": "What you have to do is first of all to recognise that we have to deliver it. And secondly you have to recognise that we have to deliver it in a way which is fair to the people …",
+    "restated": "Net zero has to be delivered, and in a way that is fair to people.",
+    "kind": "position",
+    "voice": "reported",
+    "reported_holder": "Lord Deben",
+    "subjects": [
+     "net zero",
+     "fairness"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-03-24_senate_main_18_2_0_3_0",
+    "start_char": 3488,
+    "end_char": 3836,
+    "quote": "We were very conscious—everyone on that committee—that we did not want to trample on the rights of free speech, because the whole point of having an open and transparent debate is to underpin freedom of speech and, from freedom of speech, have active and engaged decision-making of the body politic and the community that supports the body politic.",
+    "restated": "Action on information integrity should not trample on free speech, because open debate underpins it.",
+    "kind": "position",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "freedom of speech",
+     "public debate"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-03-24_senate_main_18_2_0_3_0",
+    "start_char": 4127,
+    "end_char": 4368,
+    "quote": "My additional comments with Senator Pocock focused on other issues, such as lobbying and transparency about algorithms, and other pillars that we both saw as shoring up the whole of the body politic, which I think is under increasing stress.",
+    "restated": "Transparency about lobbying and algorithms would shore up the body politic, which is under increasing stress.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "lobbying transparency",
+     "algorithm transparency"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-03-24_senate_main_18_2_0_3_0",
+    "start_char": 4539,
+    "end_char": 4610,
+    "quote": "In many ways, it's undermining what we're trying to do in this chamber.",
+    "restated": "Social media campaigns are undermining the work of the Senate.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "social media campaigns",
+     "Parliament"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-03-24_senate_main_18_2_0_3_0",
+    "start_char": 4611,
+    "end_char": 4710,
+    "quote": "I would like, as everyone knows in this chamber, nature to be at the centre of all decision-making.",
+    "restated": "Nature should be at the centre of all decision-making.",
+    "kind": "position",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "nature conservation"
+    ],
+    "reviewed": false
+   }
+  ]
+ },
+ {
+  "speech_id": "2026-09-14_senate_main_18_0_none_1",
+  "speaker": "James McGrath",
+  "claims": [
+   {
+    "part_id": "2026-09-14_senate_main_18_0_none_1_0",
+    "start_char": 84,
+    "end_char": 330,
+    "quote": "The need to end the Albanese Government's assault on household budgets, with Australians paying more tax, more for their mortgage or rent and more for everyday essentials, while Labor pursues even more taxes that will make it harder to get ahead.",
+    "restated": "The Albanese government's assault on household budgets, through higher taxes, housing costs and prices, needs to end.",
+    "kind": "position",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "cost of living",
+     "taxes"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2026-09-14_senate_main_18_0_none_1_0",
+    "start_char": 84,
+    "end_char": 330,
+    "quote": "The need to end the Albanese Government's assault on household budgets, with Australians paying more tax, more for their mortgage or rent and more for everyday essentials, while Labor pursues even more taxes that will make it harder to get ahead.",
+    "restated": "Labor is pursuing more taxes that will make it harder to get ahead.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "taxes"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2026-09-14_senate_main_18_0_none_1_0",
+    "start_char": 551,
+    "end_char": 858,
+    "quote": "Australians, regardless of the state or territory in which they live and regardless of their individual economic circumstances, are being assaulted daily by the decisions of this Labor government. It is an assault on their aspirations, on their lifestyle and on how Australians want to live from day to day.",
+    "restated": "Decisions of the Labor government are an assault on Australians' aspirations and lifestyle.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "cost of living"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2026-09-14_senate_main_18_0_none_1_0",
+    "start_char": 860,
+    "end_char": 1038,
+    "quote": "Under the Labor Party, since they were elected in 2022, taxes have gone up, services have gone up, and yet Australians are doing it tougher because real wages have not increased.",
+    "restated": "Since Labor was elected in 2022, taxes have gone up but real wages have not.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "taxes",
+     "real wages",
+     "cost of living"
+    ],
+    "reviewed": true
+   },
+   {
+    "part_id": "2026-09-14_senate_main_18_0_none_1_0",
+    "start_char": 1039,
+    "end_char": 1243,
+    "quote": "Under the Labor Party's economic policies, we're in this vicious cycle where more is being spent, which drives inflation, and then we've got the tax that hits the inflation, and then they spend even more.",
+    "restated": "Labor's economic policies create a cycle in which more spending drives inflation and inflation raises tax.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "inflation",
+     "government spending"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-09-14_senate_main_18_0_none_1_0",
+    "start_char": 1244,
+    "end_char": 1371,
+    "quote": "So the result is an economy where costs are rising, taxes are rising and productivity is falling, and there is no end in sight.",
+    "restated": "Costs and taxes are rising and productivity is falling under Labor.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "cost of living",
+     "taxes",
+     "productivity"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-09-14_senate_main_18_0_none_1_0",
+    "start_char": 1547,
+    "end_char": 1653,
+    "quote": "It's actually about the Australian dream, which under the Labor Party has become the Australian nightmare.",
+    "restated": "The Australian dream has become a nightmare under the Labor Party.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "cost of living",
+     "home ownership"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-09-14_senate_main_18_0_none_1_0",
+    "start_char": 1654,
+    "end_char": 1992,
+    "quote": "Since Labor have come to power, overall prices have gone up almost 17 per cent, rents have gone up 24 per cent, electricity has gone up 32 per cent, gas has gone up 36 per cent, food has gone up 18 per cent, insurance has gone up 43 per cent, health costs have gone up almost 20 per cent and education costs have gone up over 22 per cent.",
+    "restated": "Since Labor came to power, prices are up almost 17 per cent, rents 24, electricity 32, gas 36, food 18, insurance 43, health almost 20 and education over 22 per cent.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "cost of living",
+     "power prices",
+     "rents"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-09-14_senate_main_18_0_none_1_0",
+    "start_char": 1993,
+    "end_char": 2064,
+    "quote": "Everything costs more because of the policies of this Labor government.",
+    "restated": "Everything costs more because of the Labor government's policies.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "cost of living"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-09-14_senate_main_18_0_none_1_0",
+    "start_char": 2066,
+    "end_char": 2232,
+    "quote": "The cost-of-living crisis has not happened in a vacuum. It's happened directly because of the economic policies that are being pursued by Mr Albanese and Mr Chalmers.",
+    "restated": "The cost-of-living crisis is a direct result of the economic policies of Mr Albanese and Mr Chalmers.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "cost of living"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-09-14_senate_main_18_0_none_1_0",
+    "start_char": 2322,
+    "end_char": 2431,
+    "quote": "The amount of income tax that is being paid by Australians has gone up 39 per cent since Labor came to power.",
+    "restated": "Income tax paid by Australians has gone up 39 per cent since Labor came to power.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "income tax"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-09-14_senate_main_18_0_none_1_0",
+    "start_char": 2432,
+    "end_char": 2561,
+    "quote": "Even after adjusting for inflation, income tax paid per person is up 7.3 per cent and Australians are being hit by bracket creep.",
+    "restated": "After inflation, income tax paid per person is up 7.3 per cent, and Australians are being hit by bracket creep.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "income tax",
+     "bracket creep"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-09-14_senate_main_18_0_none_1_0",
+    "start_char": 2562,
+    "end_char": 2706,
+    "quote": "As prices and wages rise, Australians are pushed into higher tax brackets even though their real purchasing power has not necessarily increased.",
+    "restated": "Rising prices and wages push Australians into higher tax brackets even when their real purchasing power has not risen.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "bracket creep"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-09-14_senate_main_18_0_none_1_0",
+    "start_char": 2707,
+    "end_char": 2825,
+    "quote": "So Labor are taxing Australians more on the inflation that has been caused by the Labor Party's own economic policies.",
+    "restated": "Labor is taxing Australians more on inflation caused by its own policies.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "inflation",
+     "income tax"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-09-14_senate_main_18_0_none_1_0",
+    "start_char": 2826,
+    "end_char": 2900,
+    "quote": "Australians don't need more tax; they need to keep more of what they earn.",
+    "restated": "Australians should keep more of what they earn, not pay more tax.",
+    "kind": "position",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "income tax"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-09-14_senate_main_18_0_none_1_0",
+    "start_char": 2902,
+    "end_char": 3110,
+    "quote": "So you can have more of the same from the Labor Party, or the alternative is that you can look at the plan that Angus Taylor and Matt Canavan have brought forward, a plan that's going to focus on lower taxes.",
+    "restated": "The plan from Angus Taylor and Matt Canavan will focus on lower taxes.",
+    "kind": "commitment",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "income tax"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-09-14_senate_main_18_0_none_1_0",
+    "start_char": 3111,
+    "end_char": 3270,
+    "quote": "We're going to stop Labor's war on aspiration because we're going to axe their toxic taxes and introducing the tax-back guarantee and back in small businesses.",
+    "restated": "The Coalition will scrap Labor's taxes, introduce the tax-back guarantee and back small businesses.",
+    "kind": "commitment",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "taxes",
+     "tax-back guarantee",
+     "small business"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-09-14_senate_main_18_0_none_1_0",
+    "start_char": 3271,
+    "end_char": 3310,
+    "quote": "We're also going to have cheaper power.",
+    "restated": "The Coalition will deliver cheaper power.",
+    "kind": "commitment",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "power prices"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-09-14_senate_main_18_0_none_1_0",
+    "start_char": 3311,
+    "end_char": 3361,
+    "quote": "We're going to get rid of the fallacy of net zero.",
+    "restated": "The Coalition will get rid of net zero.",
+    "kind": "commitment",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "net zero"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-09-14_senate_main_18_0_none_1_0",
+    "start_char": 3362,
+    "end_char": 3413,
+    "quote": "We're going to make Australia an energy superpower.",
+    "restated": "The Coalition will make Australia an energy superpower.",
+    "kind": "commitment",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "energy superpower"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-09-14_senate_main_18_0_none_1_0",
+    "start_char": 3414,
+    "end_char": 3472,
+    "quote": "We're going to deliver cheaper power and energy abundance.",
+    "restated": "The Coalition will deliver cheaper power and energy abundance.",
+    "kind": "commitment",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "power prices"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-09-14_senate_main_18_0_none_1_0",
+    "start_char": 3473,
+    "end_char": 3558,
+    "quote": "We're going to free up housing stock and begin to restore the dream of homeownership.",
+    "restated": "The Coalition will free up housing stock and begin to restore the dream of home ownership.",
+    "kind": "commitment",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "housing supply",
+     "home ownership"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-09-14_senate_main_18_0_none_1_0",
+    "start_char": 3559,
+    "end_char": 3649,
+    "quote": "We'll cap immigration numbers based on available housing, and we'll put Australians first.",
+    "restated": "The Coalition will cap immigration numbers based on available housing.",
+    "kind": "commitment",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "immigration",
+     "housing supply"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-09-14_senate_main_18_0_none_1_0",
+    "start_char": 3651,
+    "end_char": 3798,
+    "quote": "Because of Australia's out-of-control spending, Australians are paying more because of the inflation rate and our debt is going to hit $1 trillion.",
+    "restated": "Australians are paying more because of inflation from out-of-control government spending.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "government spending",
+     "inflation"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-09-14_senate_main_18_0_none_1_0",
+    "start_char": 3799,
+    "end_char": 3890,
+    "quote": "In fact, it has hit $1 trillion. That's $1 trillion of debt, $1 trillion of Labor spending.",
+    "restated": "Australia's debt has reached $1 trillion because of Labor's spending.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "government debt"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-09-14_senate_main_18_0_none_1_0",
+    "start_char": 3891,
+    "end_char": 3971,
+    "quote": "We're going to pay it back because that's what responsible economic managers do.",
+    "restated": "The Coalition will pay back the debt.",
+    "kind": "commitment",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "government debt"
+    ],
+    "reviewed": false
+   }
+  ]
+ },
+ {
+  "speech_id": "2026-03-30_hor_federation_26_0_none_3",
+  "speaker": "Matt Burnell",
+  "claims": [
+   {
+    "part_id": "2026-03-30_hor_federation_26_0_none_3_0",
+    "start_char": 0,
+    "end_char": 156,
+    "quote": "I want to address this motion before us because, while it may be well intentioned, it risks missing the reality faced by communities like mine in the north.",
+    "restated": "The motion to phase out fuel tax credits may be well intentioned but risks missing the reality of communities in the north.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "fuel tax credits",
+     "northern communities"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-03-30_hor_federation_26_0_none_3_0",
+    "start_char": 157,
+    "end_char": 289,
+    "quote": "The fuel tax credit scheme is something that keeps trucks moving, farms operating and supply chains functioning across this country.",
+    "restated": "The fuel tax credit scheme keeps trucks moving, farms operating and supply chains working.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "fuel tax credits"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-03-30_hor_federation_26_0_none_3_0",
+    "start_char": 391,
+    "end_char": 550,
+    "quote": "The FTC allows businesses that use fuel off public roads—a very important piece—or in heavy vehicles and machinery to claim a credit for the fuel tax they pay.",
+    "restated": "The scheme lets businesses that use fuel off public roads or in heavy vehicles and machinery claim a credit for the fuel tax they pay.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "fuel tax credits"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-03-30_hor_federation_26_0_none_3_0",
+    "start_char": 683,
+    "end_char": 847,
+    "quote": "Put simply, it is not a subsidy in the traditional sense; it is about ensuring these industries are not taxed twice for fuel use that does not rely on public roads.",
+    "restated": "The fuel tax credit is not a traditional subsidy; it stops industries being taxed twice for fuel that is not used on public roads.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "fuel tax credits"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-03-30_hor_federation_26_0_none_3_0",
+    "start_char": 1067,
+    "end_char": 1193,
+    "quote": "If we get this wrong, Australians will feel it, not theoretically but at the checkout, at the bowser and in their power bills.",
+    "restated": "If changes to fuel tax credits are mishandled, Australians will pay more at the checkout, for fuel and for power.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "fuel tax credits",
+     "cost of living"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-03-30_hor_federation_26_0_none_3_0",
+    "start_char": 1195,
+    "end_char": 1565,
+    "quote": "This motion suggests an orderly phase-out, but there is nothing orderly about pulling support out from under industries that rely on this scheme to operate day to day, especially in the situation that we find ourselves in nationwide, where, due to unforeseen global circumstances, petrol in some places is hovering around $2.50 a litre and diesel has peaked at above $3.",
+    "restated": "There is nothing orderly about withdrawing support from industries that rely on fuel tax credits, especially with current fuel prices.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "fuel tax credits"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-03-30_hor_federation_26_0_none_3_0",
+    "start_char": 1195,
+    "end_char": 1565,
+    "quote": "This motion suggests an orderly phase-out, but there is nothing orderly about pulling support out from under industries that rely on this scheme to operate day to day, especially in the situation that we find ourselves in nationwide, where, due to unforeseen global circumstances, petrol in some places is hovering around $2.50 a litre and diesel has peaked at above $3.",
+    "restated": "Petrol in some places is around $2.50 a litre and diesel has peaked above $3 because of global circumstances.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "fuel prices"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-03-30_hor_federation_26_0_none_3_0",
+    "start_char": 1566,
+    "end_char": 1693,
+    "quote": "To remove a scheme such as the fuel tax credits, would simply cripple businesses and mean we pay more to get food on our plate.",
+    "restated": "Removing the fuel tax credit scheme would cripple businesses and raise food prices.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "fuel tax credits",
+     "food prices"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-03-30_hor_federation_26_0_none_3_0",
+    "start_char": 1694,
+    "end_char": 1878,
+    "quote": "The truth is electrification at scale is not yet a reality for many of these sectors. Heavy transport, agriculture and mining—these are not industries that can simply switch overnight.",
+    "restated": "Electrification at scale is not yet possible for many heavy transport, agriculture and mining operations.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "electrification",
+     "heavy transport",
+     "mining"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-03-30_hor_federation_26_0_none_3_0",
+    "start_char": 1879,
+    "end_char": 1921,
+    "quote": "We all support the transition to net zero.",
+    "restated": "\"We all\" support the transition to net zero.",
+    "kind": "position",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "net zero"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-03-30_hor_federation_26_0_none_3_0",
+    "start_char": 1922,
+    "end_char": 2064,
+    "quote": "That is not in dispute, but the path to net zero must be practical, it must be staged, and it must bring people with us not leave them behind.",
+    "restated": "The path to net zero must be practical and staged, and must bring people along.",
+    "kind": "position",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "net zero"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-03-30_hor_federation_26_0_none_3_0",
+    "start_char": 2066,
+    "end_char": 2214,
+    "quote": "To the drivers around Australia who still use fuel, we are providing greater fuel support for those that are doing it tough at the bowser right now.",
+    "restated": "The government is providing more fuel support to drivers who are struggling.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "fuel prices"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-03-30_hor_federation_26_0_none_3_0",
+    "start_char": 2215,
+    "end_char": 2394,
+    "quote": "We have taken practical steps to protect Australians from unfair fuel price spikes, because, when global uncertainty hits, it should not be everyday Australians who wear the cost.",
+    "restated": "Everyday Australians should not bear the cost of fuel price spikes caused by global uncertainty.",
+    "kind": "position",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "fuel prices"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-03-30_hor_federation_26_0_none_3_0",
+    "start_char": 2395,
+    "end_char": 2559,
+    "quote": "That is why we have empowered the ACCC to crack down on unfair price rises, ensuring there are real consequences for companies that do the wrong thing by motorists.",
+    "restated": "The government has empowered the ACCC to crack down on unfair fuel price rises.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "ACCC",
+     "fuel prices"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-03-30_hor_federation_26_0_none_3_0",
+    "start_char": 2560,
+    "end_char": 2747,
+    "quote": "We have also acted to boost supply, releasing 20 per cent of the base line minimum stockholding obligation for petrol and diesel, getting more fuel into the system when it is needed most.",
+    "restated": "The government has released 20 per cent of the minimum stockholding obligation for petrol and diesel to boost supply.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "fuel supply"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-03-30_hor_federation_26_0_none_3_0",
+    "start_char": 2748,
+    "end_char": 2935,
+    "quote": "At the same time, we have temporarily amended fuel standards—a sensible, targeted measure designed to increase supply and ease pressure on prices without compromising long-term standards.",
+    "restated": "The government has temporarily changed fuel standards to increase supply and ease prices without compromising long-term standards.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "fuel standards",
+     "fuel supply"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-03-30_hor_federation_26_0_none_3_0",
+    "start_char": 2936,
+    "end_char": 3137,
+    "quote": "Importantly, we are working hand in hand with industry and with the states and territories to make sure that fuel is getting to the communities that rely on it most, particularly in regional Australia.",
+    "restated": "The government is working with industry, states and territories to get fuel to the communities that rely on it most.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "fuel supply",
+     "regional communities"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-03-30_hor_federation_26_0_none_3_0",
+    "start_char": 3138,
+    "end_char": 3279,
+    "quote": "For many communities, especially across places like mine in Spence, access to affordable fuel is not a luxury; it is essential to daily life.",
+    "restated": "Affordable fuel is essential to daily life in communities such as Spence.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "fuel prices",
+     "Spence electorate"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-03-30_hor_federation_26_0_none_3_0",
+    "start_char": 3281,
+    "end_char": 3479,
+    "quote": "We know there is more to do, and this government will continue to examine every practical option available to shield Australian households and businesses from the worst impacts of global volatility.",
+    "restated": "The government will keep examining every practical option to shield households and businesses from global volatility.",
+    "kind": "commitment",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "fuel prices"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-03-30_hor_federation_26_0_none_3_0",
+    "start_char": 3669,
+    "end_char": 3781,
+    "quote": "On tax, we reshaped the stage 3 tax cuts so that every taxpayer benefited not just those at the top end of town.",
+    "restated": "The government reshaped the stage 3 tax cuts so that every taxpayer benefited.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "stage 3 tax cuts"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-03-30_hor_federation_26_0_none_3_0",
+    "start_char": 3782,
+    "end_char": 3892,
+    "quote": "That is not about ideology; that is about fairness and making sure relief reaches the people who need it most.",
+    "restated": "The stage 3 tax changes were about fairness and getting relief to those who need it most.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "stage 3 tax cuts",
+     "fairness"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-03-30_hor_federation_26_0_none_3_0",
+    "start_char": 3970,
+    "end_char": 4107,
+    "quote": "We have set clear targets, we backed them with real investment, and we are getting on with the job of building the infrastructure needed.",
+    "restated": "The government has set clear energy targets, backed them with investment and is building the infrastructure needed.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "energy targets",
+     "energy infrastructure"
+    ],
+    "reviewed": false
+   },
+   {
+    "part_id": "2026-03-30_hor_federation_26_0_none_3_0",
+    "start_char": 4108,
+    "end_char": 4191,
+    "quote": "That is how you bring prices down over time—not through slogans but through action.",
+    "restated": "Building energy infrastructure now is how prices come down over time.",
+    "kind": "argument",
+    "voice": "own",
+    "reported_holder": null,
+    "subjects": [
+     "power prices",
+     "energy infrastructure"
+    ],
+    "reviewed": false
+   }
+  ]
+ }
+]

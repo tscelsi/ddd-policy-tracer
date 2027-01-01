@@ -7,6 +7,7 @@ from typing import TextIO
 
 import httpx
 
+from .enrichment.claims.cli import run_claims_cli
 from .ingestion.cli import run_cli as run_discovery_cli
 from .ingestion.hansard.cli import run_hansard_cli
 
@@ -30,6 +31,12 @@ def run_cli(
         return run_chunk_map_cli(args[1:], stdout=stdout)
     if command == "hansard":
         return run_hansard_cli(args[1:], stdout=stdout, fetch=resolved_fetch)
+    if command == "claims":
+        return run_claims_cli(args[1:], stdout=stdout)
+    if command == "stance":
+        from .completion.claim_stance.cli import run_stance_cli
+
+        return run_stance_cli(args[1:], stdout=stdout)
     if command == "acquire":
         return run_discovery_cli(args, stdout=stdout, fetch=resolved_fetch)
 

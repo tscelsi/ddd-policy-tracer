@@ -12,6 +12,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from fastapi import FastAPI
 
+from ddd_policy_tracer.api.claims import router as claims_router
 from ddd_policy_tracer.api.completion import router as completion_router
 from ddd_policy_tracer.api.explore import router as explore_router
 from ddd_policy_tracer.completion._evaluation.query_variants import (
@@ -19,6 +20,9 @@ from ddd_policy_tracer.completion._evaluation.query_variants import (
     OpenAIQueryVariantDrafter,
     QueryVariantDrafter,
 )
+from ddd_policy_tracer.completion.claim_search.reading import RuleBasedQuestionReader
+from ddd_policy_tracer.completion.claim_search.service_layer import ClaimSearchService
+from ddd_policy_tracer.completion.claim_search.sqlite_claims import SQLiteClaimIndex
 from ddd_policy_tracer.completion.filtering.catalog_names import (
     CatalogBillStrategy,
     CatalogSpeakerStrategy,
@@ -290,8 +294,14 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[dict[str, object], None]:
             resolver_manager=resolver_manager,
             page_context_catalog=SQLitePageContextCatalog(database_path),
         )
+        claim_search_service = ClaimSearchService(
+            index=SQLiteClaimIndex(database_path),
+            embedding_service=embed_service,
+            reader=RuleBasedQuestionReader(talkers, corpus_start=corpus_start),
+        )
         app_started = True
         yield {
+            "claim_search_service": claim_search_service,
             "embed_service": embed_service,
             "rag_completion_service": completion_service,
             "speech_explorer": speech_explorer,
@@ -316,6 +326,7 @@ app = FastAPI(
 
 app.include_router(completion_router, prefix="/api")
 app.include_router(explore_router, prefix="/api")
+app.include_router(claims_router, prefix="/api")
 
 
 if __name__ == "__main__":

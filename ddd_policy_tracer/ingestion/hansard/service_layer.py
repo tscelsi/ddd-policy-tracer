@@ -28,6 +28,7 @@ from ddd_policy_tracer.ingestion.hansard.models import (
     Talker,
 )
 from ddd_policy_tracer.ingestion.hansard.part_repository import AbstractPartRepository
+from ddd_policy_tracer.ingestion.hansard.party_history import with_party_on
 from ddd_policy_tracer.ingestion.hansard.talker_repository import (
     AbstractTalkerRepository,
     InMemoryTalkerRepository,
@@ -377,6 +378,8 @@ def build_speech_chunks(
 
         first_part = speech.parts[0]
         talker = talker_map.get(speech.talker_id)
+        if talker is not None:
+            talker = with_party_on(talker, first_part.date)
         speech_metadata: dict[str, Any] = {
             **(document.metadata or {}),
             "speech_id": speech.id,
@@ -443,6 +446,7 @@ async def convert_speeches_to_documents(
                 f"Skipping speech part {part.part_id} with missing talker {part.talker_id}",
             )
             continue
+        talker = with_party_on(talker, part.date)
         document = SourceDocument(
             source_id="hansard",
             source_document_id=f"{talker.id}_{part.part_id}",

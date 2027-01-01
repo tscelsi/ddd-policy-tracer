@@ -48,6 +48,10 @@ class AbstractPartRepository(Protocol):
         """List all speech parts in the repository."""
         ...
 
+    async def list_parts_of_speech(self, speech_id: str) -> list[SpeechPart]:
+        """List one speech's parts in the order they were spoken."""
+        ...
+
 
 class SQLitePartRepository(AbstractPartRepository):
     """Persist and retrieve Hansard speech parts in SQLite."""
@@ -203,6 +207,20 @@ class SQLitePartRepository(AbstractPartRepository):
             )
             rows = await cursor.fetchall()
             return [self._part_from_row(row) for row in rows]
+        finally:
+            if not isinstance(self._database, (DbManager, aiosqlite.Connection)):
+                await connection.close()
+
+    async def list_parts_of_speech(self, speech_id: str) -> list[SpeechPart]:
+        """List one speech's parts in the order they were spoken."""
+        connection = await self._connection()
+        try:
+            cursor = await connection.execute(
+                "SELECT * FROM hansard_speech_parts WHERE speech_id = ? ORDER BY part_seq",
+                (speech_id,),
+            )
+            cursor.row_factory = aiosqlite.Row
+            return [self._part_from_row(row) for row in await cursor.fetchall()]
         finally:
             if not isinstance(self._database, (DbManager, aiosqlite.Connection)):
                 await connection.close()

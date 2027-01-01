@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from .ledger import record_model_call
 from .models import ModelCallUsage
 
@@ -38,6 +40,35 @@ def record_ollama_call(*, stage: str, model: str, response: object, duration_ms:
                 if isinstance(total_ns, int) and total_ns > 0
                 else max(duration_ms, 0.0)
             ),
+        ),
+    )
+
+
+def record_claude_code_call(
+    *,
+    stage: str,
+    model: str,
+    response: Mapping[str, object],
+    duration_ms: float,
+) -> None:
+    """Record a Claude Code result, counting cached input because Claude read that too."""
+    reported = response.get("usage")
+    usage = reported if isinstance(reported, Mapping) else {}
+    record_model_call(
+        ModelCallUsage(
+            stage=stage,
+            provider="claude-code",
+            model=model,
+            input_tokens=sum(
+                _count(usage.get(name))
+                for name in (
+                    "input_tokens",
+                    "cache_creation_input_tokens",
+                    "cache_read_input_tokens",
+                )
+            ),
+            output_tokens=_count(usage.get("output_tokens")),
+            duration_ms=max(duration_ms, 0.0),
         ),
     )
 
