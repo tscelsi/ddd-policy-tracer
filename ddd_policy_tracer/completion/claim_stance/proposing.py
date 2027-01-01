@@ -28,8 +28,9 @@ First decide whether the question names what to judge. "Does she support nuclear
 has Labor's plan for net zero changed?" do. "What is her stance on net zero?" gives only a topic.
 - If it does, set named to true and give that one statement.
 - If it gives only a topic, set named to false and give two to five statements that separate the
-  different things the claims take sides on. Start with the goal. Leave out any that few of the
-  claims speak to, and any that overlap.
+  different things the claims take sides on. Start with the goal. When claims attack or defend
+  how the government is pursuing the goal, its plan as a whole is the second statement. Add a
+  narrower measure only when many claims take sides on it. Leave out any that overlap.
 
 Some statements may have been used before. Where one fits, return its number in "saved" instead
 of writing it again, so that earlier work is reused.

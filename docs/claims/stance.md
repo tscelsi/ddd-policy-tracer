@@ -14,7 +14,7 @@ Files are in [completion/claim_stance/](../../ddd_policy_tracer/completion/claim
 4. **Label the rest** (`labelling.py`). The model judges 20 claims at a time against one statement. Each batch is saved as it arrives.
 5. **Report** the labels for each statement, how many claims have none, and any failures.
 
-Statements are proposed from everyone's claims on the topic, not only the member asked about. Statements used before for the topic are offered again, so two members can be compared on the same wording.
+Statements are proposed from up to 60 claims: half from the question's own results and half from everyone's on the topic. They are spread from the best match to the weakest, so that arguments about a plan are seen as well as claims that name the goal. Statements used before for the topic are offered again, so two members can be compared on the same wording.
 
 ## Why statements, and not topics
 
@@ -73,5 +73,7 @@ The version joins the model, its effort and a hash of the instructions, so chang
 ```bash
 uv run python -m scripts.evaluate_claim_stance --labels /tmp/stance.json
 ```
+
+The first run, on 1 January 2027, agreed on 94 of 120 and never chose the opposite side. It scored 0.85 on stated stance, and cost 0.6 US cents. The instructions were improved afterwards using its mistakes, so this key can no longer give a fully fair score.
 
 It prints agreement, claims put on the opposite side, and macro F1 on stated stance, which should reach 0.80. It also lists every disagreement. Adding `--saved-only` scores the same labels again for free.

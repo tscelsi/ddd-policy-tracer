@@ -23,6 +23,9 @@ from .proposing import StatementProposer
 from .repository import StanceRepository
 
 BATCH_SIZE = 20
+# Statements are chosen from claims spread over this many of the best matches, because the very
+# best ones mostly repeat the topic's own words and leave out the arguments about it.
+SAMPLE_POOL = 600
 SAMPLE_SIZE = 60
 MAX_CONSECUTIVE_FAILURES = 3
 
@@ -78,6 +81,7 @@ class ClaimStanceService:
             statements = self._statements(
                 question,
                 topic=found.reading.topic,
+                own=found.items,
                 today=today,
                 use_models=use_models,
             )
@@ -118,13 +122,15 @@ class ClaimStanceService:
         question: str,
         *,
         topic: str,
+        own: Sequence[FoundClaim],
         today: date,
         use_models: bool,
     ) -> tuple[StanceStatement, ...]:
         """Return the question's statements, choosing them the first time it is asked.
 
-        They are chosen from everyone's claims on the topic, so that two members asked about
-        separately are judged on the same things.
+        Half the claims shown come from the question's own results, so its speakers' arguments
+        are covered, and half from everyone's, so that two members asked about separately are
+        judged on the same things.
         """
         version = self._proposer.version
         proposal = self._repository.find_proposal(question, version)
@@ -136,14 +142,19 @@ class ClaimStanceService:
                 today=today,
                 filters=ClaimFilters(),
                 sort=ClaimSort.RELEVANCE,
-                page_size=SAMPLE_SIZE,
+                page_size=SAMPLE_POOL,
             )
             if not sample.items:
                 return ()
+            shown = {
+                claim.claim_id: claim.restated
+                for claims in (own, sample.items)
+                for claim in _spread(claims, SAMPLE_SIZE // 2)
+            }
             proposal = self._proposer.propose(
                 question,
                 saved=self._repository.find_statements(topic),
-                claims=[claim.restated for claim in sample.items],
+                claims=list(shown.values()),
             )
             self._repository.save_proposal(
                 question,
@@ -211,6 +222,12 @@ class ClaimStanceService:
                     {assessment.claim_id: assessment for assessment in assessments},
                 )
         return tuple(failures)
+
+
+def _spread(claims: Sequence[FoundClaim], count: int) -> list[FoundClaim]:
+    """Take evenly spaced claims, from the best match to the weakest."""
+    step = max(len(claims) / count, 1)
+    return [claims[int(index * step)] for index in range(min(count, len(claims)))]
 
 
 def _batches(claims: Sequence[FoundClaim]) -> Iterator[Sequence[FoundClaim]]:

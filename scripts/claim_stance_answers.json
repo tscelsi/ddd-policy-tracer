@@ -439,8 +439,8 @@
   "speaker": "Andrew Bragg",
   "quote": "I think that then imperils the whole question of community support for getting to net zero, which is a very important objective for our economy.",
   "restated": "Ignoring regional communities puts community support for net zero at risk.",
-  "stance": "not_about",
-  "basis": null,
+  "stance": "supports",
+  "basis": "stated",
   "reviewed": false
  },
  {
@@ -619,8 +619,8 @@
   "statement": "The Labor government's plan for reaching net zero is good for Australia",
   "claim_id": "claim_2ccb9dc5fd9a0b8e12f8",
   "speaker": "Kevin Hogan",
-  "stance": "opposes",
-  "basis": "implied",
+  "stance": "not_about",
+  "basis": null,
   "reviewed": false
  },
  {

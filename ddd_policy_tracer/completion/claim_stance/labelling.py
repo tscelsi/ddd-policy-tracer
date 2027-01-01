@@ -24,7 +24,15 @@ Judge the exact statement given. A goal, a measure for reaching it, and someone'
 are different things:
 - Calling a plan for a goal costly or badly run says nothing by itself about the goal.
 - Supporting a goal says nothing by itself about any one plan for it.
-- Saying that a goal itself is harmful, or should be dropped, is opposing the goal.
+- Saying that a goal itself is harmful, or should be dropped, is opposing the goal. By itself it
+  says nothing about a plan, unless the claim also judges the plan.
+- Saying that a goal itself is important, or an opportunity, is supporting the goal, not a plan.
+- Judging one part of a plan, such as a body it sets up or money it spends, is an implied stance
+  on the plan.
+
+Reporting is not taking a side. What exists, what is under way, what something will cost or
+contribute, and what someone else has committed to are "not_about" unless the claim also says
+whether that is good, bad, needed or wasteful.
 
 For every claim return its number and:
 - stance:

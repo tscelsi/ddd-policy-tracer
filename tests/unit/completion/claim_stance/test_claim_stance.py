@@ -235,7 +235,9 @@ def test_named_statement_is_used_as_given(database: Path) -> None:
     assert proposer.asked == []
 
 
-def test_bare_topic_gets_statements_chosen_from_everyones_claims(database: Path) -> None:
+def test_bare_topic_gets_statements_chosen_from_its_own_and_everyones_claims(
+    database: Path,
+) -> None:
     """Judge one member on the same things as the rest, and reuse earlier wording."""
     proposer = FakeProposer()
     service = _service(database, proposer=proposer)
