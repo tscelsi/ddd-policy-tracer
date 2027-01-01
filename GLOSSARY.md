@@ -153,7 +153,7 @@ The part of a topic a stance is about: its goal, a specific measure, or someone'
 A Stance Context written as a sentence someone could support or oppose, such as "Australia should reach net zero by 2050".
 
 **Assessment**:
-The stance one claim takes on one Stance Statement: supports, opposes, conditional or unclear, and whether that is stated or implied. It belongs to a dated claim, never to a member.
+The stance one claim takes on one Stance Statement: supports, opposes, conditional, unclear, or not about it. A side is **stated** when the claim itself gives the verdict and **implied** when it only follows from a narrower point. It belongs to a dated claim, never to a member.
 _Avoid_: Stance profile
 
 ## Evaluating retrieval

@@ -1,6 +1,7 @@
 """Utility functions for generating text embeddings using a sentence transformer model."""
 
 import logging
+from threading import Lock
 from time import perf_counter
 from typing import Literal, Protocol
 
@@ -67,6 +68,8 @@ class EmbeddingService(AbstractEmbeddingService):
 
     def __init__(self) -> None:
         """Initialize the embedding model for catalog entity representation."""
+        # Two requests encoding at once crash the whole process on a Mac's GPU.
+        self._encoding = Lock()
         self.model = SentenceTransformer(
             EMBEDDING_MODEL,
             # model_kwargs={"attn_implementation": "flash_attention_2", "device_map": "auto"},
@@ -81,7 +84,8 @@ class EmbeddingService(AbstractEmbeddingService):
     ) -> list[float] | Tensor:
         """Generate embeddings for a single document."""
         started = perf_counter()
-        embs = self.model.encode(text, prompt_name=prompt_name)  # type: ignore
+        with self._encoding:
+            embs = self.model.encode(text, prompt_name=prompt_name)  # type: ignore
         record_local_call(
             stage=f"{prompt_name}_embedding",
             model=EMBEDDING_MODEL,
@@ -99,10 +103,11 @@ class EmbeddingService(AbstractEmbeddingService):
     ) -> list[list[float]] | Tensor:
         """Generate embeddings for many documents."""
         started = perf_counter()
-        emb_tens = self.model.encode(  # type: ignore
-            texts,
-            prompt_name=prompt_name,
-        )
+        with self._encoding:
+            emb_tens = self.model.encode(  # type: ignore
+                texts,
+                prompt_name=prompt_name,
+            )
         record_local_call(
             stage=f"{prompt_name}_embedding",
             model=EMBEDDING_MODEL,

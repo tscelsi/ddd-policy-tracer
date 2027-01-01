@@ -1,6 +1,6 @@
-# Claims, search and party labels
+# Claims, search, stance and party labels
 
-Written on 31 December 2026 for [PR 100](https://github.com/tscelsi/ddd-policy-tracer/pull/100), which turns speeches into quoted claims you can search. It covers extraction, search, the Claims page and corrected party labels. It does not label stance yet.
+Updated on 1 January 2027 for [PR 100](https://github.com/tscelsi/ddd-policy-tracer/pull/100), which turns speeches into quoted claims you can search. It covers extraction, search, the Claims page, stance labelling and corrected party labels.
 
 A claim is something a speaker asserts, promises or argues about policy that someone else could dispute or check.
 
@@ -28,12 +28,13 @@ Everything meets in the database, so extraction and search never call each other
 
 - [Extraction](extraction.md): how a speech becomes claims, every field, and a real example.
 - [Search API](search.md): how a question becomes results, the endpoints and the Claims page.
+- [Stance labelling](stance.md): how claims are judged on a statement, and how labels are reused.
 - [Party labels](party-labels.md): why some party labels were wrong, and how they are corrected.
 
 ## Ideas behind the design
 
 - **Quotes cannot be reworded.** The model returns sentence numbers, and code cuts the text from the saved speech.
-- **Claims carry no stance.** One speech can support the net zero goal and oppose Labor’s plan for it. Stance will be labelled later, per context, when someone asks.
+- **Claims carry no stance.** One speech can support the net zero goal and oppose Labor’s plan for it. Stance is labelled per context, when someone asks.
 - **The restatement is not a quote.** It is an AI rewording used for search, and the page labels it that way.
 - **Reported views are kept apart.** When a speaker describes someone else’s view, search hides it unless you ask for it.
 - **SQLite is the source of truth.** A knowledge graph could be generated from these tables later.
@@ -46,6 +47,7 @@ Everything meets in the database, so extraction and search never call each other
 | Search | Reads questions, finds and ranks claims | [completion/claim_search/](../../ddd_policy_tracer/completion/claim_search) |
 | API | Turns HTTP requests into searches | [api/claims.py](../../ddd_policy_tracer/api/claims.py) |
 | Claims page | Shows results at /claims | [claims/page.tsx](<../../frontend/app/(dashboard)/claims/page.tsx>) and [lib/claims.ts](../../frontend/lib/claims.ts) |
+| Stance | Chooses statements, labels claims, saves labels | [completion/claim_stance/](../../ddd_policy_tracer/completion/claim_stance) |
 | Party labels | Holds checked dates and corrects saved rows | [party_history.py](../../ddd_policy_tracer/ingestion/hansard/party_history.py) and [party_corrections.py](../../ddd_policy_tracer/ingestion/hansard/party_corrections.py) |
 | Scoring | Compares a run with reviewed claims | [evaluate_claim_extraction.py](../../scripts/evaluate_claim_extraction.py) |
 | Decisions | Records why it is built this way | [ADR 0002](../adr/0002-extract-claims-in-background-label-stance-at-question-time.md) and [the spec](../../.scratch/claim-search-and-stance/spec.md) |
@@ -55,11 +57,10 @@ Each part keeps its rules in service files and puts SQLite, the models and HTTP 
 
 ## What is not built yet
 
-1. Labelling each claim’s stance in a given context.
-2. Describing how stance moves over time.
-3. A written, cited summary on the Claims page.
-4. Answering stance questions in Ask from claims.
-5. Links between claims, such as contradictions.
-6. Saving Question Time, which is missing from the saved speeches.
+1. Describing how stance moves over time.
+2. Stance and a written, cited summary on the Claims page.
+3. Answering stance questions in Ask from claims.
+4. Links between claims, such as contradictions.
+5. Saving Question Time, which is missing from the saved speeches.
 
 As of 31 December 2026, only speeches that mention net zero have been read: 1,314 of 40,090 saved speeches.
