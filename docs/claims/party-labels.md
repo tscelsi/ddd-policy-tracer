@@ -33,7 +33,7 @@ uv run python -m ddd_policy_tracer hansard correct-parties --apply
 
 The first command only lists wrong labels. The second changes the party on saved claims and passages, and nothing else.
 
-For `data/new4.db` the list has 599 claims and 854 passages. As of 31 December 2026, the correction has not been applied.
+The correction was applied to `data/new4.db` on 1 January 2027, to 599 claims and 854 passages, and the list is now empty. The copy from before it is `data/backups/new4-before-party-correction-2027-01-01.db`.
 
 ## What it does not fix
 
